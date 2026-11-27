@@ -8,7 +8,7 @@ defined( 'ABSPATH' ) || exit;
 
 final class ProfitMarginPage {
 	private static function t( string $ar, string $en ): string {
-		return \AutoDealership\Core\CurrencySettings::localize_unit_text( \AutoDealership\Core\Localization::language() === 'en' ? $en : $ar );
+		return \AutoDealership\Core\CurrencySettings::localize_unit_text( \AutoDealership\Core\ProductSetup::t( $ar, $en ) );
 	}
 
 	public static function boot(): void {

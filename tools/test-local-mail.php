@@ -3,7 +3,7 @@
 if ( PHP_SAPI !== 'cli' ) { http_response_code( 404 ); exit; }
 define( 'DISABLE_WP_CRON', true );
 require dirname( __DIR__ ) . '/wp-load.php';
-if ( 'local' !== wp_get_environment_type() || 'mailpit' !== autobrands_mail_setting( 'ADC_MAIL_MODE' ) ) {
+if ( 'local' !== wp_get_environment_type() || 'mailpit' !== adc_product_mail_setting( 'ADC_MAIL_MODE' ) ) {
 	fwrite( STDERR, "This test requires local Mailpit.\n" ); exit( 1 );
 }
 $check = static function ( bool $ok, string $label ): void {

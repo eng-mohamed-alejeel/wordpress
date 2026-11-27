@@ -16,7 +16,7 @@ foreach ( array( 'ar'=>$arabic_mail, 'en'=>$pending_mail ) as $language=>$verifi
 	$mailer->CharSet='UTF-8'; $mailer->isHTML( true );
 	$mailer->Subject=$marker . ' ' . $language;
 	$mailer->Body=$verification_mail['message'];
-	$mailer->addAddress( 'qa@autobrands.test' ); $mailer->addCustomHeader( 'X-AutoBrands-Template', 'branded' );
+	$mailer->addAddress( 'qa@adc.test' ); $mailer->addCustomHeader( 'X-ADC-Template', 'branded' );
 	do_action( 'phpmailer_init', $mailer );
 	$check( '127.0.0.1' === $mailer->Host && 1025 === $mailer->Port && ! $mailer->SMTPAuth, 'Mailpit transport is strictly loopback for ' . $language . ' verification fixture' );
 	$check( str_contains( $mailer->AltBody, '#token=' ) && str_contains( $mailer->Body, 'lang="' . $language . '"' ), 'HTML and plain text preserve the localized verification link for ' . $language );

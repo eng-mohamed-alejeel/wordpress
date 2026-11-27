@@ -10,7 +10,7 @@ defined('ABSPATH') || exit;
 final class SocialChannels {
 	public const OPTION='adc_social_preferences';
 	public const URL_OPTION='car_dealer_theme_settings';
-	public static function t(string $ar,string $en):string{return Localization::language()==='en'?$en:$ar;}
+	public static function t(string $ar,string $en):string{return ProductSetup::t($ar,$en);}
 	public static function platforms():array {
 		return array(
 			'facebook'=>array('ar'=>'فيسبوك','en'=>'Facebook','hosts'=>array('facebook.com','fb.com'),'color'=>'#1463C7','dark'=>'#86B7FF'),

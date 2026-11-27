@@ -2,13 +2,13 @@
 .editor-styles-wrapper { background: var(--ab-bg); color: var(--ab-text); }
 .editor-styles-wrapper :is(h1,h2,h3,h4,h5,h6) { color: var(--ab-heading); }
 .editor-styles-wrapper a { color: var(--ab-link); }
-.has-autobrands-navy-color { color: var(--ab-brand-navy); }
-.has-autobrands-blue-color { color: var(--ab-brand-blue); }
-.has-autobrands-text-color { color: #1A1D20; }
-.has-autobrands-background-color { color: #F8FAFC; }
-.has-autobrands-white-color { color: #FFFFFF; }
-.has-autobrands-navy-background-color { background-color: var(--ab-brand-navy); }
-.has-autobrands-blue-background-color { background-color: var(--ab-brand-blue); }
-.has-autobrands-text-background-color { background-color: #1A1D20; }
-.has-autobrands-background-background-color { background-color: #F8FAFC; }
-.has-autobrands-white-background-color { background-color: #FFFFFF; }
+.has-adc-navy-color { color: var(--ab-brand-navy); }
+.has-adc-blue-color { color: var(--ab-brand-blue); }
+.has-adc-text-color { color: #1A1D20; }
+.has-adc-background-color { background-color: #F8FAFC; }
+.has-adc-white-color { color: #FFFFFF; }
+.has-adc-navy-background-color { background-color: var(--ab-brand-navy); }
+.has-adc-blue-background-color { background-color: var(--ab-brand-blue); }
+.has-adc-text-background-color { background-color: #1A1D20; }
+.has-adc-background-background-color { background-color: #F8FAFC; }
+.has-adc-white-background-color { background-color: #FFFFFF; }

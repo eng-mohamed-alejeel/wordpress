@@ -1,4 +1,5 @@
 document.addEventListener('DOMContentLoaded', function () {
+  var copy = function (ar, en) { return window.adcCopyText ? window.adcCopyText(ar, en) : (document.documentElement.lang.startsWith('en') ? en : ar); };
   document.querySelectorAll('[data-customer-filters]').forEach(function (form) {
     var rows = JSON.parse(form.querySelector('[data-catalog-choices]').textContent);
     var brand = form.elements.brand, model = form.elements.model;
@@ -20,7 +21,7 @@ document.addEventListener('DOMContentLoaded', function () {
         var from = form.elements[pair[0]], to = form.elements[pair[1]];
         to.setCustomValidity('');
         if (from.value && to.value && Number(from.value) > Number(to.value)) {
-          to.setCustomValidity(document.documentElement.lang.startsWith('en') ? 'The maximum must be at least the minimum.' : 'يجب أن يكون الحد الأعلى أكبر من الحد الأدنى أو مساويًا له.');
+          to.setCustomValidity(copy('يجب أن يكون الحد الأعلى أكبر من الحد الأدنى أو مساويًا له.','The maximum must be at least the minimum.'));
           form.querySelector('details').open = true; to.reportValidity(); valid = false;
         }
       });

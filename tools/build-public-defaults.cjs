@@ -3,11 +3,11 @@ const fs = require('node:fs');
 const bundle = JSON.parse(fs.readFileSync('docs/launch-content/editorial.ar-en.json', 'utf8'));
 const policies = JSON.parse(fs.readFileSync('docs/legal/website-policies.json', 'utf8'));
 const genericize = value => String(value)
-  .replaceAll('شركة أوتو براندز', 'المنشأة')
-  .replaceAll('أوتو براندز', 'المنشأة')
-  .replaceAll('Auto Brands Company', 'the dealership')
-  .replaceAll('Auto Brands', 'the dealership')
-  .replaceAll('autobrands2020@gmail.com', '')
+  .replaceAll('شركة مثال منشأة', 'المنشأة')
+  .replaceAll('مثال منشأة', 'المنشأة')
+  .replaceAll('Example Motors Company', 'the dealership')
+  .replaceAll('Example Motors', 'the dealership')
+  .replaceAll('contact@example.invalid', '')
   .replaceAll('0550928190', '')
   .replaceAll('+966 55 092 8190', '')
   .replaceAll('جدة، حي الجوهرة', 'الموقع المحدد في إعدادات المنصة')

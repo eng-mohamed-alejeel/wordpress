@@ -208,6 +208,8 @@ final class CurrencySettings {
 	}
 
 	private static function is_currency_template( string $value ): bool {
+		if ( preg_match( '/(?:نقل|التكاليف|تكلفة|تكاليف)/u', $value ) ) { return true; }
+		if ( preg_match( '/(?:cost|Cost|acquisition|Acquisition|wholesale|Wholesale|transport|Transport|Ù†Ù‚Ù„|Ø§Ù„ØªÙƒØ§Ù„ÙŠÙ)/u', $value ) ) { return true; }
 		return (bool) preg_match( '/(?:SAR|ريال|amount|Amount|price|Price|discount|Discount|payment|Payment|fee|Fee|monetary|Monetary|financial|Financial|plates|Plates|total|Total|maximum|Maximum|received|Received|deposit|Deposit|limit|Limit|المبلغ|المبالغ|السعر|الخصم|الدفعة|القسط|الرسوم|رسوم|الإجمالي|الأقصى|المستلم|العربون|الهدف الشهري|العمولة)/u', $value );
 	}
 

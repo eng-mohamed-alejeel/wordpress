@@ -5,7 +5,10 @@ defined('ABSPATH') || exit;
 final class LoanCalculator {
  public const MAX_AMOUNT=100000000;
  public const DEFAULT_MONTHS=60;
- public static function text(string $ar,string $en): string { return \AutoDealership\Core\Localization::language()==='en'?$en:$ar; }
+ public static function text(string $ar,string $en): string {
+  if ( class_exists( '\\AutoDealership\\Core\\ProductSetup' ) ) { return \AutoDealership\Core\ProductSetup::t( $ar, $en ); }
+  return \AutoDealership\Core\Localization::language() === 'en' ? $en : $ar;
+ }
  /** Null denotes an unpublished value. Page numbers refer to PDF pages. */
  public static function default_rules(): array {
   $monthly=['months'=>[60],'rate'=>null,'down'=>0,'balloon'=>null,'admin'=>null];

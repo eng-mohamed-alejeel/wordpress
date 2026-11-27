@@ -122,7 +122,7 @@ final class BrandPalette {
     }
     public static function css(?array $config=null): string {
         $css='';foreach(array('light','dark') as $mode){$css.=('dark'===$mode?':root[data-ab-theme="dark"]':':root').'{';foreach(self::resolve($mode,$config) as $key=>$value){$css.='--ab-'.$key.':'.$value.';';}$css.='}';}
-        foreach(array_keys(self::schema()) as $key){$css.='.has-autobrands-'.$key.'-color{color:var(--ab-'.$key.')!important}.has-autobrands-'.$key.'-background-color{background-color:var(--ab-'.$key.')!important}';}
+        foreach(array_keys(self::schema()) as $key){$css.='.has-adc-'.$key.'-color{color:var(--ab-'.$key.')!important}.has-adc-'.$key.'-background-color{background-color:var(--ab-'.$key.')!important}';}
         return $css;
     }
     /** Email uses the published light scheme, independent of the sender's screen preference. */

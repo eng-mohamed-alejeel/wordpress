@@ -10,7 +10,7 @@ defined( 'ABSPATH' ) || exit;
 
 /** Customer timeline exposes only individually authorized records and finance sections. */
 final class CustomerWorkspacePage {
-	private static function text( string $ar, string $en ): string { return 'en' === \AutoDealership\Core\Localization::language() ? $en : $ar; }
+	private static function text( string $ar, string $en ): string { return \AutoDealership\Core\ProductSetup::t( $ar, $en ); }
 	private static function scope( string $alias, string $branch ): array {
 		list( $sql, $args ) = BranchScope::predicate( $branch );
 		if ( ! BranchScope::is_global() && ! current_user_can( 'adc_view_branch_leads' ) && ! current_user_can( 'adc_view_finance' ) ) { $sql .= ' AND ' . $alias . '.owner_user_id=%d'; $args[] = get_current_user_id(); }

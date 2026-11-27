@@ -1,6 +1,6 @@
-# AUTO BRANDS — تدقيق الوصول والمظهرين
+# Auto Dealership — تدقيق الوصول والمظهرين
 
-تاريخ التنفيذ: 13 أكتوبر 2026. الإصدار: **1.39.1**. البيئة: `http://localhost/wordpress/`.
+تاريخ التنفيذ: 13 أكتوبر 2026. الإصدار: **1.73.0**. البيئة: `http://localhost/wordpress/`.
 
 اكتملت البنود المطلوبة: تدقيق الوصول وإصلاح الملاحظات المكتشفة، تحديث اختبار اللغتين، ودعم المظهرين في مخصص WordPress والوسائط. لم تُعدّل ملفات WordPress الأساسية؛ توجد تحسيناته في الإضافة والقالب.
 
@@ -79,4 +79,4 @@ C:/xampp/php/php.exe wp-content/plugins/auto-dealership-core/tests/dashboard-bro
 
 الأدلة المحلية في `.tmp/accessibility-acceptance/`: `axe-public.json` و`axe-admin.json` و`wordpress.json` و`interactions.json` و`pixels.json` و`pixels-admin.json`، وصور المخصص والوسائط ومنتقي الألوان. نتائج اللغتين في `.tmp/bilingual-acceptance/latest.log`. لا تُنشر ملفات الجلسة أو ملفات التعريف المؤقتة مع الموقع.
 
-راجع [دليل الألوان](auto-brands-design-system.md) للصيانة و[تقرير التنفيذ الأول](auto-brands-implementation-results.md) لنسخ الاستعادة. التطبيق محلي ولم يُنشر على استضافة خارجية.
+راجع [دليل الألوان](brand-design-system.md) للصيانة و[تقرير التنفيذ الأول](implementation-results.md) لنسخ الاستعادة. التطبيق محلي ولم يُنشر على استضافة خارجية.

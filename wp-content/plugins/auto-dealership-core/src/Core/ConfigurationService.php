@@ -11,7 +11,7 @@ defined( 'ABSPATH' ) || exit;
 /** Compensates WordPress option/meta writes when their required audit cannot be persisted. */
 final class ConfigurationService {
 	private const OPTIONS = array(
-		'adc_vat_rate_bps', 'adc_pricing_fee_amount', 'adc_promotion_code', 'adc_promotion_type',
+		'adc_vat_rate_bps', 'adc_pricing_fee_amount', 'adc_plate_private_fee_amount', 'adc_plate_commercial_fee_amount', 'adc_promotion_code', 'adc_promotion_type',
 		'adc_promotion_value', 'adc_promotion_starts_at', 'adc_promotion_ends_at',
 		'adc_reservation_hours', 'adc_reservation_deposit_type', 'adc_reservation_deposit_value',
 		'adc_reservation_refund_hours',
@@ -74,6 +74,8 @@ final class ConfigurationService {
 		$promotion_end = self::date( $input['promotion_ends_at'] ?? '' );
 		$manager_limit = absint( $input['sales_manager_discount_limit'] ?? 0 );
 		$general_limit = absint( $input['general_manager_discount_limit'] ?? PHP_INT_MAX );
+		$plate_private_fee = absint( $input['plate_private_fee_amount'] ?? get_option( 'adc_plate_private_fee_amount', 90000 ) );
+		$plate_commercial_fee = absint( $input['plate_commercial_fee_amount'] ?? get_option( 'adc_plate_commercial_fee_amount', 120000 ) );
 		$promotion_value = 'percentage' === $promotion_type ? \AutoDealership\Pricing\Money::from_percent( $input['promotion_value'] ?? 0 ) : absint( $input['promotion_value'] ?? 0 );
 		$deposit_value = 'percentage' === $deposit_type ? \AutoDealership\Pricing\Money::from_percent( $input['reservation_deposit_value'] ?? 0 ) : absint( $input['reservation_deposit_value'] ?? 0 );
 		$promotion_code = sanitize_key( (string) ( $input['promotion_code'] ?? '' ) );
@@ -95,6 +97,8 @@ final class ConfigurationService {
 		$after = array(
 			'adc_vat_rate_bps' => min( 10000, absint( $input['vat_rate_bps'] ?? 0 ) ),
 			'adc_pricing_fee_amount' => absint( $input['pricing_fee_amount'] ?? 0 ),
+			'adc_plate_private_fee_amount' => $plate_private_fee,
+			'adc_plate_commercial_fee_amount' => $plate_commercial_fee,
 			'adc_promotion_code' => $promotion_code,
 			'adc_promotion_type' => $promotion_type,
 			'adc_promotion_value' => $promotion_value,
@@ -178,6 +182,8 @@ final class ConfigurationService {
 		return array(
 			'adc_vat_rate_bps' => absint( get_option( 'adc_vat_rate_bps', 0 ) ),
 			'adc_pricing_fee_amount' => absint( get_option( 'adc_pricing_fee_amount', 0 ) ),
+			'adc_plate_private_fee_amount' => absint( get_option( 'adc_plate_private_fee_amount', 90000 ) ),
+			'adc_plate_commercial_fee_amount' => absint( get_option( 'adc_plate_commercial_fee_amount', 120000 ) ),
 			'adc_promotion_code' => sanitize_key( (string) get_option( 'adc_promotion_code', '' ) ),
 			'adc_promotion_type' => sanitize_key( (string) get_option( 'adc_promotion_type', 'none' ) ),
 			'adc_promotion_value' => absint( get_option( 'adc_promotion_value', 0 ) ),

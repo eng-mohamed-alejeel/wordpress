@@ -26,9 +26,47 @@ final class SiteContent {
 	public static function home_definitions(): array {
 		return array('hero'=>['المقدمة الرئيسية','Hero'],'needs'=>['تصفح حسب احتياجك','Explore your options'],'featured'=>['السيارات المميزة','Featured vehicles'],'why'=>['لماذا تختارنا','Why choose us'],'journey'=>['رحلتك لامتلاك السيارة','Your buying journey'],'latest'=>['أحدث السيارات','Latest vehicles'],'offers'=>['العروض الحالية','Current offers'],'demand'=>['سيارات مختارة','Selected vehicles'],'reviews'=>['آراء العملاء','Customer reviews'],'branches'=>['فروعنا وزيارتك','Visit our branches'],'cta'=>['اعثر على سيارتك القادمة','Find your next car']);
 	}
+	/** Fields that control visible, tenant-specific homepage copy in addition to section titles. */
+	public static function home_text_fields(): array {
+		$common = array(
+			'eyebrow' => array('العنوان الصغير','Eyebrow','text'),
+			'action' => array('نص الإجراء','Action label','text'),
+			'empty' => array('رسالة عدم وجود بيانات','Empty-state message','textarea'),
+			'empty_action' => array('إجراء الحالة الفارغة','Empty-state action','text'),
+		);
+		$fields = array();
+		foreach (array('featured','latest','offers','demand','reviews','needs','branches') as $key) { $fields[$key] = $common; }
+		$fields['needs'] = array_merge($common, array('all_action'=>array('زر جميع السيارات','All vehicles action','text')));
+		$fields['branches'] = array_merge($common, array('directions'=>array('زر الاتجاهات','Directions action','text'),'directions_to'=>array('وصف رابط الاتجاهات','Directions aria label','text')));
+		$fields['hero'] = array_merge($common, array(
+			'primary_action' => array('الزر الرئيسي','Primary action','text'), 'whatsapp_action' => array('زر واتساب','WhatsApp action','text'), 'whatsapp_message' => array('رسالة واتساب الافتراضية','Default WhatsApp message','textarea'),
+			'panel_more' => array('ملصق العداد الكبير','Large counter label','text'), 'panel_choose' => array('ملصق العداد الصغير','Small counter label','text'),
+			'available_one' => array('ملصق سيارة متاحة بالمفرد','Available vehicle label','text'), 'available_many' => array('ملصق السيارات المتاحة','Available vehicles label','text'),
+			'option_one' => array('ملصق خيار بالمفرد','Vehicle option label','text'), 'option_many' => array('ملصق خيارات','Vehicle options label','text'),
+			'browse_action' => array('زر التصفح','Browse action','text'), 'scroll_action' => array('رابط الاكتشاف','Scroll hint','text'),
+		));
+		$fields['why'] = array_merge($common, array(
+			'feature_1_title'=>array('عنوان الميزة 1','Feature 1 title','text'), 'feature_1_text'=>array('وصف الميزة 1','Feature 1 description','textarea'),
+			'feature_2_title'=>array('عنوان الميزة 2','Feature 2 title','text'), 'feature_2_text'=>array('وصف الميزة 2','Feature 2 description','textarea'),
+			'feature_3_title'=>array('عنوان الميزة 3','Feature 3 title','text'), 'feature_3_text'=>array('وصف الميزة 3','Feature 3 description','textarea'),
+			'feature_4_title'=>array('عنوان الميزة 4','Feature 4 title','text'), 'feature_4_text'=>array('وصف الميزة 4','Feature 4 description','textarea'),
+		));
+		$fields['cta'] = array_merge($common, array('primary_action'=>array('الزر الرئيسي','Primary action','text'),'contact_action'=>array('زر التواصل','Contact action','text')));
+		return $fields;
+	}
+	/**
+	 * Backward-compatible name retained for the admin screen and older integrations.
+	 *
+	 * @deprecated Use home_text_fields().
+	 */
+	public static function home_copy_fields(): array {
+		return self::home_text_fields();
+	}
 	public static function defaults(): array {
 		$home=[]; foreach(self::home_definitions() as $key=>$label) { $home[$key]=array('status'=>'published','order'=>count($home),'height'=>'auto','spacing'=>'normal','count'=>'latest'===$key?6:('offers'===$key?8:(in_array($key,['demand','reviews'],true)?3:6)),'title_ar'=>'','title_en'=>'','description_ar'=>'','description_en'=>''); }
 		foreach(range(1,3) as $step) { foreach(['ar','en'] as $lang) { foreach(['title','text'] as $field) { $home['journey']['step_'.$step.'_'.$field.'_'.$lang]=''; } } }
+		foreach($home as $key=>&$section) { foreach(array_keys(self::home_text_fields()[$key]??array()) as $field) { $section[$field.'_ar']=''; $section[$field.'_en']=''; } }
+		unset($section);
 		return array('format'=>1,'home'=>$home,'hero_image'=>0,'team'=>[],'reviews'=>[],'metrics'=>[]);
 	}
 	public static function data(): array {
@@ -158,9 +196,24 @@ final class SiteContent {
 		$lang = Localization::language();
 		$text = self::data()['home'][$key][$field.'_'.$lang] ?: $fallback;
 		// Only exact shipped defaults are upgraded; custom editorial copy stays intact.
-		$defaults = array('hero' => array('سيارتك الجديدة تبدأ من أوتو براندز' => 'سيارتك الجديدة تبدأ من {site_name}', 'Your new vehicle starts with Auto Brands' => 'Your new vehicle starts with {site_name}'), 'why' => array('لماذا أوتو براندز؟' => 'لماذا {site_name}؟', 'Why AUTO BRANDS?' => 'Why {site_name}?'));
+		$defaults = array('hero' => array(), 'why' => array());
 		if ('title' === $field) { $text = $defaults[$key][$text] ?? $text; }
 		return ProductSetup::template($text,$lang);
+	}
+	/** Resolve a homepage field from tenant content, then the central editable copy catalog. */
+	public static function home_text_pair(string $key,string $field,string $ar,string $en): string {
+		$lang = Localization::language();
+		$stored = (string) (self::data()['home'][$key][$field.'_'.$lang] ?? '');
+		$text = '' !== trim($stored) ? $stored : (class_exists('\\AutoDealership\\Content\\TextCatalog') ? TextCatalog::resolve($ar,$en,$lang) : ('en' === $lang ? $en : $ar));
+		return ProductSetup::template($text,$lang);
+	}
+	/** @deprecated Use home_text_pair(); retained for older theme integrations. */
+	public static function home_copy(string $key,string $field,string $ar,string $en): string { return self::home_text_pair($key,$field,$ar,$en); }
+	/** Apply a tenant override to an already localized fallback, preserving legacy translation behavior. */
+	public static function home_current(string $key,string $field,string $fallback): string {
+		$lang = Localization::language();
+		$stored = (string) (self::data()['home'][$key][$field.'_'.$lang] ?? '');
+		return ProductSetup::template('' !== trim($stored) ? $stored : $fallback,$lang);
 	}
 	public static function home_empty(string $key): string {
 		$messages=[
@@ -173,12 +226,12 @@ final class SiteContent {
 		if(!isset($messages[$key])) { return ''; }
 		$ids=['featured'=>'featured-vehicles','latest'=>'latest-vehicles','offers'=>'current-offers','demand'=>'selected-vehicles','reviews'=>'customer-reviews'];
 		$title=self::home_text($key,'title',self::t(...self::home_definitions()[$key]));
-		$html='<section id="'.esc_attr($ids[$key]).'" class="ab-section adc-home-empty-section adc-home-empty-'.esc_attr($key).'"><div class="container"><h2>'.esc_html($title).'</h2><div class="adc-home-empty"><span class="adc-home-empty-symbol" aria-hidden="true">'.('reviews'===$key?'❝':'◇').'</span><p>'.esc_html(self::t(...$messages[$key])).'</p>';
+		$html='<section id="'.esc_attr($ids[$key]).'" class="ab-section adc-home-empty-section adc-home-empty-'.esc_attr($key).'"><div class="container"><h2>'.esc_html($title).'</h2><div class="adc-home-empty"><span class="adc-home-empty-symbol" aria-hidden="true">'.('reviews'===$key?'❝':'◇').'</span><p>'.esc_html(self::home_copy($key,'empty',$messages[$key][0],$messages[$key][1])).'</p>';
 		if ('reviews' === $key) {
 			$url = is_user_logged_in() ? \AutoDealership\Portal\PortalAccess::url('reviews') : add_query_arg(array('cd_account'=>'login','portal_return'=>'reviews','lang'=>Localization::language()), home_url('/'));
-			$html .= '<a class="btn btn-primary" href="'.esc_url($url).'">'.esc_html(self::t('أضف تقييمك','Add your review')).'</a>';
+			$html .= '<a class="btn btn-primary" href="'.esc_url($url).'">'.esc_html(self::home_copy($key,'empty_action','أضف تقييمك','Add your review')).'</a>';
 		} else {
-			$page=get_page_by_path('contact'); if($page && 'publish'===$page->post_status) { $url=add_query_arg('lang',Localization::language(),get_permalink($page)); $html.='<a class="btn btn-primary" href="'.esc_url($url).'">'.esc_html(self::t('تواصل مع فريقنا','Contact our team')).'</a>'; }
+			$page=get_page_by_path('contact'); if($page && 'publish'===$page->post_status) { $url=add_query_arg('lang',Localization::language(),get_permalink($page)); $html.='<a class="btn btn-primary" href="'.esc_url($url).'">'.esc_html(self::home_copy($key,'empty_action','تواصل مع فريقنا','Contact our team')).'</a>'; }
 		}
 		return $html.'</div></div></section>';
 	}

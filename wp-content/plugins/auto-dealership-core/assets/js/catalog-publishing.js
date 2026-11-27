@@ -1,5 +1,6 @@
 'use strict';
 document.addEventListener('DOMContentLoaded', function () {
+    const copy=(a,e)=>window.adcCopyText?window.adcCopyText(a,e):(document.documentElement.lang.startsWith('ar')?a:e);
     document.querySelectorAll('[data-media-field]').forEach(function (section) {
         const input = section.querySelector('input[type="hidden"]');
         const preview = section.querySelector('.adc-media-preview');
@@ -19,7 +20,7 @@ document.addEventListener('DOMContentLoaded', function () {
                     const figure = document.createElement('figure'); figure.dataset.imageId = item.id;figure.dataset.mainSrc=item.sizes&&item.sizes.medium?item.sizes.medium.url:item.url;
                     const image = document.createElement('img'); const size=item.sizes&&item.sizes[multiple?'thumbnail':'medium'];image.src=size?size.url:item.url; image.alt = item.alt || item.title || '';
                     const button = document.createElement('button'); button.type = 'button'; button.dataset.removeImage = ''; button.textContent = '×';
-                    button.setAttribute('aria-label', document.documentElement.lang.startsWith('ar') ? 'إزالة الصورة' : 'Remove image');
+                    button.setAttribute('aria-label', copy('إزالة الصورة','Remove image'));
                     figure.append(image, button); preview.append(figure);
                 });
             });
@@ -41,7 +42,7 @@ document.addEventListener('DOMContentLoaded', function () {
         const decorate=()=>{preview.querySelectorAll('figure').forEach(figure=>{
             if(figure.querySelector('.adc-media-order'))return;figure.draggable=true;
             const bar=document.createElement('div');bar.className='adc-media-order';
-            [-1,1].forEach(delta=>{const button=document.createElement('button');button.type='button';button.textContent=delta<0?'←':'→';button.setAttribute('aria-label',document.documentElement.lang.startsWith('ar')?(delta<0?'تقديم الصورة':'تأخير الصورة'):(delta<0?'Move image earlier':'Move image later'));button.addEventListener('click',()=>{const sibling=delta<0?figure.previousElementSibling:figure.nextElementSibling;if(!sibling)return;if(delta<0)preview.insertBefore(figure,sibling);else preview.insertBefore(sibling,figure);update();});bar.append(button);});figure.append(bar);
+            [-1,1].forEach(delta=>{const button=document.createElement('button');button.type='button';button.textContent=delta<0?'←':'→';button.setAttribute('aria-label',delta<0?copy('تقديم الصورة','Move image earlier'):copy('تأخير الصورة','Move image later'));button.addEventListener('click',()=>{const sibling=delta<0?figure.previousElementSibling:figure.nextElementSibling;if(!sibling)return;if(delta<0)preview.insertBefore(figure,sibling);else preview.insertBefore(sibling,figure);update();});bar.append(button);});figure.append(bar);
         });};
         new MutationObserver(decorate).observe(preview,{childList:true});decorate();
         preview.addEventListener('dragstart',e=>{dragging=e.target.closest('figure');if(dragging)e.dataTransfer.setData('text/plain',dragging.dataset.imageId);});
@@ -55,7 +56,7 @@ document.addEventListener('DOMContentLoaded', function () {
             extraPreview.querySelectorAll('figure').forEach(figure=>{
                 if(figure.dataset.imageId===mainInput.value){figure.remove();return;}
                 if(figure.querySelector('[data-set-color-main]'))return;
-                const button=document.createElement('button');button.type='button';button.className='adc-set-color-main';button.dataset.setColorMain='';button.textContent=ar?'تعيين كرئيسية':'Set as main';
+                const button=document.createElement('button');button.type='button';button.className='adc-set-color-main';button.dataset.setColorMain='';button.textContent=copy('تعيين كرئيسية','Set as main');
                 button.addEventListener('click',()=>{
                     const previous=mainPreview.querySelector('figure'),replacement=figure.cloneNode(true);replacement.querySelectorAll('.adc-media-order,[data-set-color-main]').forEach(n=>n.remove());replacement.draggable=false;const primaryPhoto=replacement.querySelector('img');if(primaryPhoto&&replacement.dataset.mainSrc){primaryPhoto.removeAttribute('srcset');primaryPhoto.removeAttribute('sizes');primaryPhoto.src=replacement.dataset.mainSrc;}
                     const previousId=mainInput.value;mainInput.value=figure.dataset.imageId;mainPreview.replaceChildren(replacement);figure.remove();
@@ -64,7 +65,7 @@ document.addEventListener('DOMContentLoaded', function () {
                 });figure.append(button);
             });
             const ids=[...extraPreview.querySelectorAll('figure')].map(n=>n.dataset.imageId),value=ids.join(',');if(extraInput.value!==value){extraInput.value=value;extraInput.dispatchEvent(new Event('change',{bubbles:true}));}
-            const ready=mainInput.value!==''&&mainInput.value!=='0';card.querySelector('[data-color-readiness]').textContent=ready?(ar?'الصورة الرئيسية محددة':'Main image ready'):(ar?'أضف صورة رئيسية':'Add a main image');card.querySelector('[data-color-readiness]').classList.toggle('is-missing',!ready);card.querySelector('[data-color-count]').textContent=(ar?'صور إضافية: ':'Additional photos: ')+ids.length;
+            const ready=mainInput.value!==''&&mainInput.value!=='0';card.querySelector('[data-color-readiness]').textContent=ready?copy('الصورة الرئيسية محددة','Main image ready'):copy('أضف صورة رئيسية','Add a main image');card.querySelector('[data-color-readiness]').classList.toggle('is-missing',!ready);card.querySelector('[data-color-count]').textContent=copy('صور إضافية: ','Additional photos: ')+ids.length;
         }
         new MutationObserver(update).observe(mainPreview,{childList:true});new MutationObserver(update).observe(extraPreview,{childList:true});mainInput.addEventListener('change',()=>{const previous=mainPreview.querySelector('figure');if(mainInput.value!=='0'&&previous&&previous.dataset.imageId!==mainInput.value&&![...extraPreview.querySelectorAll('figure')].some(n=>n.dataset.imageId===previous.dataset.imageId)){extraPreview.prepend(previous.cloneNode(true));}update();});extraInput.addEventListener('change',update);update();
     });

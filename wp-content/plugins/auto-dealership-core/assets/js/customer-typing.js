@@ -3,7 +3,7 @@
   'use strict';
   const cfg=window.adcChat;
   if(!cfg?.logged)return;
-  const ar=cfg.lang==='ar',tab=crypto.randomUUID(),bound=new WeakSet();
+  const ar=cfg.lang==='ar',text=(a,e)=>window.adcCopyText?window.adcCopyText(a,e):(ar?a:e),tab=crypto.randomUUID(),bound=new WeakSet();
   let active=null,lastInput=0,sequence=0,lastSignal=0,idleTimer=0,renewTimer=0;
   let statusTimer=0,statusBusy=false,statusFailures=0,expiryTimer=0,lastPresence=null;
   const conversation=()=>document.querySelector('.adc-p-conversation[data-thread]')||document.querySelector('.adc-chat[data-thread]');
@@ -42,7 +42,7 @@
     const root=conversation();if(!visible(root))return;
     const node=root.querySelector('.adc-chat-peer');if(!node)return;
     clearTimeout(expiryTimer);lastPresence=presence;
-    node.textContent=presence.typing?(ar?'يكتب الآن…':'Typing…'):presence.online?(ar?'متصل الآن':'Online now'):(ar?'غير متصل حاليًا؛ ستصله رسالتك للمتابعة.':'Currently offline; your message will be saved for follow-up.');
+    node.textContent=presence.typing?text('يكتب الآن…','Typing…'):presence.online?text('متصل الآن','Online now'):text('غير متصل حاليًا؛ ستصله رسالتك للمتابعة.','Currently offline; your message will be saved for follow-up.');
     node.classList.toggle('is-online',!!presence.online);node.classList.toggle('is-typing',!!presence.typing);
     if(presence.typing){expiryTimer=setTimeout(()=>render({...presence,typing:false}),Math.max(1,Math.min(2000,Number(presence.typing_ms)||2000)));}
   }

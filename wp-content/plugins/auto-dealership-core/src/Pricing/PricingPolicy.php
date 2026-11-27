@@ -17,11 +17,19 @@ final class PricingPolicy {
 	public static function quote( int $base, int $discount, int $tax_rate_bps, string $promotion_code = '', ?array $snapshot = null, ?int $post_id = null ): array {
 		$pricing = array();
 		$plates = null === $snapshot ? 0 : (int) ($snapshot['plate_amount'] ?? 0);
+		$plate_type = null === $snapshot ? '' : sanitize_key( (string) ( $snapshot['plate_type'] ?? '' ) );
+		$plate_profile_id = null === $snapshot ? 0 : absint( $snapshot['plate_profile_id'] ?? 0 );
+		$plate_profile_version = null === $snapshot ? 0 : absint( $snapshot['plate_profile_version'] ?? 0 );
+		$plate_profile_name = null === $snapshot ? '' : sanitize_text_field( (string) ( $snapshot['plate_profile_name'] ?? '' ) );
 		if ( null === $snapshot && null !== $post_id ) {
 			$public = PublicVehiclePrice::calculate($base,$post_id);
 			$pricing = array('source_base_amount'=>$base,'margin_amount'=>$public['margin_amount'],'margin_stage'=>$public['margin_stage'],'margin_revision'=>ProfitMargin::policy()['revision']);
 			$base = $public['taxable_amount']-$public['fee_amount'];
 			$plates = $public['plate_amount'];
+			$plate_type = (string) ( $public['plate_type'] ?? '' );
+			$plate_profile_id = (int) ( $public['plate_profile_id'] ?? 0 );
+			$plate_profile_version = (int) ( $public['plate_profile_version'] ?? 0 );
+			$plate_profile_name = (string) ( $public['plate_profile_name'] ?? '' );
 		} elseif (null !== $snapshot) {
 			foreach(array('source_base_amount','margin_amount','margin_stage','margin_revision') as $field){if(array_key_exists($field,$snapshot)){$pricing[$field]=$snapshot[$field];}}
 		}
@@ -51,6 +59,10 @@ final class PricingPolicy {
 			'tax_rate_bps'=>$tax_rate_bps,
 			'tax_amount'=>$tax,
 			'plate_amount'=>$plates,
+			'plate_type'=>$plate_type,
+			'plate_profile_id'=>$plate_profile_id,
+			'plate_profile_version'=>$plate_profile_version,
+			'plate_profile_name'=>$plate_profile_name,
 			'final_amount'=>$subtotal + $tax + $plates,
 		));
 	}

@@ -1,7 +1,7 @@
 param([switch]$Install)
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
-$directory = Join-Path $env:LOCALAPPDATA 'AutoBrands\Mailpit'
+$directory = Join-Path $env:LOCALAPPDATA 'DealershipPlatform\Mailpit'
 $binary = Join-Path $directory 'mailpit.exe'
 New-Item -ItemType Directory -Path $directory -Force | Out-Null
 if (-not (Test-Path -LiteralPath $binary)) {

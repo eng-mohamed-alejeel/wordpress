@@ -8,7 +8,7 @@ defined( 'ABSPATH' ) || exit;
 
 /** Frontend presentation; all mutations remain on their existing protected screens. */
 final class WorkDashboardView {
-	private static function t( string $ar, string $en ): string { return esc_html( PortalAccess::t( $ar, $en ) ); }
+	private static function t( string $ar, string $en ): string { return esc_html( \AutoDealership\Core\ProductSetup::t( $ar, $en ) ); }
 	private static function link( string $url, string $label, string $class = 'adc-p-button is-secondary' ): void {
 		echo '<a class="' . esc_attr( $class ) . '" href="' . esc_url( $url ) . '">' . esc_html( $label ) . '</a>';
 	}

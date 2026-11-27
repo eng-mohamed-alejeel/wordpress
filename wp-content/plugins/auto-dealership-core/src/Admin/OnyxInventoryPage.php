@@ -45,7 +45,7 @@ final class OnyxInventoryPage {
 		}
 		echo '</tbody></table></div>';
 	}
-	private static function t(string $ar,string $en):string{return \AutoDealership\Core\CurrencySettings::localize_unit_text(\AutoDealership\Core\Localization::language()==='en'?$en:$ar);}
+	private static function t(string $ar,string $en):string{return \AutoDealership\Core\CurrencySettings::localize_unit_text(\AutoDealership\Core\ProductSetup::t($ar,$en));}
 	public static function boot():void{add_action('admin_post_adc_onyx_drafts',array(self::class,'drafts'));add_action('admin_post_adc_onyx_upload',array(self::class,'upload'));add_action('admin_post_adc_onyx_apply',array(self::class,'apply'));add_action('admin_post_adc_onyx_model',array(self::class,'model'));add_action('admin_post_adc_onyx_mode',array(self::class,'mode'));}
 	public static function drafts():void{self::guard('adc_onyx_drafts');$result=OnyxImportService::complete_model_drafts();if(is_wp_error($result)){self::redirect($result);}wp_safe_redirect(add_query_arg(array('page'=>'adc-onyx','drafts_created'=>$result['created']),admin_url('admin.php')));exit;}
 	public static function model():void{

@@ -10,7 +10,7 @@ final class VehicleTechnicalDetails {
 	public const META = '_adc_vehicle_technical_details';
 	public const OPTION = 'adc_vehicle_technical_options';
 	private const FIELDS = array( 'fuel', 'transmission', 'capacity', 'capacity_unit', 'speeds', 'body_type', 'usage', 'equipment' );
-	public static function t( string $ar, string $en ): string { return 'en' === Localization::language() ? $en : $ar; }
+	public static function t( string $ar, string $en ): string { return \AutoDealership\Core\ProductSetup::t( $ar, $en ); }
 	public static function labels(): array {
 		return array( 'fuel'=>self::t('نوع الوقود والطاقة','Fuel and energy'), 'transmission'=>self::t('ناقل الحركة','Transmission'), 'capacity'=>self::t('سعة المحرك','Engine capacity'), 'body_type'=>self::t('نوع الهيكل','Body type'), 'usage'=>self::t('تصنيف الاستخدام','Vehicle use'), 'equipment'=>self::t('التجهيز التجاري','Commercial equipment'), 'speeds'=>self::t('عدد السرعات','Number of gears') );
 	}

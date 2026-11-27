@@ -14,7 +14,7 @@ final class ProductSetup {
 	private const SECTIONS = array( 'identity', 'appearance', 'policy', 'mail', 'pages', 'readiness' );
 	private const PROFILE_KEYS = array( 'brand_ar', 'brand_en', 'legal_ar', 'legal_en', 'country_ar', 'country_en', 'description_ar', 'description_en', 'hero_ar', 'hero_en', 'language', 'timezone', 'currency_code' );
 	private const THEME_KEYS = array( 'primary_color', 'accent_color', 'description_en', 'phone', 'email', 'address', 'address_en', 'facebook', 'instagram', 'whatsapp', 'x', 'tiktok', 'snapchat', 'youtube', 'linkedin' );
-	private const POLICY_KEYS = array( 'vat_percent', 'reservation_hours', 'reservation_refund_hours', 'reservation_deposit_type', 'reservation_deposit_value', 'privacy_retention_days' );
+	private const POLICY_KEYS = array( 'vat_percent', 'plate_private_fee_amount', 'plate_commercial_fee_amount', 'reservation_hours', 'reservation_refund_hours', 'reservation_deposit_type', 'reservation_deposit_value', 'privacy_retention_days' );
 	private const MAIL_KEYS = array( 'ADC_MAIL_MODE', 'ADC_SMTP_HOST', 'ADC_SMTP_PORT', 'ADC_SMTP_ENCRYPTION', 'ADC_SMTP_USERNAME', 'ADC_SMTP_PASSWORD', 'ADC_MAIL_FROM', 'ADC_MAIL_FROM_NAME' );
 
 	public static function boot(): void {
@@ -57,7 +57,10 @@ final class ProductSetup {
 		if ( ! is_wp_error( $result ) ) { update_option( 'adc_product_site_prepared', '5', false ); }
 	}
 
-	public static function t( string $ar, string $en ): string { return 'en' === Localization::language() ? $en : $ar; }
+	public static function t( string $ar, string $en ): string {
+		$language = Localization::language();
+		return class_exists( '\\AutoDealership\\Content\\TextCatalog' ) ? \AutoDealership\Content\TextCatalog::resolve( $ar, $en, $language ) : ( 'en' === $language ? $en : $ar );
+	}
 	public static function url( string $section = 'identity' ): string { $target = \AutoDealership\Admin\AdminStructure::destination( 'adc-platform-setup', $section ); return add_query_arg( $target ?: array( 'page'=>'adc-platform-setup', 'section'=>$section ), admin_url( 'admin.php' ) ); }
 	public static function profile(): array { return (array) get_option( self::PROFILE, array() ); }
 	public static function legacy(): bool {
@@ -87,10 +90,13 @@ final class ProductSetup {
 	public static function template( string $text, string $lang ): string {
 		return strtr( $text, array( '{site_name}' => self::brand( $lang ), '{legal_name}' => self::legal_name( $lang ) ) );
 	}
-	/** Compatibility for shipped UI translations; never apply to customer records. */
-	public static function copy( string $text, string $lang ): string {
-		return strtr( $text, array( '{site_name}' => self::brand( $lang ), '{legal_name}' => self::legal_name( $lang ), 'أوتو براندز' => self::brand( $lang ), 'AUTO BRANDS' => self::brand( $lang ), 'Auto Brands' => self::brand( $lang ), 'AutoBrands' => self::brand( $lang ) ) );
+	/** Resolve an editable UI string without changing customer records. */
+	public static function text( string $text, string $lang ): string {
+		$text = class_exists( '\\AutoDealership\\Content\\TextCatalog' ) ? \AutoDealership\Content\TextCatalog::resolve_single( $text, $lang ) : $text;
+		return strtr( $text, array( '{site_name}' => self::brand( $lang ), '{legal_name}' => self::legal_name( $lang ) ) );
 	}
+	/** @deprecated Use text(); retained for extensions released before the text namespace migration. */
+	public static function copy( string $text, string $lang ): string { return self::text( $text, $lang ); }
 	/** Runs after the settings transaction has committed. */
 	public static function identity_cache(): void {
 		CacheManager::purge_all( 'theme_identity' );
@@ -137,7 +143,7 @@ final class ProductSetup {
 
 	/** All input is validated before the first write. Existing unowned settings survive. */
 	public static function normalize( array $data ) {
-		if ( array_diff( array_keys( $data ), array( 'profile', 'appearance', 'policy' ) ) ) { return new \WP_Error( 'adc_setup_keys', self::t( 'الملف يحتوي أقسامًا غير مسموحة.', 'The file contains unsupported sections.' ) ); }
+		if ( array_diff( array_keys( $data ), array( 'profile', 'appearance', 'policy', 'plate_fee_profiles' ) ) ) { return new \WP_Error( 'adc_setup_keys', self::t( 'الملف يحتوي أقسامًا غير مسموحة.', 'The file contains unsupported sections.' ) ); }
 		$clean = array();
 		foreach ( array( 'profile'=>self::PROFILE_KEYS, 'appearance'=>self::THEME_KEYS, 'policy'=>self::POLICY_KEYS ) as $section=>$keys ) {
 			if ( ! isset( $data[$section] ) ) { continue; }
@@ -163,6 +169,24 @@ final class ProductSetup {
 				$clean[$section][$key] = $value;
 			}
 		}
+		if ( isset( $data['plate_fee_profiles'] ) ) {
+			if ( ! is_array( $data['plate_fee_profiles'] ) ) { return new \WP_Error( 'adc_setup_profiles', self::t( 'بيانات ملفات رسوم اللوحات غير صالحة.', 'Invalid plate-fee profile data.' ) ); }
+			$clean['plate_fee_profiles'] = array();
+			foreach ( $data['plate_fee_profiles'] as $profile ) {
+				if ( ! is_array( $profile ) ) { return new \WP_Error( 'adc_setup_profiles', self::t( 'بيانات ملفات رسوم اللوحات غير صالحة.', 'Invalid plate-fee profile data.' ) ); }
+				$allowed = array( 'profile_key', 'name_ar', 'name_en', 'private_fee_amount', 'commercial_fee_amount', 'active' );
+				if ( array_diff( array_keys( $profile ), $allowed ) ) { return new \WP_Error( 'adc_setup_profiles', self::t( 'حقول ملفات رسوم اللوحات غير صالحة.', 'Invalid plate-fee profile fields.' ) ); }
+				foreach ( $allowed as $field ) { if ( isset( $profile[ $field ] ) && ! is_scalar( $profile[ $field ] ) ) { return new \WP_Error( 'adc_setup_profiles', self::t( 'بيانات ملفات رسوم اللوحات غير صالحة.', 'Invalid plate-fee profile data.' ) ); } }
+				$clean['plate_fee_profiles'][] = array(
+					'profile_key'           => (string) ( $profile['profile_key'] ?? '' ),
+					'name_ar'               => (string) ( $profile['name_ar'] ?? '' ),
+					'name_en'               => (string) ( $profile['name_en'] ?? '' ),
+					'private_fee_amount'    => (string) ( $profile['private_fee_amount'] ?? '' ),
+					'commercial_fee_amount' => (string) ( $profile['commercial_fee_amount'] ?? '' ),
+					'active'                => empty( $profile['active'] ) ? 0 : 1,
+				);
+			}
+		}
 		if ( isset( $clean['profile']['brand_ar'] ) && '' === trim( $clean['profile']['brand_ar'] ) ) { return new \WP_Error( 'adc_setup_brand', self::t( 'اسم المنشأة مطلوب.', 'Business name is required.' ) ); }
 		if ( ! CurrencySettings::is_configured() && ( ! isset( $clean['profile']['currency_code'] ) || '' === $clean['profile']['currency_code'] ) ) { return new \WP_Error( 'adc_setup_currency_required', self::t( 'يجب اختيار العملة الأساسية قبل إكمال إعداد المنصة.', 'Choose the base currency before completing platform setup.' ) ); }
 		return $clean;
@@ -175,10 +199,10 @@ final class ProductSetup {
 		$currency_before = CurrencySettings::base_code();
 		$currency_changed = false;
 		if ( ! \AutoDealership\Database\Transaction::begin() ) { return new \WP_Error( 'adc_setup_storage', 'Storage unavailable.' ); }
-		$changed = array( self::PROFILE, 'car_dealer_theme_settings', 'blogname', 'blogdescription', 'timezone_string', CurrencySettings::option_name() );
-		foreach ( array( 'vat_rate_bps', 'reservation_hours', 'reservation_refund_hours', 'reservation_deposit_type', 'reservation_deposit_value', 'privacy_retention_days' ) as $key ) { $changed[] = 'adc_' . $key; }
+		$changed = array( self::PROFILE, 'WPLANG', 'car_dealer_theme_settings', 'blogname', 'blogdescription', 'timezone_string', CurrencySettings::option_name() );
+		foreach ( array( 'vat_rate_bps', 'plate_private_fee_amount', 'plate_commercial_fee_amount', 'reservation_hours', 'reservation_refund_hours', 'reservation_deposit_type', 'reservation_deposit_value', 'privacy_retention_days' ) as $key ) { $changed[] = 'adc_' . $key; }
 		// Serialize all product saves so profile merges cannot overwrite another administrator.
-		$wpdb->get_results( "SELECT option_id FROM {$wpdb->options} WHERE option_name IN ('adc_product_profile','car_dealer_theme_settings','blogname') FOR UPDATE" );
+		$wpdb->get_results( "SELECT option_id FROM {$wpdb->options} WHERE option_name IN ('adc_product_profile','WPLANG','car_dealer_theme_settings','blogname') FOR UPDATE" );
 		self::clear_cache( $changed );
 		if ( isset( $data['profile']['currency_code'] ) ) {
 			$currency = CurrencySettings::set_base( (string) $data['profile']['currency_code'] );
@@ -190,6 +214,10 @@ final class ProductSetup {
 			$result = ConfigurationService::update_section( $data['policy'], self::POLICY_KEYS );
 			if ( is_wp_error( $result ) ) { $wpdb->query( 'ROLLBACK' ); self::clear_cache( $changed ); return $result; }
 		}
+		if ( isset( $data['plate_fee_profiles'] ) ) {
+			$result = \AutoDealership\Pricing\PlateFeeService::import_profiles( $data['plate_fee_profiles'] );
+			if ( is_wp_error( $result ) ) { $wpdb->query( 'ROLLBACK' ); self::clear_cache( $changed ); return $result; }
+		}
 		if ( isset( $data['profile'] ) ) {
 			$p = array_replace( self::profile(), $data['profile'] ); update_option( self::PROFILE, $p, false );
 			if ( isset( $p['brand_ar'] ) ) { update_option( 'blogname', $p['brand_ar'] ); }
@@ -197,6 +225,8 @@ final class ProductSetup {
 			if ( isset( $p['timezone'] ) ) { update_option( 'timezone_string', $p['timezone'] ); }
 			if ( isset( $data['profile']['description_en'] ) ) { $data['appearance']['description_en'] = $data['profile']['description_en']; }
 		}
+		$active_profile = self::profile();
+		if ( isset( $active_profile['language'] ) && in_array( $active_profile['language'], array( 'ar', 'en' ), true ) ) { Localization::sync_wordpress_locale( $active_profile['language'] ); }
 		if ( isset( $data['appearance'] ) ) { update_option( 'car_dealer_theme_settings', array_replace( (array) get_option( 'car_dealer_theme_settings', array() ), $data['appearance'] ), false ); }
 		$currency_audit = true;
 		if ( $currency_changed ) {
@@ -214,9 +244,9 @@ final class ProductSetup {
 		foreach ( self::POLICY_KEYS as $key ) {
 			if ( 'vat_percent' === $key ) { $policy[$key] = \AutoDealership\Pricing\Money::percent( (int) get_option( 'adc_vat_rate_bps', 1500 ) ); }
 			elseif ( 'reservation_deposit_value' === $key && 'percentage' === $deposit_type ) { $policy[$key] = \AutoDealership\Pricing\Money::percent( (int) get_option( 'adc_reservation_deposit_value', 0 ) ); }
-			else { $policy[$key] = get_option( 'adc_' . $key, in_array( $key, array( 'reservation_deposit_type' ), true ) ? 'none' : ( 'reservation_hours' === $key ? 24 : ( 'reservation_refund_hours' === $key ? 72 : 0 ) ) ); }
+			else { $policy[$key] = get_option( 'adc_' . $key, in_array( $key, array( 'reservation_deposit_type' ), true ) ? 'none' : ( 'reservation_hours' === $key ? 24 : ( 'reservation_refund_hours' === $key ? 72 : ( 'plate_private_fee_amount' === $key ? 90000 : ( 'plate_commercial_fee_amount' === $key ? 120000 : 0 ) ) ) ) ); }
 		}
-		return array( 'product'=>'auto-dealership', 'format'=>1, 'settings'=>array( 'profile'=>array_intersect_key( array_replace( self::profile_defaults(), self::profile() ), array_flip( self::PROFILE_KEYS ) ), 'appearance'=>array_intersect_key( (array) get_option( 'car_dealer_theme_settings', array() ), array_flip( self::THEME_KEYS ) ), 'policy'=>$policy ) );
+		return array( 'product'=>'auto-dealership', 'format'=>1, 'settings'=>array( 'profile'=>array_intersect_key( array_replace( self::profile_defaults(), self::profile() ), array_flip( self::PROFILE_KEYS ) ), 'appearance'=>array_intersect_key( (array) get_option( 'car_dealer_theme_settings', array() ), array_flip( self::THEME_KEYS ) ), 'policy'=>$policy, 'plate_fee_profiles'=>\AutoDealership\Pricing\PlateFeeService::export_profiles() ) );
 	}
 	public static function import_preview( string $json ) {
 		if ( strlen( $json ) > 262144 ) { return new \WP_Error( 'adc_setup_size', 'Maximum file size is 256 KB.' ); }
@@ -304,7 +334,7 @@ final class ProductSetup {
 				$ids[$page['slug']] = $id;
 			}
 			$locations = get_theme_mod( 'nav_menu_locations', array() );
-			foreach ( array( 'primary'=>array( 'cars', 'about', 'finance', 'faq', 'buying-guide', 'contact' ), 'footer'=>array( 'about', 'contact', 'faq', 'buying-guide', 'privacy-policy', 'terms', 'reservation-policy', 'cookie-policy' ) ) as $slot=>$slugs ) {
+			foreach ( array( 'primary'=>array( 'cars', 'about', 'finance', 'faq', 'buying-guide', 'contact' ), 'footer'=>array( 'privacy-policy', 'terms', 'reservation-policy', 'cookie-policy' ) ) as $slot=>$slugs ) {
 				$assigned = ! empty( $locations[$slot] ) ? wp_get_nav_menu_object( $locations[$slot] ) : false;
 				$legacy_primary = false;
 				if ( $assigned && 'primary' === $slot && self::brand() . ' — primary' === $assigned->name ) {
@@ -318,7 +348,6 @@ final class ProductSetup {
 					if ( $legacy_primary ) { $assigned = false; }
 				}
 				if ( $assigned && 'footer' !== $slot ) { continue; }
-				if ( $assigned ) { $slugs = array( 'privacy-policy', 'terms', 'reservation-policy', 'cookie-policy' ); }
 				$name = self::brand() . ' — ' . $slot . ( $legacy_primary ? ' v2' : '' );
 				$existing_menu = $assigned ?: wp_get_nav_menu_object( $name );
 				$menu = $existing_menu ? $existing_menu->term_id : wp_create_nav_menu( $name ); if ( is_wp_error( $menu ) ) { return $menu; }
@@ -470,7 +499,7 @@ final class ProductSetup {
 	public static function send_mail_test(string $to,string $kind='smtp',string $language=''): bool {
 		if(!current_user_can('manage_options') || !is_email($to) || !in_array($kind,array('smtp','newsletter'),true)) { return false; }
 		if(''!==$language && !in_array($language,array('ar','en'),true)){return false;}
-		$lang=$language?:Localization::language();$t=static fn(string $ar,string $en):string=>'en'===$lang?$en:$ar;
+		$lang=$language?:Localization::language();$t=static fn(string $ar,string $en):string=>\AutoDealership\Content\TextCatalog::resolve($ar,$en,$lang);
 		if('smtp'===$kind) { return wp_mail($to,self::brand().' | SMTP test',$t('هذه رسالة اختبار لإعداد البريد من لوحة الإدارة.','This is an administrator-requested mail configuration test.')); }
 		$local=in_array(wp_get_environment_type(),array('local','development'),true);$origin=$local?$t('اللوكل','Local site'):$t('الاستضافة','Hosted site');
 		$title=$t('اختبار النشرة البريدية','Newsletter delivery test').' — '.$origin;

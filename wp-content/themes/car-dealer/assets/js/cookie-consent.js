@@ -11,7 +11,7 @@
     var COOKIE_VERSION = '1.0';
     var TEMPLATE_URI = window.cdCookieConfig ? window.cdCookieConfig.templateUri : '';
 	var LANGUAGE = window.cdCookieConfig && window.cdCookieConfig.language || (document.documentElement.lang.indexOf('en') === 0 ? 'en' : 'ar');
-	function text(arabic, english) { return LANGUAGE === 'en' ? english : arabic; }
+	function text(arabic, english) { return window.adcCopyText ? window.adcCopyText(arabic, english) : (LANGUAGE === 'en' ? english : arabic); }
 
     // Cookie categories
     var COOKIE_CATEGORIES = {

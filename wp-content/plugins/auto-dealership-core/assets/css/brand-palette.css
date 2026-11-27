@@ -76,5 +76,5 @@
 .adc-admin-shell #adminmenu :is(.wp-has-current-submenu>a,li.current>a) .wp-menu-image:before{color:var(--ab-on-action)}
 .adc-admin-shell .adc-workspace-hero{background:linear-gradient(120deg,var(--ab-hero),var(--ab-hero-end))}
 .adc-admin-shell.adc-admin .wrap .adc-workspace-hero > div > :is(h1,p,span){color:var(--ab-hero-text)}
-.has-autobrands-text-color{color:var(--ab-text)}.has-autobrands-background-color{color:var(--ab-bg)}.has-autobrands-white-color{color:var(--ab-surface)}
-.has-autobrands-text-background-color{background-color:var(--ab-text)}.has-autobrands-background-background-color{background-color:var(--ab-bg)}.has-autobrands-white-background-color{background-color:var(--ab-surface)}
+.has-adc-text-color{color:var(--ab-text)}.has-adc-background-color{background-color:var(--ab-bg)}.has-adc-white-color{color:var(--ab-surface)}
+.has-adc-text-background-color{background-color:var(--ab-text)}.has-adc-background-background-color{background-color:var(--ab-bg)}.has-adc-white-background-color{background-color:var(--ab-surface)}

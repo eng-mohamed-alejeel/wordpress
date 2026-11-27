@@ -8,7 +8,7 @@ use AutoDealership\Security\BranchScope;
 defined('ABSPATH') || exit;
 
 final class InventoryWorkspacePage {
-	private static function t(string $ar,string $en):string{return \AutoDealership\Core\Localization::language()==='en'?$en:$ar;}
+	private static function t(string $ar,string $en):string{return \AutoDealership\Core\ProductSetup::t($ar,$en);}
 	private static function url(array $args=array()):string{return add_query_arg(array_merge(array('page'=>'adc-inventory'),$args),admin_url('admin.php'));}
 	public static function render():void {
 		if(!current_user_can('adc_view_inventory')){wp_die('Forbidden','',array('response'=>403));}

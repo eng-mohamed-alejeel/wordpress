@@ -7,13 +7,13 @@ defined( 'ABSPATH' ) || exit;
 if ( defined( 'ADC_PASSWORD_MAIL_LOADED' ) ) { return; }
 define( 'ADC_PASSWORD_MAIL_LOADED', true );
 require_once __DIR__ . '/LegacyHooks.php';
-foreach ( array( 'adc-password-email.php', 'autobrands-password-email.php' ) as $legacy_password_file ) {
+foreach ( array( 'adc-password-email.php' ) as $legacy_password_file ) {
 	adc_product_remove_legacy_mail_hooks( $legacy_password_file, array( 'retrieve_password_notification_email', 'phpmailer_init' ) );
 }
 
 add_filter( 'retrieve_password_notification_email', static function ( array $email, string $key, string $login, $user ): array {
 	$preference = get_user_meta( (int) $user->ID, 'adc_preferred_language', true );
-	$locale = in_array( $preference, array( 'ar', 'en' ), true ) ? ( 'en' === $preference ? 'en_US' : 'ar' ) : get_locale();
+	$locale = in_array( $preference, array( 'ar', 'en' ), true ) ? ( 'en' === $preference ? 'en_US' : 'ar' ) : ( class_exists( '\\AutoDealership\\Core\\Localization' ) ? \AutoDealership\Core\Localization::wordpress_locale() : ( str_starts_with( (string) get_option( 'WPLANG', 'ar' ), 'en' ) ? 'en_US' : 'ar' ) );
 	$ar = str_starts_with( $locale, 'ar' );
 	$brand = class_exists( '\AutoDealership\Core\ProductSetup' ) ? \AutoDealership\Core\ProductSetup::brand( $ar ? 'ar' : 'en' ) : wp_specialchars_decode( get_option( 'blogname' ), ENT_QUOTES );
 	$url = network_site_url( 'wp-login.php?action=rp&key=' . rawurlencode( $key ) . '&login=' . rawurlencode( $login ), 'login' );
@@ -24,30 +24,23 @@ add_filter( 'retrieve_password_notification_email', static function ( array $ema
 	$palette = \AutoDealership\Core\BrandPalette::email_colors();
 	$navy = $palette['mail-header'];
 	$blue = $palette['mail-action'];
-	$copy = $ar ? array(
-		'preheader' => 'خطوة واحدة لاستعادة الوصول إلى حسابك في ' . $brand . '.',
-		'eyebrow' => 'حسابك لدى ' . $brand,
-		'title' => 'إعادة تعيين كلمة المرور',
-		'hello' => 'مرحبًا بك،',
-		'intro' => 'تلقّينا طلبًا لإعادة تعيين كلمة المرور لحسابك. اضغط الزر أدناه لاختيار كلمة مرور جديدة والعودة إلى حسابك.',
-		'button' => 'تعيين كلمة مرور جديدة',
-		'safety' => 'لم تطلب تغيير كلمة المرور؟',
-		'ignore' => 'يمكنك تجاهل هذه الرسالة بأمان؛ ستبقى كلمة مرورك الحالية كما هي.',
-		'privacy' => 'هذا الرابط مخصّص لك. لا تشاركه مع أي شخص، وتنتهي صلاحيته بعد مدة محدودة.',
-		'fallback' => 'إذا لم يعمل الزر، انسخ الرابط التالي والصقه في متصفحك:',
-		'footer' => 'رسالة تلقائية لحماية حسابك لدى ' . $brand . '.',
-	) : array(
-		'preheader' => 'Restore access to your ' . $brand . ' account.',
-		'eyebrow' => 'Your ' . $brand . ' account',
-		'title' => 'Reset your password',
-		'hello' => 'Hello,',
-		'intro' => 'We received a request to reset your password. Use the button below to choose a new password and return to your account.',
-		'button' => 'Set a new password',
-		'safety' => 'Did not request a password reset?',
-		'ignore' => 'You can safely ignore this email. Your current password will remain unchanged.',
-		'privacy' => 'This link is just for you. Do not share it with anyone. It expires after a limited time.',
-		'fallback' => 'If the button does not work, copy and paste this link into your browser:',
-		'footer' => 'An automated message to protect your ' . $brand . ' account.',
+	$pair = static function ( string $ar_text, string $en_text ) use ( $ar ): string {
+		$language = $ar ? 'ar' : 'en';
+		$value = \AutoDealership\Content\TextCatalog::resolve( $ar_text, $en_text, $language );
+		return \AutoDealership\Core\ProductSetup::template( $value, $language );
+	};
+	$copy = array(
+		'preheader' => $pair( 'خطوة واحدة لاستعادة الوصول إلى حسابك في {site_name}.', 'Restore access to your {site_name} account.' ),
+		'eyebrow' => $pair( 'حسابك لدى {site_name}', 'Your {site_name} account' ),
+		'title' => $pair( 'إعادة تعيين كلمة المرور', 'Reset your password' ),
+		'hello' => $pair( 'مرحبًا بك،', 'Hello,' ),
+		'intro' => $pair( 'تلقّينا طلبًا لإعادة تعيين كلمة المرور لحسابك. اضغط الزر أدناه لاختيار كلمة مرور جديدة والعودة إلى حسابك.', 'We received a request to reset your password. Use the button below to choose a new password and return to your account.' ),
+		'button' => $pair( 'تعيين كلمة مرور جديدة', 'Set a new password' ),
+		'safety' => $pair( 'لم تطلب تغيير كلمة المرور؟', 'Did not request a password reset?' ),
+		'ignore' => $pair( 'يمكنك تجاهل هذه الرسالة بأمان؛ ستبقى كلمة مرورك الحالية كما هي.', 'You can safely ignore this email. Your current password will remain unchanged.' ),
+		'privacy' => $pair( 'هذا الرابط مخصّص لك. لا تشاركه مع أي شخص، وتنتهي صلاحيته بعد مدة محدودة.', 'This link is just for you. Do not share it with anyone. It expires after a limited time.' ),
+		'fallback' => $pair( 'إذا لم يعمل الزر، انسخ الرابط التالي والصقه في متصفحك:', 'If the button does not work, copy and paste this link into your browser:' ),
+		'footer' => $pair( 'رسالة تلقائية لحماية حسابك لدى {site_name}.', 'An automated message to protect your {site_name} account.' ),
 	);
 	$copy = array_map( 'esc_html', $copy );
 	$link = esc_url( $url );
@@ -56,7 +49,7 @@ add_filter( 'retrieve_password_notification_email', static function ( array $ema
 	$lang = $ar ? 'ar' : 'en';
 	$brand_html = esc_html( $brand );
 	$brand_english = esc_html( class_exists( '\AutoDealership\Core\ProductSetup' ) ? \AutoDealership\Core\ProductSetup::brand( 'en' ) : $brand );
-	$email['subject'] = $brand . ' | ' . ( $ar ? 'إعادة تعيين كلمة المرور' : 'Reset your password' );
+	$email['subject'] = $brand . ' | ' . $copy['title'];
 	// Inline styles and presentation tables keep the layout compatible with email clients.
 	$email['message'] = <<<HTML
 <!doctype html>
@@ -95,14 +88,14 @@ HTML;
 	if ( ! is_array( $headers ) ) { $headers = preg_split( '/\r?\n/', $headers ); }
 	$headers = array_values( array_filter( $headers, static fn( $header ) => '' !== trim( $header ) && ! preg_match( '/^Content-Type\s*:/i', $header ) ) );
 	$headers[] = 'Content-Type: text/html; charset=UTF-8';
-	$headers[] = 'X-AutoBrands-Template: password-reset';
+	$headers[] = 'X-ADC-Template: password-reset';
 	$email['headers'] = $headers;
 	return $email;
 }, 20, 4 );
 
 add_action( 'phpmailer_init', static function ( $mailer ): void {
 	foreach ( $mailer->getCustomHeaders() as $header ) {
-		if ( 'x-autobrands-template' === strtolower( $header[0] ) && 'password-reset' === $header[1] ) {
+		if ( 'x-adc-template' === strtolower( $header[0] ) && 'password-reset' === $header[1] ) {
 			$text = preg_replace( '/<\/(?:p|h1|div|table)>/i', "\n\n", $mailer->Body );
 			$text = preg_replace( '/<head\b[^>]*>.*?<\/head>/is', '', $text );
 			$mailer->AltBody = trim( html_entity_decode( wp_strip_all_tags( $text ), ENT_QUOTES, 'UTF-8' ) );

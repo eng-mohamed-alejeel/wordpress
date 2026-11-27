@@ -26,14 +26,14 @@ final class BrandedMail {
 
 	public static function send( string $to, string $subject, string $html, array $headers = array() ): bool {
 		$headers[] = 'Content-Type: text/html; charset=UTF-8';
-		$headers[] = 'X-AutoBrands-Template: branded';
+	$headers[] = 'X-ADC-Template: branded';
 		return wp_mail( $to, $subject, $html, $headers );
 	}
 
 	public static function boot(): void {
 		add_action( 'phpmailer_init', static function ( $mailer ): void {
 			foreach ( $mailer->getCustomHeaders() as $header ) {
-				if ( 'x-autobrands-template' !== strtolower( $header[0] ) || 'branded' !== $header[1] ) { continue; }
+				if ( 'x-adc-template' !== strtolower( $header[0] ) || 'branded' !== $header[1] ) { continue; }
 				$text = preg_replace_callback( '/<a\b[^>]*href="([^"]+)"[^>]*>(.*?)<\/a>/is', static fn( $match ) => wp_strip_all_tags( $match[2] ) . ' (' . html_entity_decode( $match[1], ENT_QUOTES, 'UTF-8' ) . ')', $mailer->Body );
 				$text = preg_replace( '/<head\b[^>]*>.*?<\/head>/is', '', $text );
 				$text = preg_replace( '/<\/(?:p|h1|h2|h3|div|table|li)>/i', "\n\n", $text );

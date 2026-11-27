@@ -7,7 +7,7 @@ use AutoDealership\Pricing\Money;
 defined( 'ABSPATH' ) || exit;
 
 final class PurchaseOrderPage {
-	private static function t( string $ar, string $en ): string { return \AutoDealership\Core\CurrencySettings::localize_unit_text( 'en' === \AutoDealership\Core\Localization::language() ? $en : $ar ); }
+	private static function t( string $ar, string $en ): string { return \AutoDealership\Core\CurrencySettings::localize_unit_text( \AutoDealership\Core\ProductSetup::t( $ar, $en ) ); }
 	private static function state( string $state ): string { $names = array( 'draft'=>'مسودة', 'pending'=>'بانتظار الاعتماد', 'approved'=>'معتمد', 'received'=>'تم الاستلام التجاري', 'rejected'=>'مرفوض', 'cancelled'=>'ملغى' ); return self::t( $names[$state] ?? $state, ucfirst( $state ) ); }
 	public static function boot(): void {
 		add_action( 'admin_menu', static function (): void { add_submenu_page( 'adc-workspace', self::t( 'أوامر الشراء', 'Purchase orders' ), self::t( 'أوامر الشراء', 'Purchase orders' ), 'adc_view_purchase_orders', 'adc-purchase-orders', array( self::class, 'render' ) ); } );

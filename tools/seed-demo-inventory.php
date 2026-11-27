@@ -7,7 +7,7 @@ use AutoDealership\Inventory\VehicleService;
 use AutoDealership\Inventory\VehicleIntakeService;
 use AutoDealership\Inventory\CatalogMappingService;
 use AutoDealership\Content\PostMetaStore;
-if(DB_NAME!=='wp-autobrands'||untrailingslashit(get_option('siteurl'))!=='http://localhost/wordpress'||!get_option('adc_demo_seed_version')||Schema::verify()){exit(2);}
+if(untrailingslashit(get_option('siteurl'))!=='http://localhost/wordpress'||!get_option('adc_demo_seed_version')||Schema::verify()){exit(2);}
 $admins=get_users(array('role'=>'administrator','number'=>1,'fields'=>'ID'));if(!$admins){exit(3);}wp_set_current_user((int)$admins[0]);
 $requireResult=static function($result){if(is_wp_error($result)){throw new RuntimeException($result->get_error_code());}return $result;};
 global $wpdb;
@@ -16,7 +16,7 @@ $csv=fopen(dirname(__DIR__).'/docs/launch-content/demo-inventory.csv','r');$head
 foreach($rows as $row){if($row['record_type']!=='synthetic'||$row['price_approved_for_sale']!=='false'||$row['branch_code']!=='JED-MAIN'){exit(4);}}
 $branch=$lookup('branches','code','AB-DEMO-JED');
 if('--inspect'===$argv[1]){foreach($rows as $row){echo $row['stock_number'].': '.($lookup('vehicles','stock_number',$row['stock_number'])?'exists':'missing')."\n";}exit;}
-if(!$branch){$branch=$requireResult(\AutoDealership\Branches\BranchService::create(array('code'=>'AB-DEMO-JED','name'=>'[تجريبي] أوتو براندز — جدة','city'=>'جدة','address'=>'حي الجوهرة — ربط تطوير اصطناعي')) )['id'];}
+if(!$branch){$branch=$requireResult(\AutoDealership\Branches\BranchService::create(array('code'=>'AB-DEMO-JED','name'=>'[تجريبي] مثال منشأة — جدة','city'=>'جدة','address'=>'حي الجوهرة — ربط تطوير اصطناعي')) )['id'];}
 foreach($rows as $index=>$row){
  $stock=$row['stock_number'];$id=$lookup('vehicles','stock_number',$stock);$vin='TESTAB'.str_pad((string)($index+1),11,'0',STR_PAD_LEFT);
  if(!$id){$id=$requireResult(VehicleService::create(array('vin'=>$vin,'stock_number'=>$stock,'brand'=>$row['brand'],'model'=>$row['model'],'model_year'=>(int)$row['model_year'],'condition'=>'new','branch_id'=>$branch,'mileage'=>0,'retail_price'=>(int)$row['illustrative_price_sar']*100,'warranty'=>'مثال تطوير فقط؛ ضمان السيارة الفعلية على الوكيل بحسب المورد.')))['id'];}
@@ -31,10 +31,10 @@ foreach($rows as $index=>$row){
   $requireResult(VehicleService::transition($id,'available','Synthetic inspection complete for local demonstration only'));
  }
  $slug=strtolower($stock);$post=get_page_by_path($slug,OBJECT,'car');
- if($post&&get_post_meta($post->ID,'_adc_autobrands_demo',true)!=='2026-10-03'){throw new RuntimeException('Post collision');}
- if(!$post){$postId=$requireResult(wp_insert_post(wp_slash(array('post_type'=>'car','post_status'=>'publish','post_name'=>$slug,'post_title'=>$row['display_title_ar'],'post_content'=>'<p>مثال تطوير اصطناعي لسيارة جديدة. السعر والعداد والهوية بيانات تجريبية، وليست عرض بيع أو مخزونًا فعليًا لشركة أوتو براندز. الصورة البديلة لا تمثل سيارة بعينها.</p>','meta_input'=>array('_adc_autobrands_demo'=>'2026-10-03'))),true));}else{$postId=$post->ID;}
- $meta=array('_adc_title_en'=>$row['display_title_en'],'_adc_content_en'=>'<p>Synthetic new-vehicle development example. Price, mileage and identity are fictional and do not represent an Auto Brands sales offer or actual stock. Placeholder artwork does not depict a specific vehicle.</p>','_car_make'=>$row['brand'],'_car_model'=>$row['model'],'_car_year'=>$row['model_year'],'_car_price'=>$row['illustrative_price_sar'],'_car_mileage'=>'0','_car_condition'=>'new','_car_inventory_status'=>'available');
- $changes=array();foreach($meta as $key=>$value){$changes[]=array('post_id'=>$postId,'key'=>$key,'value'=>$value);}$requireResult(PostMetaStore::apply($changes,'content.autobrands_demo_prepared','car',$postId));
+ if($post&&get_post_meta($post->ID,'_adc_demo',true)!=='2026-10-03'){throw new RuntimeException('Post collision');}
+ if(!$post){$postId=$requireResult(wp_insert_post(wp_slash(array('post_type'=>'car','post_status'=>'publish','post_name'=>$slug,'post_title'=>$row['display_title_ar'],'post_content'=>'<p>مثال تطوير اصطناعي لسيارة جديدة. السعر والعداد والهوية بيانات تجريبية، وليست عرض بيع أو مخزونًا فعليًا لشركة مثال منشأة. الصورة البديلة لا تمثل سيارة بعينها.</p>','meta_input'=>array('_adc_demo'=>'2026-10-03'))),true));}else{$postId=$post->ID;}
+ $meta=array('_adc_title_en'=>$row['display_title_en'],'_adc_content_en'=>'<p>Synthetic new-vehicle development example. Price, mileage and identity are fictional and do not represent an Example Motors sales offer or actual stock. Placeholder artwork does not depict a specific vehicle.</p>','_car_make'=>$row['brand'],'_car_model'=>$row['model'],'_car_year'=>$row['model_year'],'_car_price'=>$row['illustrative_price_sar'],'_car_mileage'=>'0','_car_condition'=>'new','_car_inventory_status'=>'available');
+ $changes=array();foreach($meta as $key=>$value){$changes[]=array('post_id'=>$postId,'key'=>$key,'value'=>$value);}$requireResult(PostMetaStore::apply($changes,'content.adc_demo_prepared','car',$postId));
  $term=get_term_by('slug','ab-demo-'.strtolower($row['brand']),'car_brand');
  if(!$term){$termId=$requireResult(wp_insert_term('[تجريبي] '.$row['brand'],'car_brand',array('slug'=>'ab-demo-'.strtolower($row['brand']))))['term_id'];}else{$termId=$term->term_id;}
  $requireResult(wp_set_object_terms($postId,array((int)$termId),'car_brand',false));

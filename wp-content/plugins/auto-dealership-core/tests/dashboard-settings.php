@@ -33,7 +33,7 @@ namespace {
  $options['adc_base_currency_code'] = 'SAR';
  // Initialize through the public contract; do not depend on private defaults via Reflection.
  $seed = Config::update(array(
-  'vat_rate_bps'=>1500, 'pricing_fee_amount'=>4321,
+  'vat_rate_bps'=>1500, 'pricing_fee_amount'=>4321, 'plate_private_fee_amount'=>11111, 'plate_commercial_fee_amount'=>22222,
   'promotion_type'=>'fixed', 'promotion_code'=>'season', 'promotion_value'=>2345,
   'promotion_starts_at'=>'2026-10-01','promotion_ends_at'=>'2026-12-01',
   'reservation_hours'=>36, 'reservation_deposit_type'=>'percentage', 'reservation_deposit_value'=>15,
@@ -42,7 +42,7 @@ namespace {
   'default_branch_id'=>3,'privacy_retention_days'=>365,'delivery_required_documents'=>array('invoice','insurance'),
  ));
  check(is_array($seed) && true === $seed['updated'], 'Public settings fixture initializes successfully');
- $cases = array('pricing'=>array('vat_rate_bps'=>1000),'reservations'=>array('reservation_hours'=>48),'branches'=>array('default_branch_id'=>0),'delivery'=>array('delivery_required_documents'=>array()),'privacy'=>array('privacy_retention_days'=>90),'catalog'=>array('public_catalog_mode'=>'authoritative'));
+ $cases = array('pricing'=>array('vat_rate_bps'=>1000,'plate_private_fee_amount'=>33333,'plate_commercial_fee_amount'=>44444),'reservations'=>array('reservation_hours'=>48),'branches'=>array('default_branch_id'=>0),'delivery'=>array('delivery_required_documents'=>array()),'privacy'=>array('privacy_retention_days'=>90),'catalog'=>array('public_catalog_mode'=>'authoritative'));
  foreach ($cases as $section=>$input) {
   $before=$options;
   $input['not_a_setting']='ignore';

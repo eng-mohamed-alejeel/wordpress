@@ -9,7 +9,7 @@ defined( 'ABSPATH' ) || exit;
 /** Read-only operational queues. Counts and drill-downs share the same predicates. */
 final class WorkspaceOverview {
 	public const PAGE_SIZE = 20;
-	public static function t( string $ar, string $en ): string { return 'en' === \AutoDealership\Core\Localization::language() ? $en : $ar; }
+	public static function t( string $ar, string $en ): string { return \AutoDealership\Core\ProductSetup::t( $ar, $en ); }
 
 	private static function field( string $name, string $default = '' ): string {
 		return isset( $_GET[$name] ) && is_scalar( $_GET[$name] ) ? wp_unslash( (string) $_GET[$name] ) : $default;

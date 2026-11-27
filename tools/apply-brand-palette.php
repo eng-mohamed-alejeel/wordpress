@@ -1,6 +1,6 @@
 <?php
 /** Apply/restore only the two identity settings on the local workspace. */
-if ( PHP_SAPI !== 'cli' || ! in_array( $argv[1] ?? '', array( '--apply', '--rollback', '--status' ), true ) ) { exit( "Usage: php tools/apply-autobrands-palette.php --apply|--rollback|--status\n" ); }
+if ( PHP_SAPI !== 'cli' || ! in_array( $argv[1] ?? '', array( '--apply', '--rollback', '--status' ), true ) ) { exit( "Usage: php tools/apply-adc-palette.php --apply|--rollback|--status\n" ); }
 define( 'DISABLE_WP_CRON', true );
 require dirname( __DIR__ ) . '/wp-load.php';
 if ( ! in_array( wp_parse_url( get_option( 'siteurl' ), PHP_URL_HOST ), array( 'localhost', '127.0.0.1' ), true ) ) { throw new RuntimeException( 'Local workspace only.' ); }

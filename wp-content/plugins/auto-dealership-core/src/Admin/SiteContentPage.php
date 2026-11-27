@@ -12,7 +12,7 @@ final class SiteContentPage {
 		add_action('rest_api_init',static function(): void { register_rest_route('auto-dealership/v1','/site-content',['methods'=>'POST','permission_callback'=>static fn()=>current_user_can('manage_options'),'callback'=>[self::class,'save_json']]); });
 	}
 	public static function url(string $tab='home'): string { return add_query_arg(['page'=>'adc-site-content','tab'=>$tab],admin_url('admin.php')); }
-	private static function tabs(): array { return ['home'=>['الصفحة الرئيسية','Homepage'],'team'=>['فريق العمل','Team'],'reviews'=>['آراء العملاء','Customer reviews'],'metrics'=>['الإحصاءات','Metrics'],'transfer'=>['نقل المحتوى','Transfer content']]; }
+	private static function tabs(): array { return ['home'=>['الصفحة الرئيسية','Homepage'],'pages'=>['صفحات الموقع','Website pages'],'team'=>['فريق العمل','Team'],'reviews'=>['آراء العملاء','Customer reviews'],'metrics'=>['الإحصاءات','Metrics'],'transfer'=>['نقل المحتوى','Transfer content']]; }
 	public static function preview(\WP_REST_Request $request) {
 		if(!current_user_can('manage_options')) { return new \WP_Error('adc_content_forbidden','Forbidden',['status'=>403]); }
 		$data=$request->get_json_params(); $clean=self::merge_input(is_array($data)?$data:[]); if(is_wp_error($clean)) { return $clean; }
@@ -104,12 +104,36 @@ final class SiteContentPage {
 		$tab=isset($_GET['tab']) && is_string($_GET['tab']) && isset(self::tabs()[$_GET['tab']])?$_GET['tab']:'home'; $data=Content::data();
 		$pending=get_transient('adc_content_input_'.get_current_user_id()); delete_transient('adc_content_input_'.get_current_user_id()); if(is_array($pending) && ($pending['tab']??'')===$tab) { if('home'===$tab){$data['home']=$pending['home']??$data['home'];$data['hero_image']=absint($pending['hero_image']??0);}elseif(in_array($tab,Content::COLLECTIONS,true)){$data[$tab]=$pending['rows']??[];} }
 		wp_enqueue_media(); wp_enqueue_style('adc-site-content-admin',plugins_url('assets/css/site-content-admin.css',ADC_FILE),[],ADC_VERSION); wp_enqueue_script('adc-site-content-admin',plugins_url('assets/js/site-content-admin.js',ADC_FILE),[],ADC_VERSION,true);
-		wp_localize_script('adc-site-content-admin','adcSiteContent',['preview'=>rest_url('auto-dealership/v1/content-preview'),'save'=>rest_url('auto-dealership/v1/site-content'),'nonce'=>wp_create_nonce('wp_rest'),'ar'=>'ar'===\AutoDealership\Core\Localization::language()]);
+		$copy = \AutoDealership\Content\TextCatalog::script_pairs(
+			array(
+				'insert_business_name' => array( 'ar' => 'إدراج اسم المنشأة', 'en' => 'Insert business name' ),
+				'max_entries' => array( 'ar' => 'الحد الأقصى 100 عنصر.', 'en' => 'Maximum 100 entries.' ),
+				'choose_image' => array( 'ar' => 'اختيار صورة', 'en' => 'Choose image' ),
+				'save_failed' => array( 'ar' => 'تعذر الحفظ.', 'en' => 'Save failed.' ),
+				'preview_failed' => array( 'ar' => 'تعذرت المعاينة.', 'en' => 'Preview failed.' ),
+				'open_preview' => array( 'ar' => 'فتح المعاينة', 'en' => 'Open preview' ),
+				'private_preview' => array( 'ar' => 'المعاينة خاصة بحسابك وصالحة لعشر دقائق؛ لم يتم نشر التغييرات.', 'en' => 'Private preview is valid for ten minutes; changes were not published.' ),
+			)
+		);
+		wp_localize_script(
+			'adc-site-content-admin',
+			'adcSiteContent',
+			array(
+				'preview' => rest_url( 'auto-dealership/v1/content-preview' ),
+				'save' => rest_url( 'auto-dealership/v1/site-content' ),
+				'nonce' => wp_create_nonce( 'wp_rest' ),
+				'ar' => 'ar' === \AutoDealership\Core\Localization::language(),
+				'copy' => $copy,
+				'home_copy_fields' => Content::home_copy_fields(),
+				'home_copy_values' => array_intersect_key($data['home'], Content::home_copy_fields()),
+			)
+		);
 		echo '<div class="wrap adc-content-admin"><h1>'.esc_html(Content::t('محتوى الموقع','Website content')).'</h1><p>'.esc_html(Content::t('تحكم في محتوى الأقسام وترتيبها وظهورها. إخفاء القسم يحتفظ ببياناته.','Manage section content, order and visibility. Hiding a section preserves its data.')).'</p>';
 		$notice=get_transient('adc_content_notice_'.get_current_user_id()); delete_transient('adc_content_notice_'.get_current_user_id()); if(is_array($notice)) { echo '<div class="notice '.($notice['ok']?'notice-success':'notice-error').' is-dismissible"><p>'.esc_html($notice['text']).'</p></div>'; }
 		echo '<nav class="nav-tab-wrapper">'; foreach(self::tabs() as $key=>$label){echo '<a class="nav-tab '.($key===$tab?'nav-tab-active':'').'" href="'.esc_url(self::url($key)).'">'.esc_html(Content::t(...$label)).'</a>';} echo '</nav>';
 
-		if('transfer'===$tab) { ContentTransfer::screen(); }
+		if('pages'===$tab) { \AutoDealership\Admin\EditorialContentPage::screen(); }
+		elseif('transfer'===$tab) { ContentTransfer::screen(); }
 		else {
 			self::form($tab);
 			if('home'===$tab) {

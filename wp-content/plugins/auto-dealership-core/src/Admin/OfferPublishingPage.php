@@ -5,7 +5,7 @@ use AutoDealership\Content\PublicOfferView;
 defined('ABSPATH') || exit;
 
 final class OfferPublishingPage {
-	private static function t(string $ar,string $en):string{return \AutoDealership\Core\CurrencySettings::localize_unit_text(\AutoDealership\Core\Localization::language()==='en'?$en:$ar);}
+	private static function t(string $ar,string $en):string{return \AutoDealership\Core\CurrencySettings::localize_unit_text(\AutoDealership\Core\ProductSetup::t($ar,$en));}
 	public static function url(int $id=0):string{return add_query_arg(array('page'=>'adc-offer-publishing')+($id?array('post_id'=>$id):array()),admin_url('admin.php'));}
 	public static function boot():void {
 		add_action('admin_menu',static function(){add_submenu_page('adc-area-content',self::t('عروض الموقع','Website offers'),self::t('عروض الموقع','Website offers'),'edit_car_offers','adc-offer-publishing',array(self::class,'render'));remove_submenu_page('adc-area-content','edit.php?post_type=car_offer');},110);

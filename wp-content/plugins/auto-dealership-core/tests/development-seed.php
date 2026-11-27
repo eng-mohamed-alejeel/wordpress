@@ -25,8 +25,8 @@ use AutoDealership\Reservations\ReservationService;
 use AutoDealership\Sales\SalesService;
 
 global $wpdb;
-if ( 'wp-autobrands' !== DB_NAME || 'wp_' !== $wpdb->prefix || 'http://localhost/wordpress' !== untrailingslashit( (string) get_option( 'siteurl' ) ) || ! in_array( 'auto-dealership-core/auto-dealership-core.php', (array) get_option( 'active_plugins', array() ), true ) || ! Schema::is_ready() || array() !== Schema::verify() ) {
-	fwrite( STDERR, "Refusing to seed: this must be the verified local wp-autobrands development site.\n" );
+if ( 'wp_' !== $wpdb->prefix || 'http://localhost/wordpress' !== untrailingslashit( (string) get_option( 'siteurl' ) ) || ! in_array( 'auto-dealership-core/auto-dealership-core.php', (array) get_option( 'active_plugins', array() ), true ) || ! Schema::is_ready() || array() !== Schema::verify() ) {
+	fwrite( STDERR, "Refusing to seed: this must be the verified local development site.\n" );
 	exit( 2 );
 }
 

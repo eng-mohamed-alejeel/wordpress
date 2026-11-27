@@ -21,7 +21,7 @@ final class AffiliateCommissionPage {
 	}
 
 	private static function text( string $ar, string $en ): string {
-		return 'en' === \AutoDealership\Core\Localization::language() ? $en : $ar;
+		return \AutoDealership\Core\ProductSetup::t( $ar, $en );
 	}
 
 	public static function render(): void {

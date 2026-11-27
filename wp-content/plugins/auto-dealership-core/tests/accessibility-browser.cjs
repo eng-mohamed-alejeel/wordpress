@@ -1,5 +1,5 @@
 'use strict';
-// Test-only dependencies: see docs/auto-brands-accessibility-audit.md.
+// Test-only dependencies: see docs/accessibility-audit.md.
 const fs = require('node:fs');
 const path = require('node:path');
 const root = path.resolve(__dirname, '../../../..');
@@ -24,7 +24,7 @@ async function launch(auth = false) {
     return { browser, context, page };
 }
 async function mode(page, value) {
-    await page.evaluate(value => window.autoBrandsAppearance.select(value), value);
+    await page.evaluate(value => window.adcAppearance.select(value), value);
     await page.waitForTimeout(800);
 }
 async function axe(page) {

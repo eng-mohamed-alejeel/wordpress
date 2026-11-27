@@ -5,7 +5,7 @@ use AutoDealership\Database\Schema;
 defined( 'ABSPATH' ) || exit;
 
 final class ReleaseEvidencePage {
-	private static function t( string $ar, string $en ): string { return 'en' === \AutoDealership\Core\Localization::language() ? $en : $ar; }
+	private static function t( string $ar, string $en ): string { return \AutoDealership\Core\ProductSetup::t( $ar, $en ); }
 	public static function boot(): void {
 		add_action( 'admin_menu', static function (): void { add_submenu_page( 'adc-workspace', self::t( 'أدلة الإطلاق', 'Release evidence' ), self::t( 'أدلة الإطلاق', 'Release evidence' ), 'manage_options', 'adc-release-evidence', array( self::class, 'render' ) ); } );
 		add_action( 'admin_post_adc_release_evidence', array( self::class, 'save' ) );

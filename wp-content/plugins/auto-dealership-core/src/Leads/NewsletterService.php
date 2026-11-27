@@ -13,7 +13,7 @@ final class NewsletterService {
 	public static function table( string $name ): string { global $wpdb; return $wpdb->prefix . 'adc_newsletter_' . $name; }
 	public static function subscribers(): string { global $wpdb; return $wpdb->prefix . 'car_dealer_subscribers'; }
 	public static function language( string $locale ): string { return str_starts_with( strtolower( $locale ), 'en' ) ? 'en' : 'ar'; }
-	private static function t( string $ar, string $en ): string { return 'en' === \AutoDealership\Core\Localization::language() ? $en : $ar; }
+	private static function t( string $ar, string $en ): string { return \AutoDealership\Core\ProductSetup::t( $ar, $en ); }
 	private static function error( string $code, string $message = '' ): \WP_Error {
 		$translations = array(
 			'ليست لديك صلاحية إدارة الحملات.' => 'You do not have permission to manage newsletter campaigns.',
@@ -194,12 +194,17 @@ final class NewsletterService {
 			$language = get_user_meta( $id, 'adc_preferred_language', true );
 			$language = in_array( $language, array( 'ar', 'en' ), true ) ? $language : self::language( $payload['locale'] ?? 'ar' );
 			$ar = 'ar' === $language;
-			$brand = \AutoDealership\Core\ProductSetup::brand( $language );
-			$title = $ar ? 'مرحبًا بك في ' . $brand : 'Welcome to ' . $brand;
-			$body = '<p>' . esc_html( $ar ? 'مرحبًا ' . $user->display_name . '،' : 'Hello ' . $user->display_name . ',' ) . '</p><p>' . esc_html( $ar ? \AutoDealership\Core\ProductSetup::copy( 'تم إنشاء حسابك بنجاح. يسعدنا انضمامك إلى {site_name}، ونتطلع لمساعدتك في العثور على سيارتك المناسبة.', $ar ? 'ar' : 'en' ) : 'Your account has been created successfully. We look forward to helping you find your next car.' ) . '</p><p>' . esc_html( $ar ? 'يمكنك الآن الدخول إلى حسابك ومتابعة طلباتك وتحديث بياناتك في أي وقت.' : 'You can now access your account, follow your requests and update your profile.' ) . '</p>';
+			$pair = static function ( string $ar_text, string $en_text ) use ( $language ): string {
+				$value = \AutoDealership\Content\TextCatalog::resolve( $ar_text, $en_text, $language );
+				return \AutoDealership\Core\ProductSetup::template( $value, $language );
+			};
+			$title = $pair( 'مرحبًا بك في {site_name}', 'Welcome to {site_name}' );
+			$greeting = $pair( 'مرحبًا {display_name}،', 'Hello {display_name},' );
+			$greeting = str_replace( '{display_name}', (string) $user->display_name, $greeting );
+			$body = '<p>' . esc_html( $greeting ) . '</p><p>' . esc_html( $pair( 'تم إنشاء حسابك بنجاح. يسعدنا انضمامك إلى {site_name}، ونتطلع لمساعدتك في العثور على سيارتك المناسبة.', 'Your account has been created successfully. We look forward to helping you find your next car.' ) ) . '</p><p>' . esc_html( $pair( 'يمكنك الآن الدخول إلى حسابك ومتابعة طلباتك وتحديث بياناتك في أي وقت.', 'You can now access your account, follow your requests and update your profile.' ) ) . '</p>';
 			$url = apply_filters( 'adc_customer_account_url', add_query_arg( 'cd_account', 'dashboard', home_url( '/' ) ), '' );
 			$url = \AutoDealership\Inventory\CatalogPresentation::localized_url( $url, $language );
-			$html = BrandedMail::render( $title, $body, $ar ? 'الدخول إلى حسابي' : 'My account', $url, esc_html( $ar ? 'لا نطلب كلمة مرورك عبر البريد. احتفظ ببيانات الدخول الخاصة بك بأمان.' : 'We never ask for your password by email. Keep your login details safe.' ), $language );
+			$html = BrandedMail::render( $title, $body, $pair( 'الدخول إلى حسابي', 'My account' ), $url, esc_html( $pair( 'لا نطلب كلمة مرورك عبر البريد. احتفظ ببيانات الدخول الخاصة بك بأمان.', 'We never ask for your password by email. Keep your login details safe.' ) ), $language );
 			if ( ! BrandedMail::send( $user->user_email, $title, $html ) ) { return self::error( 'adc_welcome_mail' ); }
 			return update_user_meta( $id, 'adc_welcome_sent_at', current_time( 'mysql', true ) ) ? true : self::error( 'adc_welcome_status' );
 		} );
@@ -212,11 +217,15 @@ final class NewsletterService {
 			$row = $wpdb->get_row( $wpdb->prepare( 'SELECT * FROM ' . self::subscribers() . ' WHERE id=%d', $id ), ARRAY_A );
 			if ( $wpdb->last_error ) { return self::error( 'adc_subscription_read' ); }
 			if ( ! $row || 'active' !== $row['status'] || $row['consent_key'] !== ( $payload['correlation_id'] ?? '' ) || $row['welcome_sent_at'] ) { return true; }
-			$ar = 'ar' === self::language( $row['locale'] ); $locale = $ar ? 'ar' : 'en_US';
-			$title = $ar ? \AutoDealership\Core\ProductSetup::copy( 'أهلًا بك في نشرة {site_name}', $ar ? 'ar' : 'en' ) : \AutoDealership\Core\ProductSetup::copy( 'Welcome to the {site_name} newsletter', $ar ? 'ar' : 'en' );
-			$body = '<p>' . esc_html( $ar ? 'تم اشتراكك بنجاح، ويسعدنا أن تكون معنا.' : 'You are subscribed. We are glad to have you with us.' ) . '</p><p>' . esc_html( $ar ? \AutoDealership\Core\ProductSetup::copy( 'ستصلك أحدث أخبار السيارات والعروض المختارة من {site_name}. يمكنك إلغاء الاشتراك في أي وقت من الرابط أسفل الرسالة.', $ar ? 'ar' : 'en' ) : 'Look out for our latest car news and selected offers. You can unsubscribe at any time using the link below.' ) . '</p>';
+			$ar = 'ar' === self::language( $row['locale'] ); $language = $ar ? 'ar' : 'en'; $locale = $ar ? 'ar' : 'en_US';
+			$pair = static function ( string $ar_text, string $en_text ) use ( $language ): string {
+				$value = \AutoDealership\Content\TextCatalog::resolve( $ar_text, $en_text, $language );
+				return \AutoDealership\Core\ProductSetup::template( $value, $language );
+			};
+			$title = $pair( 'أهلًا بك في نشرة {site_name}', 'Welcome to the {site_name} newsletter' );
+			$body = '<p>' . esc_html( $pair( 'تم اشتراكك بنجاح، ويسعدنا أن تكون معنا.', 'You are subscribed. We are glad to have you with us.' ) ) . '</p><p>' . esc_html( $pair( 'ستصلك أحدث أخبار السيارات والعروض المختارة من {site_name}. يمكنك إلغاء الاشتراك في أي وقت من الرابط أسفل الرسالة.', 'Look out for our latest car news and selected offers. You can unsubscribe at any time using the link below.' ) ) . '</p>';
 			$url = self::unsubscribe_url( $row );
-			$html = BrandedMail::render( $title, $body, $ar ? 'استكشف السيارات' : 'Explore cars', \AutoDealership\Inventory\CatalogPresentation::localized_url( home_url( '/' ), $ar ? 'ar' : 'en' ), self::footer( $url, $locale ), $locale );
+			$html = BrandedMail::render( $title, $body, $pair( 'استكشف السيارات', 'Explore cars' ), \AutoDealership\Inventory\CatalogPresentation::localized_url( home_url( '/' ), $language ), self::footer( $url, $locale ), $locale );
 			if ( ! BrandedMail::send( $row['email'], $title, $html, self::unsubscribe_headers( $url ) ) ) { return self::error( 'adc_subscription_mail' ); }
 			return false !== $wpdb->update( self::subscribers(), array( 'welcome_sent_at' => current_time( 'mysql', true ) ), array( 'id' => $id, 'consent_key' => $row['consent_key'] ) ) ? true : self::error( 'adc_subscription_status' );
 		} );
@@ -229,8 +238,13 @@ final class NewsletterService {
 	private static function unsubscribe_headers( string $url ): array { return array( 'List-Unsubscribe: <' . $url . '>', 'List-Unsubscribe-Post: List-Unsubscribe=One-Click' ); }
 	private static function footer( string $url, string $locale ): string {
 		$ar = str_starts_with( $locale, 'ar' );
+		$language = $ar ? 'ar' : 'en';
+		$pair = static function ( string $ar_text, string $en_text ) use ( $language ): string {
+			$value = \AutoDealership\Content\TextCatalog::resolve( $ar_text, $en_text, $language );
+			return \AutoDealership\Core\ProductSetup::template( $value, $language );
+		};
 		$colors = \AutoDealership\Core\BrandPalette::email_colors();
-		return '<p>' . esc_html( $ar ? \AutoDealership\Core\ProductSetup::copy( 'تستلم هذه الرسالة لأنك اشتركت في نشرة {site_name}.', $ar ? 'ar' : 'en' ) : \AutoDealership\Core\ProductSetup::copy( 'You received this email because you subscribed to {site_name}.', $ar ? 'ar' : 'en' ) ) . '</p><a href="' . esc_url( $url ) . '" style="color:' . esc_attr( $colors['mail-action'] ) . '">' . esc_html( $ar ? 'إلغاء الاشتراك' : 'Unsubscribe' ) . '</a>';
+		return '<p>' . esc_html( $pair( 'تستلم هذه الرسالة لأنك اشتركت في نشرة {site_name}.', 'You received this email because you subscribed to {site_name}.' ) ) . '</p><a href="' . esc_url( $url ) . '" style="color:' . esc_attr( $colors['mail-action'] ) . '">' . esc_html( $pair( 'إلغاء الاشتراك', 'Unsubscribe' ) ) . '</a>';
 	}
 
 	public static function unsubscribe( int $id, string $token ) {

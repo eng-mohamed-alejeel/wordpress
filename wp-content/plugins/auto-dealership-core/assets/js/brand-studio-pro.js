@@ -2,7 +2,7 @@
 wp.customize.bind('ready',()=>{
     const setting=wp.customize('adc_brand_palette'),metadata=wp.customize('adc_brand_palette_meta'),library=wp.customize('adc_brand_palette_library'),host=document.querySelector('[data-palette-group=overview]');
     if(!setting||!metadata||!library||!host)return;
-    const engine=adcBrandColors.create(adcBrandCustomizer.schema),ar=document.documentElement.lang.startsWith('ar'),t=(a,e)=>ar?a:e,clone=value=>JSON.parse(JSON.stringify(value)),canonical=adcBrandColors.canonical;
+    const engine=adcBrandColors.create(adcBrandCustomizer.schema),ar=document.documentElement.lang.startsWith('ar'),t=(a,e)=>window.adcCopyText?window.adcCopyText(a,e):(ar?a:e),clone=value=>JSON.parse(JSON.stringify(value)),canonical=adcBrandColors.canonical;
     const node=(tag,text,cls)=>{const n=document.createElement(tag);if(text)n.textContent=text;if(cls)n.className=cls;return n;};
     const button=(label,fn)=>{const b=node('button',label,'button');b.type='button';b.addEventListener('click',fn);return b;};
     const box=node('section',null,'adc-studio-pro'),status=node('p');status.setAttribute('role','status');

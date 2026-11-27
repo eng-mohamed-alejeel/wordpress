@@ -23,7 +23,7 @@ final class SalesJourneyPage {
 	}
 
 	private static function text( string $ar, string $en ): string {
-		return \AutoDealership\Core\CurrencySettings::localize_unit_text( 'en' === \AutoDealership\Core\Localization::language() ? $en : $ar );
+		return \AutoDealership\Core\CurrencySettings::localize_unit_text( \AutoDealership\Core\ProductSetup::t( $ar, $en ) );
 	}
 
 	private static function scope( string $alias, bool $manage = false ): array {

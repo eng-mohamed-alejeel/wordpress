@@ -8,7 +8,7 @@ defined( 'ABSPATH' ) || exit;
 
 /** Live, permission-scoped reminder queues do not depend on mail delivery or cron. */
 final class FollowUpPage {
-	private static function text( string $ar, string $en ): string { return 'en' === \AutoDealership\Core\Localization::language() ? $en : $ar; }
+	private static function text( string $ar, string $en ): string { return \AutoDealership\Core\ProductSetup::t( $ar, $en ); }
 	public static function boot(): void {
 		add_action( 'admin_menu', static function (): void { if ( current_user_can( 'adc_view_workspace' ) ) { add_submenu_page( 'adc-workspace', self::text( 'المتابعات والتنبيهات', 'Follow-ups and alerts' ), self::text( 'المتابعات والتنبيهات', 'Follow-ups and alerts' ), 'adc_view_workspace', 'adc-follow-ups', array( self::class, 'render' ) ); } } );
 	}

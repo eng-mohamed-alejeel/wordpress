@@ -7,7 +7,7 @@ defined( 'ABSPATH' ) || exit;
 
 /** Campaign composer, previews, delivery results and subscriber management. */
 final class NewsletterPage {
-	private static function t( string $ar, string $en ): string { return 'en' === \AutoDealership\Core\Localization::language() ? $en : $ar; }
+	private static function t( string $ar, string $en ): string { return \AutoDealership\Core\ProductSetup::t( $ar, $en ); }
 	private static function url( array $args = array() ): string { return add_query_arg( array_merge( array( 'page' => 'car-dealer-subscribers' ), $args ), admin_url( 'admin.php' ) ); }
 	public static function boot(): void {
 		add_action( 'admin_post_adc_newsletter', array( self::class, 'submit' ) );

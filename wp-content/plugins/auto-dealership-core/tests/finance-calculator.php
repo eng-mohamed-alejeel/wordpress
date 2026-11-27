@@ -1,6 +1,6 @@
 <?php
 /** Standalone regression suite: no WordPress database or customer records are changed. */
-namespace AutoDealership\Core { final class Localization { public static string $lang='ar'; public static function language(): string { return self::$lang; } } }
+namespace AutoDealership\Core { final class Localization { public static string $lang='ar'; public static function language(): string { return self::$lang; } } final class CurrencySettings { public static function base_code(): string { return 'SAR'; } public static function decimals(): int { return 2; } public static function minor_factor(): int { return 100; } public static function ui_unit( string $language = '' ): string { return 'SAR'; } } }
 namespace {
  define('ABSPATH',__DIR__.'/');
  require dirname(__DIR__).'/src/Pricing/Money.php';

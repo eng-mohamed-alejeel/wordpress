@@ -1,7 +1,7 @@
 === Auto Dealership Core ===
 Requires at least: 6.7
 Requires PHP: 8.0
-Stable tag: 1.67.0
+Stable tag: 1.74.1
 Author: Mohamed Alejeel
 Author URI: https://mohamedalejeel.odoo.com/
 License: GPL-2.0-or-later

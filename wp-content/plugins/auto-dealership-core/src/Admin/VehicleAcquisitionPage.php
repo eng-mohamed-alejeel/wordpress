@@ -31,7 +31,7 @@ final class VehicleAcquisitionPage {
 		$money_step = \AutoDealership\Core\CurrencySettings::input_step();
 		?>
 		<div class="wrap" dir="<?php echo 'en' === \AutoDealership\Core\Localization::language() ? 'ltr' : 'rtl'; ?>"><h1><?php esc_html_e( 'Vehicle acquisition data', 'auto-dealership-core' ); ?></h1>
-		<p><?php esc_html_e( 'All monetary values use %s. Total cost is entered explicitly until an approved business formula is configured.', 'auto-dealership-core' ); ?></p>
+		<p><?php printf( esc_html__( 'All monetary values use %s. Total cost is entered explicitly until an approved business formula is configured.', 'auto-dealership-core' ), esc_html( \AutoDealership\Core\CurrencySettings::ui_unit() ) ); ?></p>
 		<?php if ( isset( $_GET['saved'] ) ) : ?><div class="notice notice-success"><p><?php esc_html_e( 'Acquisition data saved and audited.', 'auto-dealership-core' ); ?></p></div><?php endif; ?>
 		<?php if ( isset( $_GET['migrated'] ) ) : ?><div class="notice notice-success"><p><?php esc_html_e( 'Legacy acquisition documents were copied to private storage. Public originals were retained for separate review.', 'auto-dealership-core' ); ?></p></div><?php endif; ?>
 		<?php if ( isset( $_GET['error'] ) ) : ?><div class="notice notice-error"><p><?php if ( is_string( $_GET['error'] ) && 'adc_acquisition_public_document_unsupported' === sanitize_key( wp_unslash( $_GET['error'] ) ) ) { esc_html_e( 'Public media-library IDs are no longer accepted for acquisition documents. Use the private upload section.', 'auto-dealership-core' ); } else { esc_html_e( 'Acquisition data could not be saved.', 'auto-dealership-core' ); } ?></p></div><?php endif; ?>

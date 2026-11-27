@@ -85,7 +85,7 @@ const auditTextContrast = require('./browser-color-audit.cjs');
             const navigationToken = String(Date.now()) + Math.random();
             await evaluate('window.__brandNavigationToken=' + JSON.stringify(navigationToken));
             await call('Page.navigate', { url: root + route });
-            await wait("window.__brandNavigationToken !== " + JSON.stringify(navigationToken) + " && document.readyState === 'complete' && !!document.querySelector('#autobrands-appearance')", route);
+            await wait("window.__brandNavigationToken !== " + JSON.stringify(navigationToken) + " && document.readyState === 'complete' && !!document.querySelector('#adc-appearance')", route);
         };
 
         await call('Network.setCacheDisabled', {cacheDisabled:true});
@@ -93,11 +93,11 @@ const auditTextContrast = require('./browser-color-audit.cjs');
         await visit('/');
         check(await evaluate("document.querySelectorAll('.site-header [data-ab-toggle]').length===1"), 'Header exposes one compact appearance toggle');
         check(await evaluate("!!document.querySelector('.site-header [data-ab-toggle]').getAttribute('aria-label')"), 'Appearance toggle has an accessible name');
-        await evaluate("window.autoBrandsAppearance.select('light');document.querySelector('.site-header [data-ab-toggle]').click()");
+        await evaluate("window.adcAppearance.select('light');document.querySelector('.site-header [data-ab-toggle]').click()");
         check(await evaluate("document.documentElement.dataset.abPreference==='dark'"), 'Pointer selection updates the active appearance');
         await evaluate("const option=document.querySelector('.site-header [data-ab-toggle]');option.focus();option.click()");
         check(await evaluate("document.documentElement.dataset.abPreference==='light'&&document.activeElement.matches('[data-ab-toggle]')"), 'Toggling preserves keyboard focus');
-        await evaluate("window.autoBrandsAppearance.select('system')");
+        await evaluate("window.adcAppearance.select('system')");
         const routes = (await evaluate("[...new Set(['/', '/contact/', '/about/', '/finance/', '/?cd_account=login', '/?cd_account=register', '/?post_type=car', '/?post_type=car_offer', ...[...document.querySelectorAll('#primary-menu a[href], .footer-legal-links a[href]')].map(a=>a.href).filter(h=>h.startsWith(location.origin+'/wordpress/')&&!h.includes('logout'))])]")).map(route => route.startsWith(root) ? route.slice(root.length) : route).filter((route,index,all)=>all.indexOf(route)===index);
         await visit('/?post_type=car');
         const detail = await evaluate("document.querySelector('.car-card h3 a, .car-card a[href]')?.href");
@@ -112,7 +112,7 @@ const auditTextContrast = require('./browser-color-audit.cjs');
             return {url:location.href,mode:root.dataset.abTheme,overflow:root.scrollWidth-root.clientWidth,bg:css.backgroundColor,text:css.color,heading:sample('main h2'),button:sample('.btn:not(.btn-outline):not(.btn-chrome):not(.btn-ghost)'),header:sample('.site-header'),field:sample('main input:not([type=hidden]):not([type=checkbox])'),errors:[...document.querySelectorAll('.wp-die-message')].map(e=>e.textContent)};
         }).toString() + ')()');
         for (const mode of ['light','dark']) {
-            await evaluate('window.autoBrandsAppearance.select(' + JSON.stringify(mode) + ')');
+            await evaluate('window.adcAppearance.select(' + JSON.stringify(mode) + ')');
             for (const route of routes) {
                 await visit(route.startsWith(root) ? route.slice(root.length) : route);
                 const current = await state(); report.push(current);
@@ -148,21 +148,21 @@ const auditTextContrast = require('./browser-color-audit.cjs');
             await evaluate("document.querySelector('#cd-cookie-settings-cancel').click();document.querySelector('#cd-cookie-accept-essential').click()");
             await call('Emulation.setDeviceMetricsOverride',{width:1440,height:1000,deviceScaleFactor:1,mobile:false});
         }
-        await evaluate("window.autoBrandsAppearance.select('system')");
+        await evaluate("window.adcAppearance.select('system')");
         await call('Emulation.setEmulatedMedia',{features:[{name:'prefers-color-scheme',value:'dark'}]});
         await wait("document.documentElement.dataset.abTheme==='dark'", 'System dark preference applies');
         check(true, 'System dark preference applies');
-        await evaluate("window.autoBrandsAppearance.select('light')");
+        await evaluate("window.adcAppearance.select('light')");
         await call('Emulation.setEmulatedMedia',{features:[{name:'prefers-color-scheme',value:'light'}]});
         check(await evaluate("document.documentElement.dataset.abTheme==='light'"), 'Explicit preference overrides device');
-        await evaluate("window.autoBrandsAppearance.select('dark')");
+        await evaluate("window.adcAppearance.select('dark')");
         await call('Emulation.setEmulatedMedia',{media:'print'});
         await wait("getComputedStyle(document.documentElement).getPropertyValue('--ab-text').trim().toUpperCase()==='#1A1D20'", 'Print palette applies');
         check(true, 'Printing uses dark ink even when the screen is dark');
         await call('Emulation.setEmulatedMedia',{media:''});
         await visit('/wp-login.php');
         for(const mode of ['light','dark']) {
-            await evaluate('window.autoBrandsAppearance.select('+JSON.stringify(mode)+')');
+            await evaluate('window.adcAppearance.select('+JSON.stringify(mode)+')');
             await pause(350); // Native login links animate color when switching themes.
             report.push(await state());
             contrasts.push(await audit());
@@ -176,7 +176,7 @@ const auditTextContrast = require('./browser-color-audit.cjs');
             await visit('/wp-admin/');
             const adminRoutes = await evaluate("[...new Set(['/wp-admin/','/wp-admin/edit.php?post_type=car',...[...document.querySelectorAll('#adminmenu a[href]')].map(a=>new URL(a.href)).filter(u=>u.pathname.endsWith('/admin.php')&&u.searchParams.size===1&&u.searchParams.get('page')?.startsWith('adc-')).map(u=>'/wp-admin/admin.php'+u.search)])]");
             for(const mode of ['light','dark']) {
-                await evaluate('window.autoBrandsAppearance.select('+JSON.stringify(mode)+')');
+                await evaluate('window.adcAppearance.select('+JSON.stringify(mode)+')');
                 for(const route of adminRoutes) {
                     await visit(route); report.push(await state()); contrasts.push(await audit());
                     check(await evaluate("!!document.querySelector('#wpadminbar')"), mode+' authenticated administration: '+route);

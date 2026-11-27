@@ -4,7 +4,7 @@ defined('ABSPATH') || exit;
 
 /** Server-rendered portal. All actions remain usable without JavaScript. */
 final class PortalView {
-	public static function text(string $ar,string $en):void {echo esc_html(PortalAccess::t($ar,$en));}
+	public static function text(string $ar,string $en):void {echo esc_html(\AutoDealership\Core\ProductSetup::t($ar,$en));}
 	public static function input(string $name,string $ar,string $en,string $value='',string $type='text',string $attrs=''):void {
 		echo '<label>'.esc_html(PortalAccess::t($ar,$en)).'<input type="'.esc_attr($type).'" name="'.esc_attr($name).'" value="'.esc_attr($value).'" '.$attrs.'></label>';
 	}

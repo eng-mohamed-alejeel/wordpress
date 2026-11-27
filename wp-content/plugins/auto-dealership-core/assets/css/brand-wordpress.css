@@ -53,6 +53,9 @@ body :is(.media-modal, .media-frame) a { color: var(--ab-link); }
 body .media-frame :is(.media-menu-item:hover, .media-menu-item:focus, .media-menu-item.active, .media-router .active) { background: var(--ab-soft); color: var(--ab-link); border-color: var(--ab-border); }
 body .media-frame :is(.attachment .thumbnail, .attachment-preview, .attachment-media-view .thumbnail, .attachment-info .thumbnail) { background-color: var(--ab-bg); }
 body .media-frame .attachment .filename { background: var(--ab-surface); color: var(--ab-text); }
+body .media-frame .no-media,
+body .attachments-browser .no-media,
+body .media-frame.mode-grid .attachments-browser .no-media { color: var(--ab-muted); }
 body .media-frame .attachment.selected .attachment-preview { box-shadow: 0 0 0 3px var(--ab-surface), 0 0 0 5px var(--ab-focus); }
 body .media-frame :is(.attachment .check, .attachment .check:hover) { background: var(--ab-action); color: var(--ab-on-action); border-color: var(--ab-control-border); }
 body :is(.media-modal, .media-frame) :is(.media-modal-close, .media-modal-close .media-modal-icon::before, .left, .right, .close, .view-switch a::before) { color: var(--ab-muted); }

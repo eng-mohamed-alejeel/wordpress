@@ -11,7 +11,7 @@ final class PortalAccess {
 		if(is_string($action)&&in_array($action,array('adc_portal','adc_portal_poll','adc_live_chat','adc_live_status','adc_chat_availability','adc_customer_journey','adc_portal_operations'),true)&&is_string($value)&&in_array($value,array('ar','en'),true)){return $value;}
 		return \AutoDealership\Core\Localization::language();
 	}
-	public static function t(string $ar,string $en):string { return 'en'===self::language()?$en:$ar; }
+	public static function t(string $ar,string $en):string { return \AutoDealership\Content\TextCatalog::resolve($ar,$en,self::language()); }
 	public static function error(string $code='adc_portal_unavailable',int $status=400):\WP_Error {
 		$messages=array('adc_portal_forbidden'=>['هذا العنصر غير متاح لحسابك.','This item is not available to your account.'],'adc_portal_verified'=>['أكد ملكية بريدك من قسم بيانات الحساب لإكمال هذا الإجراء.','Confirm email ownership in Account details to continue.'],'adc_portal_stale'=>['تغيّرت البيانات. حدّث الصفحة قبل المحاولة مجددًا.','The information changed. Refresh before trying again.'],'adc_portal_closed'=>['المحادثة مغلقة. اطلب إعادة فتحها للمتابعة.','This conversation is closed. Reopen it to continue.'],'adc_portal_input'=>['تحقق من الحقول والموافقة المطلوبة.','Check the fields and required consent.'],'adc_portal_duplicate'=>['يوجد تقييم لهذه التجربة. افتح تقييمك الحالي لتعديله.','You already reviewed this experience. Open your existing review to edit it.']);
 		return new \WP_Error($code,self::t(...($messages[$code]??['تعذر تنفيذ الطلب الآن. أعد المحاولة لاحقًا.','Unable to process the request now. Please retry later.'])),array('status'=>$status));

@@ -101,6 +101,20 @@
   border-radius: 0 var(--cd-radius-md) var(--cd-radius-md) 0;
 }
 
+.adc-structured-text {
+	margin-block: 0 1.75rem;
+}
+
+.adc-structured-text h2,
+.adc-structured-text h3,
+.adc-structured-text h4 {
+	margin-block: 1.75rem .6rem;
+}
+
+.adc-structured-text p {
+	margin-block: 0 1rem;
+}
+
 .entry-content ul,
 .entry-content ol {
   margin: var(--cd-spacing-md) 0;

@@ -1,5 +1,6 @@
 (function(){
 	'use strict';
+	var copy=window.adcReportCopy||{};
 
 	function escapeHtml(value){
 		return String(value).replace(/[&<>"']/g,function(character){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#039;'}[character];});
@@ -32,9 +33,9 @@
 
 	function openReportTab(button){
 		var report=button.closest('.wrap')||document.querySelector('.wrap');
-		if(!report){window.alert('تعذر العثور على محتوى التقرير.');return;}
+		if(!report){window.alert(copy.report_not_found||'');return;}
 		var popup=window.open('','_blank');
-		if(!popup){window.alert('يرجى السماح بالنوافذ المنبثقة لفتح التقرير في تبويب جديد.');return;}
+		if(!popup){window.alert(copy.allow_popups||'');return;}
 		var documentData=buildReportDocument(report);
 		var css='<style>'+
 			'@page{size:A4 landscape;margin:12mm}'+
@@ -64,7 +65,7 @@
 			'@media print{body{padding:0;background:#fff}.report-sheet{max-width:none;border:0;border-radius:0;box-shadow:none;padding:0}.report-sheet:before{display:none}h2{break-after:avoid}.card{break-inside:avoid}table{break-inside:auto}thead{display:table-header-group}tr{break-inside:avoid}}'+
 			'</style>';
 		popup.document.open();
-		popup.document.write('<!doctype html><html lang="'+escapeHtml(documentData.language)+'" dir="'+escapeHtml(documentData.direction)+'"><head><meta charset="utf-8"><title>'+escapeHtml(documentData.title)+'</title>'+css+'</head><body><main class="report-document"><header class="report-header"><h1>'+escapeHtml(documentData.title)+'</h1><p>Generated report</p></header><section class="report-sheet" dir="'+escapeHtml(documentData.direction)+'">'+documentData.content+'</section></main></body></html>');
+		popup.document.write('<!doctype html><html lang="'+escapeHtml(documentData.language)+'" dir="'+escapeHtml(documentData.direction)+'"><head><meta charset="utf-8"><title>'+escapeHtml(documentData.title)+'</title>'+css+'</head><body><main class="report-document"><header class="report-header"><h1>'+escapeHtml(documentData.title)+'</h1><p>'+escapeHtml(copy.generated_report||'')+'</p></header><section class="report-sheet" dir="'+escapeHtml(documentData.direction)+'">'+documentData.content+'</section></main></body></html>');
 		popup.document.close();
 		popup.focus();
 	}

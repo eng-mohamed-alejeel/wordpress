@@ -13,7 +13,7 @@ $checks = 0;
 $check = static function ( bool $ok, string $label ) use ( &$checks ): void { if ( ! $ok ) { throw new RuntimeException( $label ); } ++$checks; echo "PASS Product: $label\n"; };
 $check( ! Product::legacy() && ! Product::profile(), 'New installation contains no tenant profile or local brand seed' );
 foreach ( array( 'vehicles', 'onyx_stock', 'catalog_models', 'customers', 'leads', 'sales' ) as $table ) { $check( 0 === (int) $wpdb->get_var( 'SELECT COUNT(*) FROM ' . Schema::table( $table ) ), 'No demo rows in ' . $table ); }
-$check( ! str_contains( wp_json_encode( Product::blueprints() ), 'الجوهرة' ) && ! str_contains( wp_json_encode( Product::blueprints(), JSON_UNESCAPED_UNICODE ), 'أوتو براندز' ), 'Page blueprints contain no local business or address' );
+$check( ! str_contains( wp_json_encode( Product::blueprints() ), 'الجوهرة' ) && ! str_contains( wp_json_encode( Product::blueprints(), JSON_UNESCAPED_UNICODE ), 'مثال منشأة' ), 'Page blueprints contain no local business or address' );
 $check( is_wp_error( Product::normalize( array( 'users'=>array() ) ) ), 'Unknown import sections are rejected' );
 $check( is_wp_error( Product::normalize( array( 'appearance'=>array( 'smtp_password'=>'secret' ) ) ) ), 'Unapproved settings and secrets are rejected' );
 $check( is_wp_error( Product::import_preview( str_repeat( 'a', 262145 ) ) ), 'Oversized settings import is rejected' );
@@ -25,13 +25,13 @@ wp_set_current_user( 0 );
 $check( is_wp_error( Product::apply( array( 'profile'=>array( 'brand_ar'=>'Unauthorized' ) ) ) ) && get_option( 'blogname' ) === $before, 'Anonymous user cannot change identity' );
 $check( is_wp_error( Product::create_pages() ), 'Anonymous user cannot provision pages' );
 wp_set_current_user( (int) $install['user_id'] );
-$input = array( 'profile'=>array( 'brand_ar'=>'معرض الاختبار', 'brand_en'=>'Example Motors', 'language'=>'en', 'timezone'=>'Asia/Riyadh', 'hero_en'=>'Independent dealership.' ), 'appearance'=>array( 'primary_color'=>'#102030', 'accent_color'=>'#2563eb', 'phone'=>'+966500000000', 'email'=>'contact@example.invalid' ), 'policy'=>array( 'vat_percent'=>'15', 'reservation_hours'=>'24', 'reservation_refund_hours'=>'72', 'reservation_deposit_type'=>'none', 'reservation_deposit_value'=>'0', 'privacy_retention_days'=>'0' ) );
+$input = array( 'profile'=>array( 'brand_ar'=>'معرض الاختبار', 'brand_en'=>'Example Motors', 'language'=>'en', 'timezone'=>'Asia/Riyadh', 'currency_code'=>'SAR', 'hero_en'=>'Independent dealership.' ), 'appearance'=>array( 'primary_color'=>'#102030', 'accent_color'=>'#2563eb', 'phone'=>'+966500000000', 'email'=>'contact@example.invalid' ), 'policy'=>array( 'vat_percent'=>'15', 'reservation_hours'=>'24', 'reservation_refund_hours'=>'72', 'reservation_deposit_type'=>'none', 'reservation_deposit_value'=>'0', 'privacy_retention_days'=>'0' ) );
 $result = Product::apply( $input );
 $check( ! is_wp_error( $result ) && 'Example Motors' === Product::brand( 'en' ) && 'معرض الاختبار' === get_option( 'blogname' ), 'Identity, contact and policy settings save together' );
 $check( 'en' === \AutoDealership\Inventory\CatalogPresentation::language(), 'Saved default language applies without URL override' );
 $_GET['lang'] = 'ar'; $check( 'ar' === \AutoDealership\Inventory\CatalogPresentation::language(), 'Explicit URL language overrides the default' ); unset( $_GET['lang'] );
 $check( str_contains( \AutoDealership\Inventory\CatalogPresentation::localized_url( home_url(), 'ar' ), 'lang=ar' ), 'Arabic switch remains explicit when English is the default' );
-$check( 'Why Example Motors?' === Product::copy( 'Why AUTO BRANDS?', 'en' ), 'Product UI follows the tenant brand' );
+$check( 'Why Example Motors?' === Product::copy( 'Why {site_name}?', 'en' ), 'Product UI follows the tenant brand' );
 $check( 'Independent dealership.' === Product::hero_description( 'en' ), 'Homepage description is configurable' );
 $check( '15' === (string) ( (int) get_option( 'adc_vat_rate_bps' ) / 100 ), 'Policy uses validated existing business configuration service' );
 $export = Product::export(); $json = wp_json_encode( $export );
@@ -62,6 +62,8 @@ $check( ! empty( $locations['primary'] ) && ! empty( $locations['footer'] ) && c
 $menu_slugs = static function( int $menu ): array { return array_map( static fn($item) => 'post_type_archive' === $item->type && 'car' === $item->object ? 'cars' : get_post($item->object_id)->post_name, array_values(wp_get_nav_menu_items($menu) ?: array()) ); };
 $expected_menu = array('cars','about','finance','faq','buying-guide','contact');
 $check( $expected_menu === $menu_slugs($locations['primary']), 'Default upper menu contains exactly six requested destinations in order: '.wp_json_encode($menu_slugs($locations['primary'])) );
+$expected_footer_menu = array('privacy-policy','terms','reservation-policy','cookie-policy');
+$check( $expected_footer_menu === $menu_slugs($locations['footer']), 'Default footer menu contains only the four legal policy destinations in order: '.wp_json_encode($menu_slugs($locations['footer'])) );
 $pages = Product::create_pages();
 $check( is_array( $pages ) && count( $pages ) >= 8, 'Clean installation provisions essential pages without the theme' );
 $check( 'publish' === get_post_status( $pages['privacy-policy'] ) && 'publish' === get_post_status( $pages['terms'] ), 'Legal pages are published automatically' );
@@ -78,8 +80,8 @@ foreach ( Product::blueprints() as $blueprint ) {
 	$check( get_post($id)->post_content === $blueprint['content'] && strlen($blueprint['content']) > 1500 && substr_count($blueprint['content'], '<h2>') === substr_count($blueprint['content_en'], '<h2>'), 'Complete bilingual legal sections ship for ' . $blueprint['slug'] );
 	$check( \AutoDealership\Content\PublicEditorialTranslations::approved($id, '_adc_content_en') === $blueprint['content_en'], 'Approved English legal translation ready for ' . $blueprint['slug'] );
 }
-$check( ! str_contains(wp_json_encode(Product::blueprints()), 'autobrands2020') && ! str_contains(wp_json_encode(Product::blueprints()), '0550928190'), 'Legal defaults never embed development contact details' );
-$check( str_contains(Product::legal_contact(), 'contact@example.invalid') && ! str_contains(Product::legal_contact(), 'autobrands2020'), 'Legal contact uses the current tenant settings' );
+$check( ! str_contains(wp_json_encode(Product::blueprints()), 'adc2020') && ! str_contains(wp_json_encode(Product::blueprints()), '0550928190'), 'Legal defaults never embed development contact details' );
+$check( str_contains(Product::legal_contact(), 'contact@example.invalid') && ! str_contains(Product::legal_contact(), 'adc2020'), 'Legal contact uses the current tenant settings' );
 Product::apply(array('appearance'=>array('address'=>'الفرع الرئيسي، جدة', 'address_en'=>'Main Branch, Jeddah')));
 $_GET['lang'] = 'en';
 $check( str_contains(Product::legal_contact(), 'Main Branch, Jeddah') && ! preg_match('/\p{Arabic}/u', Product::legal_contact()), 'English legal contact uses the separately saved English address' );
@@ -168,7 +170,7 @@ Locations::save(array(array_replace($branch,array('active'=>0))),Locations::revi
 $check('' === Locations::render(), 'Hidden branches do not appear publicly');
 Locations::save(array(),Locations::revision());
 $html = \AutoDealership\Accounts\BrandedMail::render( 'Hello', '<p>Example</p>', '', '', '', 'en' );
-$check( str_contains( $html, 'Example Motors' ) && ! str_contains( $html, 'AUTO BRANDS' ), 'Mail header belongs to this tenant' );
+$check( str_contains( $html, 'Example Motors' ) && ! str_contains( $html, 'EXAMPLE MOTORS' ), 'Mail header belongs to this tenant' );
 $_GET['section'] = 'mail'; ob_start(); Product::render(); $ui = ob_get_clean(); unset( $_GET['section'] );
 $check( str_contains( $ui, 'autocomplete="new-password"' ) && str_contains( $ui, 'admin-post.php' ), 'Mail settings render protected forms without a saved password' );
 $mail = array( 'ADC_MAIL_MODE'=>'smtp', 'ADC_SMTP_HOST'=>'smtp.example.invalid', 'ADC_SMTP_PORT'=>'587', 'ADC_SMTP_ENCRYPTION'=>'tls', 'ADC_SMTP_USERNAME'=>'qa@example.invalid', 'ADC_SMTP_PASSWORD'=>'synthetic-test-password', 'ADC_MAIL_FROM'=>'qa@example.invalid', 'ADC_MAIL_FROM_NAME'=>'Example Motors' );
@@ -193,7 +195,7 @@ $check( ! str_contains( $secret_ui, 'synthetic-test-password' ), 'Saved SMTP sec
 wp_set_current_user( 0 ); $check( is_wp_error( Product::save_mail( $mail ) ), 'SMTP editing requires administrator permissions' ); wp_set_current_user( (int) $install['user_id'] );
 update_option( 'car_dealer_public_setup_version', 1 ); delete_option( 'adc_product_profile' );
 $check( ! Product::legacy(), 'Theme-first installations do not inherit the old company identity' );
-update_option( 'blogname', 'أوتو براندز' );
+update_option( 'blogname', 'مثال منشأة' );
 $check( Product::legacy() && wp_specialchars_decode( get_option( 'blogname' ), ENT_QUOTES ) === Product::brand( 'en' ), 'Unconfigured legacy identity preserves the existing WordPress name without inventing an English translation' );
 update_option( 'blogdescription', 'Existing editorial description to preserve' );
 $_GET['section'] = 'identity'; ob_start(); Product::render(); $legacy_ui = ob_get_clean(); unset( $_GET['section'] );

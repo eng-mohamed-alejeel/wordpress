@@ -3,7 +3,7 @@
   if (!window.adcChat) return;
   const c=window.adcChat;for(const key of ['logged','staff','available','canReceive'])c[key]=c[key]===true||c[key]==='1';const ar=c.lang==='ar', tab=crypto.randomUUID();
   let root=document.querySelector('[data-thread]'), thread=Number(root?.dataset.thread)||0, beatBusy=false, timer=0, failures=0;
-  const text=(a,e)=>ar?a:e;
+  const text=(a,e)=>window.adcCopyText?window.adcCopyText(a,e):(ar?a:e);
   async function request(operation,fields={}) {
     const data=new FormData();Object.entries({action:'adc_live_chat',nonce:c.nonce,operation,thread,tab,portal_scope:c.scope||'personal',visible:document.hidden?'0':'1',lang:c.lang,...fields}).forEach(([k,v])=>data.set(k,String(v)));
     const r=await fetch(c.ajax,{method:'POST',body:data,credentials:'same-origin',cache:'no-store'}), j=await r.json();if(!r.ok||!j.success)throw Error(j.data?.message||text('تعذر الاتصال. حاول مجددًا.','Connection failed. Please retry.'));return j.data;

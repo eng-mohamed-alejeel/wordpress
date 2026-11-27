@@ -32,7 +32,7 @@ module.exports=async({browser,config,check,errors})=>{
    for(const width of [320,390,768,1440]){
     await page.setViewportSize({width,height:1000});
     for(const mode of ['light','dark']){
-     await page.evaluate(value=>window.autoBrandsAppearance.select(value),mode);
+     await page.evaluate(value=>window.adcAppearance.select(value),mode);
      check(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),`${role} ${lang} ${width} ${mode}: no horizontal page overflow`);
      const activeContrast=await page.locator('.adc-work-context [aria-current]').evaluate(el=>{const canvas=document.createElement('canvas');canvas.width=canvas.height=1;const ctx=canvas.getContext('2d');const rgb=color=>{ctx.clearRect(0,0,1,1);ctx.fillStyle=color;ctx.fillRect(0,0,1,1);return [...ctx.getImageData(0,0,1,1).data].slice(0,3);};const lum=values=>values.map(v=>{v/=255;return v<=.04045?v/12.92:((v+.055)/1.055)**2.4;}).reduce((n,v,i)=>n+v*[.2126,.7152,.0722][i],0);const style=getComputedStyle(el),a=lum(rgb(style.color)),b=lum(rgb(style.backgroundColor));return (Math.max(a,b)+.05)/(Math.min(a,b)+.05);});
      check(activeContrast>=4.5,`${role} ${lang} ${width} ${mode}: active work tab text remains readable (${activeContrast.toFixed(2)})`);

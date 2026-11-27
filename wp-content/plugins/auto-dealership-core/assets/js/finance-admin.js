@@ -1,5 +1,6 @@
 (function () {
  'use strict';
+ var copy=window.adcFinanceCopy||{};
  function renumber(program) {
   program.querySelectorAll('[data-finance-rules] > [data-finance-rule]').forEach(function (rule,index) {
    rule.querySelector('[data-rule-number]').textContent=index+1;
@@ -14,7 +15,7 @@
  document.addEventListener('change',function(event){if(event.target.matches('[name$="[admin_mode]"]'))updateAdminMode(event.target.closest('[data-finance-program]'));});
  document.addEventListener('click',function(event){
   var add=event.target.closest('[data-finance-add-rule]');
-  if(add){var program=add.closest('[data-finance-program]');var list=program.querySelector('[data-finance-rules]');if(list.children.length>=100){alert('الحد الأقصى 100 شرط لكل برنامج.');return;}list.append(program.querySelector('template').content.cloneNode(true));renumber(program);updateAdminMode(program);list.lastElementChild.querySelector('select').focus();return;}
+  if(add){var program=add.closest('[data-finance-program]');var list=program.querySelector('[data-finance-rules]');if(list.children.length>=100){alert(copy.max_rules||'');return;}list.append(program.querySelector('template').content.cloneNode(true));renumber(program);updateAdminMode(program);list.lastElementChild.querySelector('select').focus();return;}
   var remove=event.target.closest('[data-finance-remove-rule]');if(remove){var rule=remove.closest('[data-finance-rule]');var parent=rule.closest('[data-finance-program]');rule.remove();renumber(parent);return;}
   var move=event.target.closest('[data-finance-move-rule]');if(move){var item=move.closest('[data-finance-rule]');if(move.dataset.financeMoveRule==='up'&&item.previousElementSibling)item.parentNode.insertBefore(item,item.previousElementSibling);else if(move.dataset.financeMoveRule==='down'&&item.nextElementSibling)item.parentNode.insertBefore(item.nextElementSibling,item);renumber(item.closest('[data-finance-program]'));}
  });

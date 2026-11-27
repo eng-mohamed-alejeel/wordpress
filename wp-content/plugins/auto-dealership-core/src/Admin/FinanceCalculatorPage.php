@@ -11,6 +11,7 @@ final class FinanceCalculatorPage {
   if(($_GET['page']??'')!=='adc-finance-calculator')return;
   wp_enqueue_style('adc-finance-admin',plugins_url('assets/css/finance-admin.css',ADC_FILE),['adc-admin'],(string)filemtime(ADC_PATH.'assets/css/finance-admin.css'));
   wp_enqueue_script('adc-finance-admin',plugins_url('assets/js/finance-admin.js',ADC_FILE),[],(string)filemtime(ADC_PATH.'assets/js/finance-admin.js'),true);
+	  wp_localize_script('adc-finance-admin','adcFinanceCopy',\AutoDealership\Content\TextCatalog::script_pairs(['max_rules'=>['ar'=>'الحد الأقصى 100 شرط لكل برنامج.','en'=>'Each program can have a maximum of 100 rules.']]));
  }
  private static function guard(): void { if(!current_user_can('manage_options'))wp_die('غير مسموح.','',['response'=>403]); }
  private static function url(array $args=[]): string { return add_query_arg(array_merge(['page'=>'adc-finance-calculator'],$args),admin_url('admin.php')); }

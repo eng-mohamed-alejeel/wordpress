@@ -19,9 +19,29 @@ function car_dealer_catalog_is_request(): bool {
 
 function car_dealer_text( string $arabic, string $english ): string {
 	$lang = car_dealer_catalog_language();
-	$text = 'en' === $lang ? $english : $arabic;
-	$text = class_exists( '\AutoDealership\Core\ProductSetup' ) ? \AutoDealership\Core\ProductSetup::copy( $text, $lang ) : strtr( $text, array( '{site_name}' => car_dealer_brand_name(), '{legal_name}' => car_dealer_brand_name() ) );
+	if ( class_exists( '\AutoDealership\Content\TextCatalog' ) ) {
+		$text = \AutoDealership\Content\TextCatalog::resolve( $arabic, $english, $lang );
+	} else {
+		$text = 'en' === $lang ? $english : $arabic;
+	}
+	$text = class_exists( '\AutoDealership\Core\ProductSetup' ) ? \AutoDealership\Core\ProductSetup::template( $text, $lang ) : strtr( $text, array( '{site_name}' => car_dealer_brand_name(), '{legal_name}' => car_dealer_brand_name() ) );
 	return class_exists( '\AutoDealership\Core\CurrencySettings' ) ? \AutoDealership\Core\CurrencySettings::localize_unit_text( $text ) : $text;
+}
+
+/** Resolve homepage editorial fields from the tenant record without changing the public fallback. */
+function car_dealer_home_copy( string $section, string $field, string $arabic, string $english ): string {
+	if ( class_exists( '\AutoDealership\Content\SiteContent' ) ) {
+		return \AutoDealership\Content\SiteContent::home_copy( $section, $field, $arabic, $english );
+	}
+	return car_dealer_text( $arabic, $english );
+}
+
+/** Apply a homepage override to a translated theme string when the old call has one source argument. */
+function car_dealer_home_current( string $section, string $field, string $fallback ): string {
+	if ( class_exists( '\AutoDealership\Content\SiteContent' ) ) {
+		return \AutoDealership\Content\SiteContent::home_current( $section, $field, $fallback );
+	}
+	return $fallback;
 }
 
 /** Keep the public brand name consistent with the selected site language. */

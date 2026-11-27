@@ -29,7 +29,7 @@ final class Typography {
 			if ( $screen && 'customize' === $screen->base ) { return; }
 		}
 		$file = dirname( __DIR__, 2 ) . '/assets/css/typography.css';
-		wp_enqueue_style( 'autobrands-tajawal', self::stylesheet_url(), array(), (string) filemtime( $file ) );
+        wp_enqueue_style( 'adc-tajawal', self::stylesheet_url(), array(), (string) filemtime( $file ) );
 	}
 	public static function classic_editor_css( string $css ): string {
 		return $css . ( '' !== $css ? ',' : '' ) . self::stylesheet_url();

@@ -4,8 +4,8 @@ if ( PHP_SAPI !== 'cli' ) { http_response_code( 404 ); exit; }
 $root = dirname( __DIR__ );
 $configPath = $root . '/wp-config.php';
 $config = file_get_contents( $configPath );
-$marker = "// AutoBrands local Gmail settings (outside webroot).";
-$pattern = '/(?:\/\/ AutoBrands local Gmail settings \(outside webroot\)\.\r?\nrequire [^\r\n]+;\r?\n)?(?:defined\( \'ADC_MAIL_MODE\' \) \|\| )?define\( \'ADC_MAIL_MODE\', \'mailpit\' \);/';
+$marker = "// ADC local Gmail settings (outside webroot).";
+$pattern = '/(?:\/\/ ADC local Gmail settings \(outside webroot\)\.\r?\nrequire [^\r\n]+;\r?\n)?(?:defined\( \'ADC_MAIL_MODE\' \) \|\| )?define\( \'ADC_MAIL_MODE\', \'mailpit\' \);/';
 if ( 1 !== preg_match( $pattern, $config ) ) { fwrite( STDERR, "Mail configuration changed; setup stopped without editing it.\n" ); exit( 1 ); }
 if ( in_array( '--mailpit', $argv, true ) ) {
     $updated = preg_replace( $pattern, "define( 'ADC_MAIL_MODE', 'mailpit' );", $config, 1 );
@@ -36,7 +36,7 @@ if ( in_array( '--mailpit', $argv, true ) ) {
         $mailer->smtpClose();
         fwrite( STDERR, "Gmail authentication failed. Check the new app password and network. Configuration was not changed.\n" ); exit( 1 );
     }
-    $settings = array( 'ADC_MAIL_MODE'=>'smtp', 'ADC_SMTP_HOST'=>'smtp.gmail.com', 'ADC_SMTP_PORT'=>'587', 'ADC_SMTP_ENCRYPTION'=>'tls', 'ADC_SMTP_USERNAME'=>'mohamedipos@gmail.com', 'ADC_SMTP_PASSWORD'=>$password, 'ADC_MAIL_FROM'=>'mohamedipos@gmail.com', 'ADC_MAIL_FROM_NAME'=>'AutoBrands' );
+    $settings = array( 'ADC_MAIL_MODE'=>'smtp', 'ADC_SMTP_HOST'=>'smtp.gmail.com', 'ADC_SMTP_PORT'=>'587', 'ADC_SMTP_ENCRYPTION'=>'tls', 'ADC_SMTP_USERNAME'=>'mohamedipos@gmail.com', 'ADC_SMTP_PASSWORD'=>$password, 'ADC_MAIL_FROM'=>'mohamedipos@gmail.com', 'ADC_MAIL_FROM_NAME'=>'Dealership Platform' );
     $credentialPath = $directory . '/gmail.php';
     $content = "<?php\n";
     foreach ( $settings as $key=>$value ) { $content .= 'define( ' . var_export( $key, true ) . ', ' . var_export( $value, true ) . " );\n"; }

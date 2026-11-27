@@ -71,10 +71,20 @@ final class VehiclePostEditor {
 
 		$plate_type = get_post_meta( $post->ID, '_car_plate_type', true );
 		echo '<fieldset><legend>'.esc_html__( 'Plate fees added to the published price', 'auto-dealership-core' ).'</legend>';
-		foreach ( array( 'private_transport'=>sprintf( __( 'Private transport plates — 900 %s', 'auto-dealership-core' ), \AutoDealership\Core\CurrencySettings::ui_unit() ), 'commercial_transport'=>sprintf( __( 'Commercial transport plates — 1,200 %s', 'auto-dealership-core' ), \AutoDealership\Core\CurrencySettings::ui_unit() ) ) as $type=>$label ) {
+		foreach ( array( 'private_transport', 'commercial_transport' ) as $type ) {
+			$label = \AutoDealership\Pricing\PublicVehiclePrice::plate_label( $type, (int) $post->ID );
 			echo '<p><label><input type="checkbox" name="_car_plate_types[]" value="'.esc_attr( $type ).'" '.checked( $plate_type, $type, false ).'> '.esc_html( $label ).'</label></p>';
 		}
 		echo '<p class="description">'.esc_html__( 'Select one type only. Plate fees are added after vehicle VAT; leave both unchecked to exclude them.', 'auto-dealership-core' ).'</p></fieldset>';
+		$assigned_profile = \AutoDealership\Pricing\PlateFeeService::assigned_profile_id( $post->ID );
+		echo '<p><label for="_adc_plate_fee_profile_id">' . esc_html__( 'ملف رسوم اللوحات حسب نوع السيارة', 'auto-dealership-core' ) . '</label><br><select id="_adc_plate_fee_profile_id" name="_adc_plate_fee_profile_id"><option value="0">' . esc_html__( 'استخدم الرسوم العامة', 'auto-dealership-core' ) . '</option>';
+		foreach ( \AutoDealership\Pricing\PlateFeeService::profiles() as $profile ) {
+			$name = \AutoDealership\Core\Localization::language() === 'en' && '' !== $profile['name_en'] ? $profile['name_en'] : $profile['name_ar'];
+			$label = $name . ' — ' . \AutoDealership\Pricing\Money::display( (int) $profile['private_fee_amount'] ) . ' / ' . \AutoDealership\Pricing\Money::display( (int) $profile['commercial_fee_amount'] );
+			if ( ! $profile['active'] ) { $label .= ' (' . __( 'موقوف', 'auto-dealership-core' ) . ')'; }
+			echo '<option value="' . (int) $profile['id'] . '" ' . selected( $assigned_profile, (int) $profile['id'], false ) . '>' . esc_html( $label ) . '</option>';
+		}
+		echo '</select><br><span class="description">' . esc_html__( 'يطبّق الملف على رسوم النقل الخصوصي والتجاري لهذه السيارة فقط. لا يغيّر بيانات أونكس.', 'auto-dealership-core' ) . '</span></p>';
 		$features = get_post_meta( $post->ID, '_car_features', true );
 		echo '<p><label for="_car_features">' . esc_html__( 'المزايا (سطر لكل ميزة)', 'auto-dealership-core' ) . '</label><br><textarea id="_car_features" name="_car_features" rows="5" class="widefat">' . esc_textarea( is_array( $features ) ? implode( "\n", $features ) : $features ) . '</textarea></p>';
 		echo '<p><label for="_car_featured"><input type="checkbox" id="_car_featured" name="_car_featured" value="1" ' . checked( get_post_meta( $post->ID, '_car_featured', true ), '1', false ) . '> ' . esc_html__( 'سيارة مميزة', 'auto-dealership-core' ) . '</label></p>';
@@ -94,6 +104,11 @@ final class VehiclePostEditor {
 			self::notice( __( 'Select only one valid plate type.', 'auto-dealership-core' ) ); return;
 		}
 		$values['_car_plate_type'] = $types ? reset( $types ) : '';
+		$profile_id = \AutoDealership\Pricing\PlateFeeService::sanitize_profile_id( $_POST['_adc_plate_fee_profile_id'] ?? 0 );
+		if ( is_wp_error( $profile_id ) ) {
+			self::notice( $profile_id->get_error_message() ); return;
+		}
+		$values[ \AutoDealership\Pricing\PlateFeeService::META ] = (int) $profile_id;
 		$values['_car_price']           = self::decimal( '_car_price', $errors );
 		$values['_car_monthly_payment'] = self::decimal( '_car_monthly_payment', $errors );
 		$values['_car_year']            = self::year( $errors );

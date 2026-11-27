@@ -77,7 +77,7 @@
     wp.customize.bind('ready',()=>{
         const host=document.querySelector('[data-palette-group=overview]'),setting=wp.customize('adc_brand_palette'),data=window.adcBrandCustomizer;
         if(!host||!setting||!data)return;
-        const engine=adcBrandColors.create(data.schema),metaSetting=wp.customize('adc_brand_palette_meta'),ar=document.documentElement.lang.startsWith('ar'),t=(a,e)=>ar?a:e;
+        const engine=adcBrandColors.create(data.schema),metaSetting=wp.customize('adc_brand_palette_meta'),ar=document.documentElement.lang.startsWith('ar'),t=(a,e)=>window.adcCopyText?window.adcCopyText(a,e):(ar?a:e);
         const meta=()=>metaSetting?JSON.parse(JSON.stringify(metaSetting.get())):{format:1,generated:{light:{},dark:{}},extracted:[],roles:{}};
         let extracted=meta().extracted||[];
         const el=(tag,text)=>{const n=document.createElement(tag);if(text)n.textContent=text;return n;};

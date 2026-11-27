@@ -15,7 +15,7 @@ function car_dealer_ui_gettext( string $translation, string $text, string $domai
 		$catalog = require __DIR__ . '/../languages/ui.php';
 	}
 	$value = $catalog[ car_dealer_ui_language() ][$text] ?? $translation;
-	return class_exists( '\AutoDealership\Core\ProductSetup' ) ? \AutoDealership\Core\ProductSetup::copy( $value, car_dealer_ui_language() ) : $value;
+	return class_exists( '\AutoDealership\Core\ProductSetup' ) ? \AutoDealership\Core\ProductSetup::text( $value, car_dealer_ui_language() ) : $value;
 }
 add_filter( 'gettext_car-dealer', 'car_dealer_ui_gettext', 20, 3 );
 

@@ -5,7 +5,7 @@ defined( 'ABSPATH' ) || exit;
 
 /** Installs versioned operational tables using WordPress dbDelta. */
 final class Schema {
-	public const VERSION = '1.44.0';
+	public const VERSION = '1.45.0';
 
 	public static function table( string $name ): string {
 		global $wpdb;
@@ -430,6 +430,10 @@ final class Schema {
 				margin_stage varchar(16) NOT NULL DEFAULT '',
 				margin_revision bigint(20) unsigned NOT NULL DEFAULT 0,
 				plate_amount bigint(20) unsigned NOT NULL DEFAULT 0,
+				plate_type varchar(24) NOT NULL DEFAULT '',
+				plate_profile_id bigint(20) unsigned NOT NULL DEFAULT 0,
+				plate_profile_version int(10) unsigned NOT NULL DEFAULT 0,
+				plate_profile_name varchar(190) NOT NULL DEFAULT '',
 				fee_amount bigint(20) unsigned NOT NULL DEFAULT 0,
 				promotion_code varchar(64) NOT NULL DEFAULT '',
 				promotion_amount bigint(20) unsigned NOT NULL DEFAULT 0,
@@ -470,6 +474,10 @@ final class Schema {
 				margin_stage varchar(16) NOT NULL DEFAULT '',
 				margin_revision bigint(20) unsigned NOT NULL DEFAULT 0,
 				plate_amount bigint(20) unsigned NOT NULL DEFAULT 0,
+				plate_type varchar(24) NOT NULL DEFAULT '',
+				plate_profile_id bigint(20) unsigned NOT NULL DEFAULT 0,
+				plate_profile_version int(10) unsigned NOT NULL DEFAULT 0,
+				plate_profile_name varchar(190) NOT NULL DEFAULT '',
 				fee_amount bigint(20) unsigned NOT NULL DEFAULT 0,
 				promotion_code varchar(64) NOT NULL DEFAULT '',
 				promotion_amount bigint(20) unsigned NOT NULL DEFAULT 0,
@@ -711,6 +719,23 @@ final class Schema {
 		);
 
 		$tables[] = \AutoDealership\Audit\AuditLog::definition();
+		$tables[] = "CREATE TABLE " . self::table( 'plate_fee_profiles' ) . " (
+			id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+			profile_key varchar(64) NOT NULL,
+			name_ar varchar(190) NOT NULL,
+			name_en varchar(190) NOT NULL DEFAULT '',
+			private_fee_amount bigint(20) unsigned NOT NULL DEFAULT 0,
+			commercial_fee_amount bigint(20) unsigned NOT NULL DEFAULT 0,
+			active tinyint(1) unsigned NOT NULL DEFAULT 1,
+			version int(10) unsigned NOT NULL DEFAULT 1,
+			created_by bigint(20) unsigned NOT NULL DEFAULT 0,
+			created_at datetime NOT NULL,
+			updated_at datetime NOT NULL,
+			PRIMARY KEY  (id),
+			UNIQUE KEY profile_key (profile_key),
+			KEY active_name (active,name_ar),
+			KEY updated_at (updated_at)
+		) $collate ENGINE=InnoDB";
 		require_once __DIR__ . '/ExtensionSchema.php';
 		require_once __DIR__ . '/OnyxSchema.php';
 		require_once __DIR__ . '/../Portal/PortalSchema.php';

@@ -7,7 +7,7 @@ defined('ABSPATH') || exit;
 
 /** Explain scoped results without disclosing inventory outside the employee's branches. */
 final class InventoryListState {
-	private static function t(string $ar,string $en):string{return \AutoDealership\Core\Localization::language()==='en'?$en:$ar;}
+	private static function t(string $ar,string $en):string{return \AutoDealership\Core\ProductSetup::t($ar,$en);}
 	public static function describe($result,string $phase='',bool $source=false,bool $filtered=false):array {
 		if(is_wp_error($result)&&$result->get_error_code()==='adc_forbidden'){return array('message'=>self::t('لا تملك صلاحية عرض قائمة السيارات. اطلب من المسؤول مراجعة صلاحيات حسابك.','You do not have permission to view this vehicle list. Ask your administrator to review your access.'),'error'=>true,'link'=>false);}
 		if(is_wp_error($result)){return array('message'=>self::t('تعذر تحميل بيانات السيارات. أعد تحميل الصفحة أو تواصل مع مسؤول النظام إذا استمر الخطأ.','Unable to load vehicle data. Reload the page or contact your administrator if the error persists.'),'error'=>true,'link'=>false);}

@@ -7,7 +7,7 @@
 	 * Copyright: Copyright (c) 2026 Mohamed Alejeel
 	 * License: GPL-2.0-or-later
 	 * License URI: https://www.gnu.org/licenses/gpl-2.0.html
-	 * Version: 1.67.0
+	 * Version: 1.74.1
  * Requires at least: 6.7
  * Requires PHP: 8.0
  * Text Domain: auto-dealership-core
@@ -15,7 +15,7 @@
 
 defined( 'ABSPATH' ) || exit;
 
-define( 'ADC_VERSION', '1.67.0' );
+define( 'ADC_VERSION', '1.74.1' );
 define( 'ADC_FILE', __FILE__ );
 define( 'ADC_PATH', plugin_dir_path( __FILE__ ) );
 
@@ -26,18 +26,30 @@ if ( is_readable( ADC_PATH . 'vendor/autoload.php' ) ) {
 
 require_once ADC_PATH . 'src/Cache/CacheManager.php';
 require_once ADC_PATH . 'src/Core/ProductSetup.php';
+require_once ADC_PATH . 'src/Content/TextCatalog.php';
+
+// Keep the previous PHP class name available to third-party extensions during the transition.
+if ( ! class_exists( 'AutoDealership\\Content\\CopyCatalog', false ) ) {
+	class_alias( 'AutoDealership\\Content\\TextCatalog', 'AutoDealership\\Content\\CopyCatalog' );
+}
+
+\AutoDealership\Content\TextCatalog::boot();
 require_once ADC_PATH . 'src/Core/CurrencySettings.php';
 require_once ADC_PATH . 'src/Core/BranchLocations.php';
 \AutoDealership\Core\BranchLocations::boot();
 require_once ADC_PATH . 'src/Core/AboutPage.php';
 \AutoDealership\Core\AboutPage::boot();
 require_once ADC_PATH . 'src/Content/SiteContent.php';
+require_once ADC_PATH . 'src/Content/StructuredPage.php';
 require_once ADC_PATH . 'src/Content/HomeDiscovery.php';
 require_once ADC_PATH . 'src/Content/ContentTransfer.php';
 require_once ADC_PATH . 'src/Admin/SiteContentPage.php';
+require_once ADC_PATH . 'src/Admin/EditorialContentPage.php';
 \AutoDealership\Content\SiteContent::boot();
+\AutoDealership\Content\StructuredPage::boot();
 \AutoDealership\Content\ContentTransfer::boot();
 \AutoDealership\Admin\SiteContentPage::boot();
+\AutoDealership\Admin\EditorialContentPage::boot();
 require_once ADC_PATH . 'src/Core/UpdateCompatibility.php';
 \AutoDealership\Core\UpdateCompatibility::boot();
 require_once ADC_PATH . 'src/Mail/Transport.php';
@@ -82,6 +94,10 @@ require_once ADC_PATH . 'src/Content/PublicEditorialTranslations.php';
 require_once ADC_PATH . 'src/Content/StoredTranslations.php';
 require_once ADC_PATH . 'src/Content/TermTranslations.php';
 require_once ADC_PATH . 'src/Admin/StoredTranslationsPage.php';
+require_once ADC_PATH . 'src/Admin/TextStudioPage.php';
+if ( ! class_exists( 'AutoDealership\\Admin\\CopyStudioPage', false ) ) {
+	class_alias( 'AutoDealership\\Admin\\TextStudioPage', 'AutoDealership\\Admin\\CopyStudioPage' );
+}
 require_once ADC_PATH . 'src/Content/PublicStructuredData.php';
 require_once ADC_PATH . 'src/SEO/PublicSeo.php';
 require_once ADC_PATH . 'src/SEO/SeoHealth.php';
@@ -180,6 +196,7 @@ require_once ADC_PATH . 'src/Leads/MarketingSubscription.php';
 require_once ADC_PATH . 'src/Leads/RequestWorkflow.php';
 require_once ADC_PATH . 'src/Leads/EngagementQuery.php';
 require_once ADC_PATH . 'src/Pricing/Money.php';
+require_once ADC_PATH . 'src/Pricing/PlateFeeService.php';
 require_once ADC_PATH . 'src/Pricing/PublicVehiclePrice.php';
 require_once ADC_PATH . 'src/Pricing/ProfitMargin.php';
 require_once ADC_PATH . 'src/Pricing/PricingPolicy.php';
@@ -222,6 +239,8 @@ require_once ADC_PATH . 'src/Reports/LeadPerformanceReport.php';
 require_once ADC_PATH . 'src/Admin/AreaReportsPage.php';
 add_action( 'plugins_loaded', array( 'AutoDealership\\Admin\\AreaReportsPage', 'boot' ) );
 require_once ADC_PATH . 'src/Admin/SettingsPage.php';
+require_once ADC_PATH . 'src/Admin/PlateFeeProfilesPage.php';
+\AutoDealership\Admin\PlateFeeProfilesPage::boot();
 require_once ADC_PATH . 'src/Admin/ProfitMarginPage.php';
 \AutoDealership\Admin\ProfitMarginPage::boot();
 require_once ADC_PATH . 'src/Admin/AuditPage.php';
@@ -542,6 +561,7 @@ add_action( 'plugins_loaded', array( 'AutoDealership\\Inventory\\PublicCatalog',
 add_action( 'car_dealer_engagement_created', array( 'AutoDealership\\Leads\\LeadService', 'capture_theme_request' ), 10, 2 );
 add_action( 'plugins_loaded', array( 'AutoDealership\\Admin\\SettingsPage', 'boot' ) );
 add_action( 'plugins_loaded', array( 'AutoDealership\\Admin\\StoredTranslationsPage', 'boot' ) );
+add_action( 'plugins_loaded', array( 'AutoDealership\\Admin\\TextStudioPage', 'boot' ) );
 add_action( 'plugins_loaded', array( 'AutoDealership\\Operations\\AdminDiagnostics', 'boot' ), 1 );
 add_action( 'plugins_loaded', array( 'AutoDealership\\Admin\\AuditPage', 'boot' ) );
 add_action( 'plugins_loaded', array( 'AutoDealership\\Admin\\OutboxPage', 'boot' ) );

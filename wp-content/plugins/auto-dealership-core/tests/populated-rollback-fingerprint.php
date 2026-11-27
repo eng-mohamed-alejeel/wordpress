@@ -1,7 +1,7 @@
 <?php
 /** Read-only local table fingerprints for a populated rollback copy. */
-if ( PHP_SAPI !== 'cli' || ! preg_match( '/\A(?:wp-autobrands|adc_verify_[a-f0-9]{16})\z/', $argv[1] ?? '' ) ) {
-	fwrite( STDERR, "Usage: php populated-rollback-fingerprint.php wp-autobrands|adc_verify_<16 hex>\n" );
+if ( PHP_SAPI !== 'cli' || ! preg_match( '/\A(?:adc_rehearsal|adc_verify_[a-f0-9]{16})\z/', $argv[1] ?? '' ) ) {
+	fwrite( STDERR, "Usage: php populated-rollback-fingerprint.php adc_rehearsal|adc_verify_<16 hex>\n" );
 	exit( 1 );
 }
 $database = $argv[1];

@@ -28,6 +28,18 @@ final class ReportView {
 		$js = ADC_PATH . 'assets/js/admin-reports.js';
 		wp_enqueue_style( 'adc-admin-reports', plugins_url( 'assets/css/admin-reports.css', ADC_FILE ), array( 'adc-admin' ), (string) ( @filemtime( $css ) ?: ADC_VERSION ) );
 		wp_enqueue_script( 'adc-admin-reports', plugins_url( 'assets/js/admin-reports.js', ADC_FILE ), array(), (string) ( @filemtime( $js ) ?: ADC_VERSION ), true );
+		wp_localize_script(
+			'adc-admin-reports',
+			'adcReportCopy',
+			\AutoDealership\Content\TextCatalog::script_pairs(
+				array(
+					'report_not_found' => array( 'ar' => 'تعذر العثور على محتوى التقرير.', 'en' => 'The report content could not be found.' ),
+					'allow_popups'    => array( 'ar' => 'يرجى السماح بالنوافذ المنبثقة لفتح التقرير في تبويب جديد.', 'en' => 'Please allow pop-ups to open the report in a new tab.' ),
+					'generated_report' => array( 'ar' => 'تقرير مُنشأ', 'en' => 'Generated report' ),
+					'report_label'     => array( 'ar' => 'تقرير', 'en' => 'REPORT' ),
+				)
+			)
+		);
 	}
 
 	public static function print_button(): void {

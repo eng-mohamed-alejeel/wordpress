@@ -12,7 +12,7 @@ defined('ABSPATH') || exit;
 /** Onyx issues official documents; this private archive preserves verified source files. */
 final class OnyxDocuments {
 	public const MAX_BYTES=5242880;
-	private static function text(string $ar,string $en): string {return \AutoDealership\Core\Localization::language()==='en'?$en:$ar;}
+	private static function text(string $ar,string $en): string {return \AutoDealership\Core\ProductSetup::t($ar,$en);}
 	public static function boot(): void {
 		// Navigation owns menu registration; the historical page slug stays valid.
 		add_action('admin_post_adc_onyx_document',array(self::class,'submit'));

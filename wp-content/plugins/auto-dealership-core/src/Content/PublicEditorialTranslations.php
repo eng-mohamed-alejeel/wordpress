@@ -107,6 +107,26 @@ final class PublicEditorialTranslations {
 		return preg_match( '/\p{Arabic}/u', strip_shortcodes( wp_strip_all_tags( $copy ) ) ) ? '' : $copy;
 	}
 
+	/** Save central-editor translations and keep approval tied to the current Arabic source. */
+	public static function save_editorial( int $post_id, string $title, string $content, bool $reviewed ): void {
+		$post = get_post( $post_id );
+		if ( ! $post || ! in_array( $post->post_type, self::TYPES, true ) ) {
+			return;
+		}
+		$values = array( self::TITLE_META => sanitize_text_field( $title ), self::CONTENT_META => wp_kses_post( $content ) );
+		foreach ( $values as $key => $value ) {
+			if ( '' === trim( $value ) ) {
+				delete_post_meta( $post_id, $key );
+				delete_post_meta( $post_id, $key . '_source_hash' );
+				continue;
+			}
+			update_post_meta( $post_id, $key, $value );
+			$source = self::TITLE_META === $key ? $post->post_title : $post->post_content;
+			$hash = $reviewed ? hash( 'sha256', $source ) : str_repeat( '0', 64 );
+			update_post_meta( $post_id, $key . '_source_hash', $hash );
+		}
+	}
+
 	/** Legacy approved copies acquire the old source hash before the first subsequent edit. */
 	public static function capture_legacy_source( int $id, \WP_Post $after, \WP_Post $before ): void {
 		if ( ! in_array( $after->post_type, self::TYPES, true ) ) { return; }

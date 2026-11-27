@@ -7,7 +7,7 @@ defined( 'ABSPATH' ) || exit;
 if ( defined( 'ADC_MAIL_TRANSPORT_LOADED' ) ) { return; }
 define( 'ADC_MAIL_TRANSPORT_LOADED', true );
 require_once __DIR__ . '/LegacyHooks.php';
-foreach ( array( 'adc-mail.php', 'autobrands-mail.php' ) as $legacy_mail_file ) {
+foreach ( array( 'adc-mail.php' ) as $legacy_mail_file ) {
 	adc_product_remove_legacy_mail_hooks( $legacy_mail_file, array( 'pre_wp_mail', 'wp_mail_from', 'wp_mail_from_name', 'phpmailer_init', 'wp_mail_failed', 'admin_notices' ) );
 }
 
@@ -36,7 +36,7 @@ function adc_product_mail_config(): array {
 	$config['name'] = adc_product_mail_setting( 'ADC_MAIL_FROM_NAME', wp_specialchars_decode( get_option( 'blogname' ), ENT_QUOTES ) );
 	if ( class_exists( '\AutoDealership\Core\ProductSetup' ) ) {
 		$lang = \AutoDealership\Core\Localization::language();
-		$config['name'] = in_array( trim( $config['name'] ), array( 'AutoBrands', 'Auto Brands', 'AUTO BRANDS', 'أوتو براندز' ), true ) ? \AutoDealership\Core\ProductSetup::brand( $lang ) : \AutoDealership\Core\ProductSetup::template( $config['name'], $lang );
+		$config['name'] = \AutoDealership\Core\ProductSetup::template( $config['name'], $lang );
 	}
 	$config['valid'] = '' !== $config['host'] && ! preg_match( '/[\s\/]/', $config['host'] )
 		&& $config['port'] > 0 && $config['port'] <= 65535
@@ -45,8 +45,6 @@ function adc_product_mail_config(): array {
 	return $config;
 }
 
-if ( ! function_exists( 'autobrands_mail_setting' ) ) { function autobrands_mail_setting( string $name, string $default = '' ): string { return adc_product_mail_setting( $name, $default ); } }
-if ( ! function_exists( 'autobrands_mail_config' ) ) { function autobrands_mail_config(): array { return adc_product_mail_config(); } }
 
 add_filter( 'pre_wp_mail', static function ( $result, $attributes ) {
 	$config = adc_product_mail_config();

@@ -1,7 +1,7 @@
 (() => {
   'use strict';
   if (!window.adcPortal) return;
-  const cfg=window.adcPortal, ar=cfg.lang==='ar';
+  const cfg=window.adcPortal, ar=cfg.lang==='ar', text=(a,e)=>window.adcCopyText?window.adcCopyText(a,e):(ar?a:e);
   const navigation=document.querySelector('.adc-p-navigation');
   if(navigation){const mobile=matchMedia('(max-width:900px)'),adapt=()=>{navigation.open=!mobile.matches;};adapt();mobile.addEventListener('change',adapt);}
   const errorText=error=>error instanceof TypeError||error instanceof SyntaxError?cfg.failed:error.message||cfg.failed;
@@ -27,7 +27,7 @@
     if(ids.has(Number(message.id)))return;ids.add(Number(message.id));
     const article=document.createElement('article');article.className='adc-p-message'+(message.mine?' is-mine':'')+(message.visibility==='internal'?' is-internal':'');article.dataset.messageId=String(message.id);article.dataset.visibility=message.visibility;
     const head=document.createElement('header'),name=document.createElement('strong'),time=document.createElement('time'),body=document.createElement('p');name.textContent=message.sender_label;time.textContent=message.created_at+' UTC';head.append(name,time);
-    if(message.visibility==='internal'){const flag=document.createElement('span');flag.textContent=ar?'ملاحظة داخلية':'Internal note';head.append(flag);}
+    if(message.visibility==='internal'){const flag=document.createElement('span');flag.textContent=text('ملاحظة داخلية','Internal note');head.append(flag);}
     // Server text is never interpreted as HTML.
     body.textContent=message.body;body.style.whiteSpace='pre-wrap';article.append(head,body);history.append(article);
   }
@@ -45,10 +45,10 @@
       const data=json.data,nearBottom=history.scrollHeight-history.scrollTop-history.clientHeight<90;let added=0;
       for(const message of data.messages){if(!ids.has(Number(message.id)))added++;addMessage(message);after=Math.max(after,Number(message.id));}
       root.querySelectorAll('input[name=revision]').forEach(input=>{input.value=String(data.revision);});
-      const labels={staff:ar?'مفتوحة':'Open',customer:ar?'مفتوحة':'Open',closed:ar?'مغلقة':'Closed'};
+      const labels={staff:text('مفتوحة','Open'),customer:text('مفتوحة','Open'),closed:text('مغلقة','Closed')};
       const badge=root.querySelector('[data-thread-status] .adc-p-badge');if(badge){badge.dataset.state=data.status;badge.textContent=labels[data.status]||data.status;}
       const composer=root.querySelector('.adc-p-composer');if(composer)composer.hidden=data.status==='closed'||!data.can_reply;
-      const stateForm=[...root.querySelectorAll('form')].find(form=>['close','reopen'].includes(form.elements.operation?.value));if(stateForm){stateForm.elements.operation.value=data.status==='closed'?'reopen':'close';stateForm.querySelector('button').textContent=data.status==='closed'?(ar?'إعادة فتح المحادثة':'Reopen conversation'):(ar?'إغلاق المحادثة':'Close conversation');}
+      const stateForm=[...root.querySelectorAll('form')].find(form=>['close','reopen'].includes(form.elements.operation?.value));if(stateForm){stateForm.elements.operation.value=data.status==='closed'?'reopen':'close';stateForm.querySelector('button').textContent=data.status==='closed'?text('إعادة فتح المحادثة','Reopen conversation'):text('إغلاق المحادثة','Close conversation');}
       more=data.has_more;let load=root.querySelector('[data-load-more]');if(more&&!load){load=document.createElement('button');load.type='button';load.className='adc-p-button is-secondary';load.dataset.loadMore='';load.textContent=cfg.more;history.after(load);}if(load)load.hidden=!more;
       if(added){notice(cfg.new);if(nearBottom||followOwnMessage)history.scrollTop=history.scrollHeight;followOwnMessage=false;}else if(failures)notice('');failures=0;
       if(!more)markRead();

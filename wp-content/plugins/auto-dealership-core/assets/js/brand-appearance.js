@@ -1,7 +1,7 @@
 (function () {
     'use strict';
-    if (window.autoBrandsAppearance) return;
-    const key = 'autobrands.appearance', root = document.documentElement;
+    if (window.adcAppearance) return;
+    const key = 'adc.appearance', root = document.documentElement;
     const system = window.matchMedia('(prefers-color-scheme: dark)');
     const valid = value => ['light', 'dark', 'system'].includes(value);
     let preference = 'system';
@@ -12,13 +12,14 @@
         root.dataset.abPreference = preference;
         root.style.colorScheme = mode;
         const ar = root.lang.startsWith('ar');
-        const label = mode === 'dark' ? (ar ? 'تفعيل الوضع الفاتح' : 'Switch to light mode') : (ar ? 'تفعيل الوضع الداكن' : 'Switch to dark mode');
+        const text = (a,e) => window.adcCopyText ? window.adcCopyText(a,e) : (ar ? a : e);
+        const label = mode === 'dark' ? text('تفعيل الوضع الفاتح','Switch to light mode') : text('تفعيل الوضع الداكن','Switch to dark mode');
         document.querySelectorAll('[data-ab-toggle], [data-ab-cycle]').forEach(control => {
             control.setAttribute('aria-label', label);
             control.setAttribute('title', label);
             if (control.matches('[data-ab-cycle]')) control.textContent = label;
         });
-        const status = preference === 'system' ? (ar ? 'تلقائي حسب الجهاز' : 'Automatic — device setting') : preference === 'dark' ? (ar ? 'داكن — اختيارك' : 'Dark — your choice') : (ar ? 'فاتح — اختيارك' : 'Light — your choice');
+        const status = preference === 'system' ? text('تلقائي حسب الجهاز','Automatic — device setting') : preference === 'dark' ? text('داكن — اختيارك','Dark — your choice') : text('فاتح — اختيارك','Light — your choice');
         document.querySelectorAll('[data-ab-preference-status]').forEach(control => { control.textContent = status; });
         document.querySelectorAll('[data-ab-reset]').forEach(control => { control.disabled = preference === 'system'; });
         document.querySelectorAll('[data-ab-appearance]').forEach(control => { control.value = preference; });
@@ -30,7 +31,7 @@
         apply();
     }
     function toggle() { select(root.dataset.abTheme === 'dark' ? 'light' : 'dark'); }
-    window.autoBrandsAppearance = { select, toggle };
+    window.adcAppearance = { select, toggle };
     apply();
     function ready() {
         const control = document.getElementById('ab-customizer-appearance');

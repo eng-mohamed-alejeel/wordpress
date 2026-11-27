@@ -2,7 +2,7 @@
   'use strict';
   const config = window.adcComponentEditor;
   if (!config || !window.wp) return;
-  const t = (ar, en) => config.ar ? ar : en;
+  const t = (ar, en) => window.adcCopyText ? window.adcCopyText(ar, en) : (config.ar ? ar : en);
   const currencyLabel = config.currencyLabel || config.currencyCode || '';
   const items = config.items;
   const groups = {identity:t('الهوية','Identity'),vehicles:t('السيارات والأدوات','Vehicles and tools'),contact:t('التواصل والفروع','Contact and branches'),about:t('التعريف بالمعرض','About the dealership'),legal:t('السياسات','Policies'),legacy:t('أقسام مشروطة بالمحتوى','Content-dependent sections')};

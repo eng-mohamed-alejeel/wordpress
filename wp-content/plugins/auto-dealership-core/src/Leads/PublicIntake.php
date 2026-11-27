@@ -95,7 +95,7 @@ final class PublicIntake {
 		if ( 'message' === $compatibility_type && 'contact' === $kind && '' === trim( $message ) ) { return self::error( 'adc_invalid_lead', 400 ); }
 		$context = 'Request: ' . $kind;
 		if ( $post_id ) { $context .= "\nVehicle post: " . $post_id; }
-		if($selected_variant){$context.="\nOnyx option: ".$selected_variant['full_name']."\nOnyx color: ".$selected_variant['exterior_color']."\nPublic price at request: ".\AutoDealership\Inventory\VehicleColors::price_label($selected_variant);}
+		if($selected_variant){$context.="\nSelected option: ".$selected_variant['full_name']."\nColor: ".$selected_variant['exterior_color']."\nPublic price at request: ".\AutoDealership\Inventory\VehicleColors::price_label($selected_variant);}
 		if ( $date ) { $context .= "\nRequested appointment: $date $time (" . wp_timezone_string() . ')'; }
 		if ( '' !== $message ) { $context .= "\n" . $message; }
 		$rate = PublicRequestGuard::consume( 'intake' );

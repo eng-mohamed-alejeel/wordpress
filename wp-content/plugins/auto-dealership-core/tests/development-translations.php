@@ -6,7 +6,7 @@ define( 'WP_ADMIN', true );
 require dirname( __DIR__, 4 ) . '/wp-load.php';
 require __DIR__ . '/development-translations-data.php';
 global $wpdb;
-if ( 'wp-autobrands' !== DB_NAME || 'wp_' !== $wpdb->prefix || 'http://localhost/wordpress' !== untrailingslashit( get_option( 'siteurl' ) ) || '2026-10-02-complete' !== get_option( 'adc_demo_seed_version' ) || ! \AutoDealership\Database\Schema::is_ready() ) { fwrite( STDERR, "Refusing: verified local demo database required.\n" ); exit( 2 ); }
+if ( 'wp_' !== $wpdb->prefix || 'http://localhost/wordpress' !== untrailingslashit( get_option( 'siteurl' ) ) || '2026-10-02-complete' !== get_option( 'adc_demo_seed_version' ) || ! \AutoDealership\Database\Schema::is_ready() ) { fwrite( STDERR, "Refusing: verified local demo database required.\n" ); exit( 2 ); }
 $admins = get_users( array( 'role' => 'administrator', 'number' => 1, 'fields' => 'ID' ) );
 if ( ! $admins ) { exit( 3 ); }
 wp_set_current_user( (int) $admins[0] );

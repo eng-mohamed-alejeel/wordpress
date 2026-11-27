@@ -9,7 +9,7 @@ defined('ABSPATH') || exit;
 
 /** Lightweight homepage discovery, using published catalog and active branch data. */
 final class HomeDiscovery {
-	private static function t(string $ar,string $en): string { return 'en'===Localization::language()?$en:$ar; }
+	private static function t(string $ar,string $en): string { return \AutoDealership\Core\ProductSetup::t($ar,$en); }
 	private static function page(string $slug): string {
 		$page=get_page_by_path($slug);
 		return $page && 'publish'===$page->post_status ? add_query_arg('lang',Localization::language(),get_permalink($page)) : '';
@@ -23,10 +23,12 @@ final class HomeDiscovery {
 		return '<span class="adc-discovery-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="'.$paths[$key].'"/></svg></span>';
 	}
 
-	public static function step_copy(int $step,string $field,string $lang): string {
+	public static function step_text(int $step,string $field,string $lang): string {
 		if($step<1 || $step>3 || !in_array($field,['title','text'],true) || !in_array($lang,['ar','en'],true)) { return ''; }
 		$steps=self::steps(); return $steps[$step-1][('text'===$field?2:0)+('en'===$lang?1:0)];
 	}
+	/** @deprecated Use step_text(); retained for existing page-editor integrations. */
+	public static function step_copy(int $step,string $field,string $lang): string { return self::step_text($step,$field,$lang); }
 	private static function steps(): array {
 		return[
 				['استكشف واختر','Explore and shortlist','استعرض السيارات وقارن المواصفات والأسعار المعلنة لتحدد الخيارات المناسبة.','Browse vehicles and compare specifications and published prices to shortlist your options.'],
@@ -64,7 +66,7 @@ final class HomeDiscovery {
 				}
 			}
 			foreach(array_slice($choices,0,$limit) as $choice) {
-				$cards.='<a class="adc-discovery-card adc-discovery-link" href="'.esc_url($choice['url']).'">'.self::icon($key).'<h3>'.esc_html($choice['title']).'</h3><p>'.esc_html($choice['text']).'</p><span class="adc-discovery-action">'.esc_html(self::t('استعرض الخيارات','Explore options')).'<span aria-hidden="true"> ↗</span></span></a>';
+				$cards.='<a class="adc-discovery-card adc-discovery-link" href="'.esc_url($choice['url']).'">'.self::icon($key).'<h3>'.esc_html($choice['title']).'</h3><p>'.esc_html($choice['text']).'</p><span class="adc-discovery-action">'.esc_html(SiteContent::home_copy('needs','action','استعرض الخيارات','Explore options')).'<span aria-hidden="true"> ↗</span></span></a>';
 			}
 		}
 		if('journey'===$key) {
@@ -79,7 +81,7 @@ final class HomeDiscovery {
 			foreach($rows as $row) {
 				$name=trim((string)($row['name_'.$lang]??''))?:trim((string)($row['name_ar']??'')); $address=(string)($row['address_'.$lang]??'');
 				$link=$row['directions_url']?:'https://www.google.com/maps/search/?api=1&query='.rawurlencode($name.' '.$address);
-				$cards.='<article class="adc-discovery-card">'.self::icon($key).'<h3>'.esc_html($name).'</h3>'.($address?'<p>'.esc_html($address).'</p>':'').'<div class="adc-discovery-branch-actions"><a class="btn btn-outline" href="'.esc_url($link).'" target="_blank" rel="noopener noreferrer" aria-label="'.esc_attr(self::t('الاتجاهات إلى ','Directions to ').$name).'">'.esc_html(self::t('الاتجاهات','Directions')).'<span aria-hidden="true"> ↗</span></a>';
+				$cards.='<article class="adc-discovery-card">'.self::icon($key).'<h3>'.esc_html($name).'</h3>'.($address?'<p>'.esc_html($address).'</p>':'').'<div class="adc-discovery-branch-actions"><a class="btn btn-outline" href="'.esc_url($link).'" target="_blank" rel="noopener noreferrer" aria-label="'.esc_attr(SiteContent::home_copy('branches','directions_to','الاتجاهات إلى ','Directions to ').$name).'">'.esc_html(SiteContent::home_copy('branches','directions','الاتجاهات','Directions')).'<span aria-hidden="true"> ↗</span></a>';
 				$phone=preg_replace('/[^+0-9]/','',(string)($row['phone']??'')); if($phone) { $cards.='<a class="adc-discovery-phone" href="'.esc_url('tel:'.$phone).'" dir="ltr">'.esc_html($row['phone']).'</a>'; }
 				$cards.='</div></article>';
 			}
@@ -87,9 +89,9 @@ final class HomeDiscovery {
 		$ids=['needs'=>'explore-options','journey'=>'buying-journey','branches'=>'visit-branches'];
 		$html='<section id="'.$ids[$key].'" class="ab-section adc-discovery-section adc-discovery-'.$key.'" aria-labelledby="'.$ids[$key].'-title"><div class="container"><div class="section-heading"><div><h2 id="'.$ids[$key].'-title">'.esc_html($title).'</h2><p class="section-subtitle">'.esc_html($description).'</p></div></div>';
 		$tag='journey'===$key?'ol':'div';
-		$html.=$cards?'<'.$tag.' class="adc-discovery-grid">'.$cards.'</'.$tag.'>':'<p class="adc-discovery-empty">'.esc_html(self::t('نعمل على استكمال الخيارات لهذا القسم. تواصل معنا لمساعدتك.','We are preparing the options for this section. Contact us for assistance.')).'</p>';
+		$html.=$cards?'<'.$tag.' class="adc-discovery-grid">'.$cards.'</'.$tag.'>':'<p class="adc-discovery-empty">'.esc_html(SiteContent::home_copy($key,'empty','نعمل على استكمال الخيارات لهذا القسم. تواصل معنا لمساعدتك.','We are preparing the options for this section. Contact us for assistance.')).'</p>';
 		$url='needs'===$key?$catalog:$contact;
-		if($url) { $html.='<div class="adc-discovery-footer"><a class="btn btn-primary" href="'.esc_url($url).'">'.esc_html('needs'===$key?self::t('جميع السيارات','All vehicles'):self::t('تواصل معنا','Contact us')).'</a></div>'; }
+		if($url) { $html.='<div class="adc-discovery-footer"><a class="btn btn-primary" href="'.esc_url($url).'">'.esc_html('needs'===$key?SiteContent::home_copy('needs','all_action','جميع السيارات','All vehicles'):SiteContent::home_copy('branches','action','تواصل معنا','Contact us')).'</a></div>'; }
 		return $html.'</div></section>';
 	}
 }

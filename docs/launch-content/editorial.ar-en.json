@@ -13,12 +13,12 @@
       "ar": {
         "title": "من نحن",
         "summary": "معلومات واضحة تساعدك على اختيار سيارتك والتواصل مع فريق المعرض.",
-        "content": "<p>شركة أوتو براندز متخصصة في مبيعات السيارات الجديدة، ويقع فرعها الرئيسي في مدينة جدة، حي الجوهرة. نقدم أيضًا خدمات ما بعد البيع، ومنها تلميع السيارات وتظليلها.</p><h2>فروعنا</h2><ul><li>الفرع الرئيسي: جدة، حي الجوهرة.</li><li>الفرع الثاني: مكة المكرمة، مدينة السيارات — تحت الإنشاء وغير متاح للزيارة حاليًا.</li></ul><h2>اختيار واضح وخطوة مدروسة</h2><p>استعرض المواصفات وقارن الخيارات وتواصل معنا لتأكيد التفاصيل والتوفر. ضمان السيارة على الوكيل، وتختلف شروطه وتغطيته بحسب المورد؛ اطلب تفاصيل الضمان الخاصة بالسيارة قبل الشراء.</p><h2>الحجز</h2>[adc_reservation_policy]"
+        "content": "<p>[adc_brand_name] متخصصة في مبيعات السيارات الجديدة، ويقع فرعها الرئيسي في مدينة [[موقع الفرع المكوّن]]. نقدم أيضًا خدمات ما بعد البيع، ومنها تلميع السيارات وتظليلها.</p><h2>فروعنا</h2><ul><li>الفرع الرئيسي: [[موقع الفرع المكوّن]].</li><li>الفرع الثاني: [[الفرع الثانوي المكوّن]] — تحت الإنشاء وغير متاح للزيارة حاليًا.</li></ul><h2>اختيار واضح وخطوة مدروسة</h2><p>استعرض المواصفات وقارن الخيارات وتواصل معنا لتأكيد التفاصيل والتوفر. ضمان السيارة على الوكيل، وتختلف شروطه وتغطيته بحسب المورد؛ اطلب تفاصيل الضمان الخاصة بالسيارة قبل الشراء.</p><h2>الحجز</h2>[adc_reservation_policy]"
       },
       "en": {
         "title": "About us",
         "summary": "Clear information to help you explore vehicles and contact the dealership team.",
-        "content": "<p>Auto Brands Company specializes in new vehicle sales. Our main branch is in Al Jawharah district, Jeddah. We also offer after-sales services, including vehicle polishing and window tinting.</p><h2>Our branches</h2><ul><li>Main branch: Al Jawharah district, Jeddah.</li><li>Second branch: Cars City, Makkah — under construction and not currently open for visits.</li></ul><h2>Choose with clarity</h2><p>Explore specifications, compare options and contact us to confirm details and availability. Vehicle warranty is provided by the authorized dealer; terms and coverage vary by supplier. Request the applicable warranty details before buying.</p><h2>Reservations</h2>[adc_reservation_policy]"
+        "content": "<p>[adc_brand_name] specializes in new vehicle sales. Our main branch is in [[configured branch location]]. We also offer after-sales services, including vehicle polishing and window tinting.</p><h2>Our branches</h2><ul><li>Main branch: [[configured branch location]].</li><li>Second branch: [[configured secondary branch]] — under construction and not currently open for visits.</li></ul><h2>Choose with clarity</h2><p>Explore specifications, compare options and contact us to confirm details and availability. Vehicle warranty is provided by the authorized dealer; terms and coverage vary by supplier. Request the applicable warranty details before buying.</p><h2>Reservations</h2>[adc_reservation_policy]"
       }
     },
     {
@@ -26,12 +26,12 @@
       "ar": {
         "title": "تواصل معنا",
         "summary": "هل تحتاج تفاصيل إضافية عن سيارة أو ترغب في ترتيب زيارة؟ أرسل استفسارك إلى فريق المعرض.",
-        "content": "<h2>شركة أوتو براندز</h2><p>الفرع الرئيسي: جدة، حي الجوهرة.<br>الهاتف: 0550928190<br>البريد الإلكتروني: autobrands2020@gmail.com</p><p>فرع مكة المكرمة في مدينة السيارات تحت الإنشاء. تواصل معنا لتنسيق زيارة الفرع الرئيسي وتأكيد التوفر والموعد.</p><p>اذكر السيارة التي تهمك والسؤال الذي ترغب في توضيحه، وأضف بيانات تواصل صحيحة حتى يتمكن الفريق من متابعة طلبك.</p><h2>قبل إرسال الطلب</h2><ul><li>إرسال الاستفسار لا يُعد حجزًا للسيارة أو اتفاق شراء.</li><li>موعد تجربة القيادة يخضع لتأكيد التوفر والموعد من الفريق.</li><li>لا ترفق بيانات بطاقتك البنكية أو كلمات المرور أو مستندات حساسة في الرسالة.</li></ul>[car_dealer_contact_form]"
+        "content": "<h2>[adc_brand_name]</h2><p>الفرع الرئيسي: [[موقع الفرع المكوّن]].<br>الهاتف: [[official phone]]<br>البريد الإلكتروني: [[official email]]</p><p>فرع مكة المكرمة في مدينة السيارات تحت الإنشاء. تواصل معنا لتنسيق زيارة الفرع الرئيسي وتأكيد التوفر والموعد.</p><p>اذكر السيارة التي تهمك والسؤال الذي ترغب في توضيحه، وأضف بيانات تواصل صحيحة حتى يتمكن الفريق من متابعة طلبك.</p><h2>قبل إرسال الطلب</h2><ul><li>إرسال الاستفسار لا يُعد حجزًا للسيارة أو اتفاق شراء.</li><li>موعد تجربة القيادة يخضع لتأكيد التوفر والموعد من الفريق.</li><li>لا ترفق بيانات بطاقتك البنكية أو كلمات المرور أو مستندات حساسة في الرسالة.</li></ul>[car_dealer_contact_form]"
       },
       "en": {
         "title": "Contact us",
         "summary": "Need more vehicle details or want to arrange a visit? Send an enquiry to the dealership team.",
-        "content": "<h2>Auto Brands Company</h2><p>Main branch: Al Jawharah district, Jeddah.<br>Phone: +966 55 092 8190<br>Email: autobrands2020@gmail.com</p><p>The Makkah branch in Cars City is under construction. Contact us to arrange a visit to the main branch and confirm availability and timing.</p><p>Tell us which vehicle interests you and what you would like to know. Provide accurate contact details so the team can follow up.</p><h2>Before you send</h2><ul><li>An enquiry does not reserve a vehicle or create a purchase agreement.</li><li>A test-drive appointment is subject to confirmation of availability and timing by the team.</li><li>Do not include bank card details, passwords or sensitive documents in your message.</li></ul>[car_dealer_contact_form]"
+        "content": "<h2>[adc_brand_name]</h2><p>Main branch: [[configured branch location]].<br>Phone: [[official phone]]<br>Email: [[official email]]</p><p>The Makkah branch in Cars City is under construction. Contact us to arrange a visit to the main branch and confirm availability and timing.</p><p>Tell us which vehicle interests you and what you would like to know. Provide accurate contact details so the team can follow up.</p><h2>Before you send</h2><ul><li>An enquiry does not reserve a vehicle or create a purchase agreement.</li><li>A test-drive appointment is subject to confirmation of availability and timing by the team.</li><li>Do not include bank card details, passwords or sensitive documents in your message.</li></ul>[car_dealer_contact_form]"
       }
     },
     {
@@ -76,11 +76,11 @@
   ],
   "microcopy": {
     "home_headline": {
-      "ar": "سيارتك الجديدة تبدأ من أوتو براندز",
-      "en": "Your new vehicle starts with Auto Brands"
+      "ar": "سيارتك الجديدة تبدأ من [adc_brand_name]",
+      "en": "Your new vehicle starts with [adc_brand_name]"
     },
     "home_intro": {
-      "ar": "مبيعات السيارات الجديدة في جدة، حي الجوهرة، وخدمات ما بعد البيع والتلميع والتظليل. استعرض الخيارات وتواصل مع فريقنا.",
+      "ar": "مبيعات السيارات الجديدة في [[موقع الفرع المكوّن]]، وخدمات ما بعد البيع والتلميع والتظليل. استعرض الخيارات وتواصل مع فريقنا.",
       "en": "New vehicle sales in Al Jawharah, Jeddah, with after-sales services, polishing and window tinting. Explore your options and contact our team."
     },
     "catalog_cta": {

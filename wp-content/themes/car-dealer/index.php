@@ -14,7 +14,7 @@ $site_content = $manage_content ? $content_class::data() : array();
 $hero_image = function_exists( 'car_dealer_home_hero_image_url' ) ? car_dealer_home_hero_image_url() : ( ! empty( $site_content['hero_image'] ) ? wp_get_attachment_image_url( $site_content['hero_image'], 'full' ) : ( $featured_ids ? get_the_post_thumbnail_url( $featured_ids[0], 'full' ) : '' ) );
 $home_text = static fn($key,$field,$fallback) => $manage_content ? $content_class::home_text($key,$field,$fallback) : $fallback;
 $home_parts = array();
-$whatsapp_url = car_dealer_whatsapp_url( car_dealer_text( 'مرحباً {site_name}، أريد الاستفسار عن السيارات المتاحة.', 'Hello {site_name}, I would like to ask about the available vehicles.' ) );
+$whatsapp_url = car_dealer_whatsapp_url( car_dealer_home_copy( 'hero', 'whatsapp_message', 'مرحباً {site_name}، أريد الاستفسار عن السيارات المتاحة.', 'Hello {site_name}, I would like to ask about the available vehicles.' ) );
 $catalog_url = car_dealer_archive_url( 'car' );
 $offers_url = car_dealer_archive_url( 'car_offer' );
 $home_scroll_target = '';
@@ -25,7 +25,7 @@ foreach(array('featured'=>'featured-vehicles','why'=>'why-us','latest'=>'latest-
 ?>
 
 <?php if ( ! function_exists( 'adc_home_page_view' ) ) : ?>
-<div class="container"><p class="empty-state" role="status"><?php esc_html_e( 'الكتالوج غير متاح حاليًا. يرجى التواصل مع إدارة الموقع.', 'car-dealer' ); ?></p></div>
+<div class="container"><p class="empty-state" role="status"><?php echo esc_html( car_dealer_home_current( 'hero', 'empty', esc_html__( 'الكتالوج غير متاح حاليًا. يرجى التواصل مع إدارة الموقع.', 'car-dealer' ) ) ); ?></p></div>
 <?php endif; ?>
 
 <!-- ═══════════════ HERO CINEMATIC ═══════════════ -->
@@ -42,28 +42,28 @@ foreach(array('featured'=>'featured-vehicles','why'=>'why-us','latest'=>'latest-
 			<div class="ab-actions">
 				<?php if ( $catalog_url ) : ?><a class="btn btn-primary btn-lg" href="<?php echo esc_url( $catalog_url ); ?>">
 					<svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
-					<?php esc_html_e( 'استعرض السيارات', 'car-dealer' ); ?>
+					<?php echo esc_html( car_dealer_home_current( 'hero', 'primary_action', esc_html__( 'استعرض السيارات', 'car-dealer' ) ) ); ?>
 				</a><?php endif; ?>
 				<?php if ( '#' !== $whatsapp_url ) : ?><a class="btn btn-whatsapp btn-lg" href="<?php echo esc_url( $whatsapp_url ); ?>" target="_blank" rel="noopener">
 					<?php echo car_dealer_whatsapp_icon(); ?>
-					<?php esc_html_e( 'تواصل واتساب', 'car-dealer' ); ?>
+					<?php echo esc_html( car_dealer_home_current( 'hero', 'whatsapp_action', esc_html__( 'تواصل واتساب', 'car-dealer' ) ) ); ?>
 				</a><?php endif; ?>
 			</div>
 		</div>
 		<?php if ( $total_cars > 0 || $catalog_car_count > 0 ) : ?><div class="ab-hero-panel">
 			<div class="ab-hero-panel-inner">
 				<?php if ( $total_cars > 0 ) : ?>
-				<span class="ab-panel-label"><?php echo esc_html( $total_cars > 50 ? car_dealer_text( 'أكثر من', 'More than' ) : car_dealer_text( 'اختر سيارتك', 'Choose your vehicle' ) ); ?></span>
+				<span class="ab-panel-label"><?php echo esc_html( $total_cars > 50 ? car_dealer_home_copy( 'hero', 'panel_more', 'أكثر من', 'More than' ) : car_dealer_home_copy( 'hero', 'panel_choose', 'اختر سيارتك', 'Choose your vehicle' ) ); ?></span>
 				<strong class="ab-panel-number"><?php echo esc_html( number_format_i18n( $car_count_step ) ); ?></strong>
-				<small class="ab-panel-sub"><?php echo esc_html( car_dealer_text( 'سيارة متاحة', $total_cars === 1 ? 'Available vehicle' : 'Available vehicles' ) ); ?></small>
+				<small class="ab-panel-sub"><?php echo esc_html( $total_cars === 1 ? car_dealer_home_copy( 'hero', 'available_one', 'سيارة متاحة', 'Available vehicle' ) : car_dealer_home_copy( 'hero', 'available_many', 'سيارات متاحة', 'Available vehicles' ) ); ?></small>
 				<?php endif; ?>
-				<?php if ( $catalog_car_count > 0 ) : ?><div class="ab-panel-options"><strong><?php echo esc_html( number_format_i18n( $catalog_car_count ) ); ?></strong><span><?php echo esc_html( car_dealer_text( 'خيارًا من السيارات', $catalog_car_count === 1 ? 'Vehicle option' : 'Vehicle options' ) ); ?></span></div><?php endif; ?>
-				<?php if ( $catalog_url ) : ?><a class="btn btn-primary btn-sm" href="<?php echo esc_url( $catalog_url ); ?>"><?php esc_html_e( 'تصفح الآن', 'car-dealer' ); ?></a><?php endif; ?>
+			<?php if ( $catalog_car_count > 0 ) : ?><div class="ab-panel-options"><strong><?php echo esc_html( number_format_i18n( $catalog_car_count ) ); ?></strong><span><?php echo esc_html( $catalog_car_count === 1 ? car_dealer_home_copy( 'hero', 'option_one', 'خيارًا من السيارات', 'Vehicle option' ) : car_dealer_home_copy( 'hero', 'option_many', 'خيارات من السيارات', 'Vehicle options' ) ); ?></span></div><?php endif; ?>
+				<?php if ( $catalog_url ) : ?><a class="btn btn-primary btn-sm" href="<?php echo esc_url( $catalog_url ); ?>"><?php echo esc_html( car_dealer_home_current( 'hero', 'browse_action', esc_html__( 'تصفح الآن', 'car-dealer' ) ) ); ?></a><?php endif; ?>
 			</div>
 		</div><?php endif; ?>
 	</div>
 	<?php if ($home_scroll_target) : ?><a class="ab-hero-scroll-hint" href="#<?php echo esc_attr( $home_scroll_target ); ?>">
-		<span><?php esc_html_e( 'اكتشف المزيد', 'car-dealer' ); ?></span>
+		<span><?php echo esc_html( car_dealer_home_current( 'hero', 'scroll_action', esc_html__( 'اكتشف المزيد', 'car-dealer' ) ) ); ?></span>
 		<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true" focusable="false"><path d="M12 5v14M5 12l7 7 7-7"/></svg>
 	</a>
 <?php endif; ?>
@@ -77,12 +77,12 @@ foreach(array('featured'=>'featured-vehicles','why'=>'why-us','latest'=>'latest-
 	<div class="container">
 		<div class="section-heading section-heading-v2">
 			<div>
-				<p class="eyebrow"><?php esc_html_e( 'مختارة بعناية', 'car-dealer' ); ?></p>
+				<p class="eyebrow"><?php echo esc_html( car_dealer_home_current( 'featured', 'eyebrow', esc_html__( 'مختارة بعناية', 'car-dealer' ) ) ); ?></p>
 				<h2><?php echo esc_html($home_text('featured','title',car_dealer_text('السيارات المميزة','Featured vehicles'))); ?></h2>
 				<p class="section-subtitle"><?php echo esc_html($home_text('featured','description',car_dealer_text('أفضل السيارات التي نرشحها لك بعناية فائقة','Explore vehicles selected by our team.'))); ?></p>
 			</div>
 			<?php if ( $catalog_url ) : ?><a class="section-link" href="<?php echo esc_url( $catalog_url ); ?>">
-				<?php esc_html_e( 'عرض الكل', 'car-dealer' ); ?>
+				<?php echo esc_html( car_dealer_home_current( 'featured', 'action', esc_html__( 'عرض الكل', 'car-dealer' ) ) ); ?>
 				<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 12H5M12 19l7-7-7-7"/></svg>
 			</a><?php endif; ?>
 		</div>
@@ -98,7 +98,7 @@ foreach(array('featured'=>'featured-vehicles','why'=>'why-us','latest'=>'latest-
 	<div class="container">
 		<div class="section-heading section-heading-v2 section-heading-center">
 			<div>
-				<p class="eyebrow"><?php esc_html_e( 'ثقة وخبرة', 'car-dealer' ); ?></p>
+				<p class="eyebrow"><?php echo esc_html( car_dealer_home_current( 'why', 'eyebrow', esc_html__( 'ثقة وخبرة', 'car-dealer' ) ) ); ?></p>
 				<h2><?php echo esc_html( $home_text('why','title',car_dealer_text( 'لماذا {site_name}؟', 'Why {site_name}?' )) ); ?></h2>
 				<p class="section-subtitle"><?php echo esc_html($home_text('why','description',car_dealer_text('نقدم لك تجربة شراء لا مثيل لها','Explore your options with support from our team.'))); ?></p>
 			</div>
@@ -109,32 +109,32 @@ foreach(array('featured'=>'featured-vehicles','why'=>'why-us','latest'=>'latest-
 					<svg viewBox="0 0 48 48" fill="none"><circle cx="24" cy="24" r="22" stroke="currentColor" stroke-width="2"/><path d="M16 24l5 5 11-11" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>
 				</div>
 				<span class="ab-feature-num">01</span>
-				<h3><?php esc_html_e( 'اختيار متنوع', 'car-dealer' ); ?></h3>
-				<p><?php esc_html_e( 'استعرض السيارات المنشورة وقارن بين مواصفاتها لاختيار ما يناسب احتياجك.', 'car-dealer' ); ?></p>
+				<h3><?php echo esc_html( car_dealer_home_current( 'why', 'feature_1_title', esc_html__( 'اختيار متنوع', 'car-dealer' ) ) ); ?></h3>
+				<p><?php echo esc_html( car_dealer_home_current( 'why', 'feature_1_text', esc_html__( 'استعرض السيارات المنشورة وقارن بين مواصفاتها لاختيار ما يناسب احتياجك.', 'car-dealer' ) ) ); ?></p>
 			</article>
 			<article class="ab-feature-card">
 				<div class="ab-feature-icon">
 					<svg viewBox="0 0 48 48" fill="none"><circle cx="24" cy="24" r="22" stroke="currentColor" stroke-width="2"/><rect x="14" y="20" width="20" height="12" rx="2" stroke="currentColor" stroke-width="2"/><path d="M18 20v-4a6 6 0 0112 0v4" stroke="currentColor" stroke-width="2"/></svg>
 				</div>
 				<span class="ab-feature-num">02</span>
-				<h3><?php $cd_feature_finance = car_dealer_page_url( 'finance' ); if ( $cd_feature_finance ) : ?><a href="<?php echo esc_url( $cd_feature_finance ); ?>"><?php esc_html_e( 'حاسبة التمويل', 'car-dealer' ); ?></a><?php else : esc_html_e( 'حاسبة التمويل', 'car-dealer' ); endif; ?></h3>
-				<p><?php esc_html_e( 'استخدم الحاسبة للاطلاع على تقدير أولي، وتعرّف على الخيارات المتاحة عند توفيرها.', 'car-dealer' ); ?></p>
+				<h3><?php $cd_feature_finance = car_dealer_page_url( 'finance' ); if ( $cd_feature_finance ) : ?><a href="<?php echo esc_url( $cd_feature_finance ); ?>"><?php echo esc_html( car_dealer_home_current( 'why', 'feature_2_title', esc_html__( 'حاسبة التمويل', 'car-dealer' ) ) ); ?></a><?php else : echo esc_html( car_dealer_home_current( 'why', 'feature_2_title', esc_html__( 'حاسبة التمويل', 'car-dealer' ) ) ); endif; ?></h3>
+				<p><?php echo esc_html( car_dealer_home_current( 'why', 'feature_2_text', esc_html__( 'استخدم الحاسبة للاطلاع على تقدير أولي، وتعرّف على الخيارات المتاحة عند توفيرها.', 'car-dealer' ) ) ); ?></p>
 			</article>
 			<article class="ab-feature-card">
 				<div class="ab-feature-icon">
 					<svg viewBox="0 0 48 48" fill="none"><circle cx="24" cy="24" r="22" stroke="currentColor" stroke-width="2"/><path d="M24 14v8l6 4" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/><circle cx="24" cy="24" r="2" fill="currentColor"/></svg>
 				</div>
 				<span class="ab-feature-num">03</span>
-				<h3><?php esc_html_e( 'فريق مبيعات سريع', 'car-dealer' ); ?></h3>
-				<p><?php esc_html_e( 'أرسل استفسارك عبر الموقع ليتابعه فريق المعرض.', 'car-dealer' ); ?></p>
+				<h3><?php echo esc_html( car_dealer_home_current( 'why', 'feature_3_title', esc_html__( 'فريق مبيعات سريع', 'car-dealer' ) ) ); ?></h3>
+				<p><?php echo esc_html( car_dealer_home_current( 'why', 'feature_3_text', esc_html__( 'أرسل استفسارك عبر الموقع ليتابعه فريق المعرض.', 'car-dealer' ) ) ); ?></p>
 			</article>
 			<article class="ab-feature-card">
 				<div class="ab-feature-icon">
 					<svg viewBox="0 0 48 48" fill="none"><circle cx="24" cy="24" r="22" stroke="currentColor" stroke-width="2"/><path d="M16 28l4-8 4 5 4-7 4 10" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
 				</div>
 				<span class="ab-feature-num">04</span>
-				<h3><?php esc_html_e( 'تفاصيل واضحة', 'car-dealer' ); ?></h3>
-				<p><?php esc_html_e( 'اطلع على معلومات كل سيارة وشروطها المنشورة قبل إرسال طلبك.', 'car-dealer' ); ?></p>
+				<h3><?php echo esc_html( car_dealer_home_current( 'why', 'feature_4_title', esc_html__( 'تفاصيل واضحة', 'car-dealer' ) ) ); ?></h3>
+				<p><?php echo esc_html( car_dealer_home_current( 'why', 'feature_4_text', esc_html__( 'اطلع على معلومات كل سيارة وشروطها المنشورة قبل إرسال طلبك.', 'car-dealer' ) ) ); ?></p>
 			</article>
 		</div>
 	</div>
@@ -148,12 +148,12 @@ foreach(array('featured'=>'featured-vehicles','why'=>'why-us','latest'=>'latest-
 	<div class="container">
 		<div class="section-heading section-heading-v2">
 			<div>
-				<p class="eyebrow"><?php esc_html_e( 'وصل حديثاً', 'car-dealer' ); ?></p>
+				<p class="eyebrow"><?php echo esc_html( car_dealer_home_current( 'latest', 'eyebrow', esc_html__( 'وصل حديثاً', 'car-dealer' ) ) ); ?></p>
 				<h2><?php echo esc_html($home_text('latest','title',car_dealer_text('أحدث السيارات','Latest vehicles'))); ?></h2>
 				<p class="section-subtitle"><?php echo esc_html($home_text('latest','description',car_dealer_text('اكتشف أحدث السيارات المتاحة بخيارات تتجدد باستمرار','Discover recently published vehicles.'))); ?></p>
 			</div>
 			<?php if ( $catalog_url ) : ?><a class="section-link" href="<?php echo esc_url( $catalog_url ); ?>">
-				<?php esc_html_e( 'استعرض السيارات', 'car-dealer' ); ?>
+				<?php echo esc_html( car_dealer_home_current( 'latest', 'action', esc_html__( 'استعرض السيارات', 'car-dealer' ) ) ); ?>
 				<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 12H5M12 19l7-7-7-7"/></svg>
 			</a><?php endif; ?>
 		</div>
@@ -170,12 +170,12 @@ foreach(array('featured'=>'featured-vehicles','why'=>'why-us','latest'=>'latest-
 	<div class="container">
 		<div class="section-heading section-heading-v2">
 			<div>
-				<p class="eyebrow"><?php esc_html_e( 'عروض محدودة', 'car-dealer' ); ?></p>
+				<p class="eyebrow"><?php echo esc_html( car_dealer_home_current( 'offers', 'eyebrow', esc_html__( 'عروض محدودة', 'car-dealer' ) ) ); ?></p>
 				<h2><?php echo esc_html($home_text('offers','title',car_dealer_text('العروض الحالية','Current offers'))); ?></h2>
 				<p class="section-subtitle"><?php echo esc_html($home_text('offers','description',car_dealer_text('لا تفوّت هذه الفرص الاستثنائية','Explore our current offers.'))); ?></p>
 			</div>
 			<?php if ( $offers_url ) : ?><a class="section-link" href="<?php echo esc_url( $offers_url ); ?>">
-				<?php esc_html_e( 'كل العروض', 'car-dealer' ); ?>
+				<?php echo esc_html( car_dealer_home_current( 'offers', 'action', esc_html__( 'كل العروض', 'car-dealer' ) ) ); ?>
 				<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 12H5M12 19l7-7-7-7"/></svg>
 			</a><?php endif; ?>
 		</div>
@@ -192,7 +192,7 @@ foreach(array('featured'=>'featured-vehicles','why'=>'why-us','latest'=>'latest-
 	<div class="container">
 		<div class="section-heading section-heading-v2">
 			<div>
-				<p class="eyebrow"><?php echo esc_html( car_dealer_text( 'اختر ما يناسبك', 'Find your match' ) ); ?></p>
+				<p class="eyebrow"><?php echo esc_html( car_dealer_home_copy( 'demand', 'eyebrow', 'اختر ما يناسبك', 'Find your match' ) ); ?></p>
 				<h2><?php echo esc_html($home_text('demand','title',car_dealer_text('سيارات مختارة','Selected vehicles'))); ?></h2>
 				<p class="section-subtitle"><?php echo esc_html($home_text('demand','description',car_dealer_text('اكتشف خيارات متنوعة من السيارات، وقارن المواصفات لتجد ما يناسب احتياجاتك.','Explore a range of vehicles and compare specifications to find the right fit for your needs.'))); ?></p>
 			</div>
@@ -219,10 +219,10 @@ foreach(array('featured'=>'featured-vehicles','why'=>'why-us','latest'=>'latest-
 			</div>
 			<div class="ab-inventory-cta-actions">
 			<?php if ( $catalog_url ) : ?><a class="btn btn-primary btn-xl" href="<?php echo esc_url( $catalog_url ); ?>">
-				<?php esc_html_e( 'استعرض السيارات', 'car-dealer' ); ?>
+				<?php echo esc_html( car_dealer_home_current( 'cta', 'primary_action', esc_html__( 'استعرض السيارات', 'car-dealer' ) ) ); ?>
 				<svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
 			</a><?php endif; ?>
-			<?php $cta_contact_url = car_dealer_page_url( 'contact' ); if ( $cta_contact_url ) : ?><a class="btn btn-outline" href="<?php echo esc_url( $cta_contact_url ); ?>"><?php echo esc_html( car_dealer_text( 'تواصل معنا', 'Contact us' ) ); ?></a><?php endif; ?>
+			<?php $cta_contact_url = car_dealer_page_url( 'contact' ); if ( $cta_contact_url ) : ?><a class="btn btn-outline" href="<?php echo esc_url( $cta_contact_url ); ?>"><?php echo esc_html( car_dealer_home_copy( 'cta', 'contact_action', 'تواصل معنا', 'Contact us' ) ); ?></a><?php endif; ?>
 			</div>
 		</div>
 	</div>

@@ -11,7 +11,7 @@ mysqli_report( MYSQLI_REPORT_ERROR | MYSQLI_REPORT_STRICT );
 $db = new mysqli( '127.0.0.1', 'root', '', '', $port );
 $db->set_charset( 'utf8mb4' );
 $state = $db->query( 'SELECT @@port port,@@datadir datadir,@@innodb_force_recovery recovery,@@event_scheduler scheduler' )->fetch_assoc();
-$site_database = 'wp-autobrands';
+$site_database = getenv( 'ADC_RESTORE_DATABASE' ) ?: 'adc_rehearsal';
 
 // Mutating modes are confined to a freshly initialized temporary clone.
 if ( 'fingerprint' !== $mode ) {

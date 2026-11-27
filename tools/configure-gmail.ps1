@@ -7,7 +7,7 @@ if ($Mailpit) {
     & $php $helper --mailpit
     exit $LASTEXITCODE
 }
-$directory = Join-Path $env:LOCALAPPDATA 'AutoBrands\MailCredentials'
+$directory = Join-Path $env:LOCALAPPDATA 'DealershipPlatform\MailCredentials'
 New-Item -ItemType Directory -Path $directory -Force | Out-Null
 # Protect the directory before any credential is written. XAMPP must run as this user.
 $identity = [System.Security.Principal.WindowsIdentity]::GetCurrent().Name

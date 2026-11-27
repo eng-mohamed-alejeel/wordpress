@@ -14,7 +14,7 @@ final class EmailVerification {
 	private static bool $booted = false;
 	private static bool $protected = false;
 	public static function table(): string { global $wpdb; return $wpdb->prefix . 'adc_email_verifications'; }
-	public static function t( string $ar, string $en ): string { return 'en' === \AutoDealership\Core\Localization::language() ? $en : $ar; }
+	public static function t( string $ar, string $en ): string { return \AutoDealership\Core\ProductSetup::t( $ar, $en ); }
 	public static function email_hash( string $email ): string { return hash_hmac( 'sha256', strtolower( $email ), wp_salt( 'auth' ) ); }
 	private static function account_email_hash( string $email ): string { return hash( 'sha256', strtolower( $email ) ); }
 	private static function error( string $code = 'adc_verification_invalid' ): \WP_Error {
@@ -190,12 +190,16 @@ final class EmailVerification {
 			if ( $wpdb->last_error ) { return self::error( 'adc_verification_storage' ); }
 			if ( ! $target || ! hash_equals( $row['email_hash'], self::email_hash( $target['email'] ) ) ) { return true; }
 			$row['locale'] = NewsletterService::language( $target['locale'] );
-			$ar = 'ar' === $row['locale']; $account = 'account' === $row['purpose'];
-			$title = $account ? ( $ar ? 'تأكيد بريدك وتفعيل حسابك' : 'Verify your email and activate your account' ) : ( $ar ? \AutoDealership\Core\ProductSetup::copy( 'تأكيد الاشتراك في نشرة {site_name}', $ar ? 'ar' : 'en' ) : \AutoDealership\Core\ProductSetup::copy( 'Confirm your {site_name} newsletter subscription', $ar ? 'ar' : 'en' ) );
-			$body = '<p>' . esc_html( $account ? ( $ar ? \AutoDealership\Core\ProductSetup::copy( 'شكرًا لإنشاء حسابك في {site_name}. لتأكيد ملكية بريدك وتفعيل حسابك، افتح الرابط لتأكيد بريدك وتفعيل حسابك تلقائيًا.', $ar ? 'ar' : 'en' ) : \AutoDealership\Core\ProductSetup::copy( 'Thank you for creating your {site_name} account. Open the link to verify your email and activate your account automatically.', $ar ? 'ar' : 'en' ) ) : ( $ar ? \AutoDealership\Core\ProductSetup::copy( 'وصلنا طلب اشتراكك في النشرة البريدية. أكد الاشتراك لتصلك عروض وأخبار {site_name} باللغة التي اخترتها.', $ar ? 'ar' : 'en' ) : \AutoDealership\Core\ProductSetup::copy( 'We received your newsletter subscription request. Confirm to receive {site_name} news and offers in your preferred language.', $ar ? 'ar' : 'en' ) ) ) . '</p><p>' . esc_html( $ar ? ( $account ? 'الرابط صالح لمدة 24 ساعة، ويُستخدم مرة واحدة.' : 'الرابط صالح لمدة 48 ساعة، ويُستخدم مرة واحدة.' ) : ( $account ? 'This single-use link is valid for 24 hours.' : 'This single-use link is valid for 48 hours.' ) ) . '</p><p>' . esc_html( $ar ? 'إذا لم تطلب ذلك، تجاهل الرسالة. لن يتم التفعيل ولن تشترك في الحملات.' : 'If you did not request this, ignore this email. No activation or campaign subscription will take place.' ) . '</p>';
+			$ar = 'ar' === $row['locale']; $account = 'account' === $row['purpose']; $language = $ar ? 'ar' : 'en';
+			$pair = static function ( string $ar_text, string $en_text ) use ( $language ): string {
+				$value = \AutoDealership\Content\TextCatalog::resolve( $ar_text, $en_text, $language );
+				return \AutoDealership\Core\ProductSetup::template( $value, $language );
+			};
+			$title = $account ? $pair( 'تأكيد بريدك وتفعيل حسابك', 'Verify your email and activate your account' ) : $pair( 'تأكيد الاشتراك في نشرة {site_name}', 'Confirm your {site_name} newsletter subscription' );
+			$body = '<p>' . esc_html( $account ? $pair( 'شكرًا لإنشاء حسابك في {site_name}. لتأكيد ملكية بريدك وتفعيل حسابك، افتح الرابط لتأكيد بريدك وتفعيل حسابك تلقائيًا.', 'Thank you for creating your {site_name} account. Open the link to verify your email and activate your account automatically.' ) : $pair( 'وصلنا طلب اشتراكك في النشرة البريدية. أكد الاشتراك لتصلك عروض وأخبار {site_name} باللغة التي اخترتها.', 'We received your newsletter subscription request. Confirm to receive {site_name} news and offers in your preferred language.' ) ) . '</p><p>' . esc_html( $account ? $pair( 'الرابط صالح لمدة 24 ساعة، ويُستخدم مرة واحدة.', 'This single-use link is valid for 24 hours.' ) : $pair( 'الرابط صالح لمدة 48 ساعة، ويُستخدم مرة واحدة.', 'This single-use link is valid for 48 hours.' ) ) . '</p><p>' . esc_html( $pair( 'إذا لم تطلب ذلك، تجاهل الرسالة. لن يتم التفعيل ولن تشترك في الحملات.', 'If you did not request this, ignore this email. No activation or campaign subscription will take place.' ) ) . '</p>';
 			$url = self::link( $row );
-			$body .= '<p>' . esc_html( $ar ? 'إذا لم يعمل الزر، انسخ الرابط التالي كاملًا وافتحه في المتصفح:' : 'If the button does not work, copy this entire link into your browser:' ) . '</p><p dir="ltr" style="word-break:break-all"><a href="' . esc_url( $url ) . '">' . esc_html( $url ) . '</a></p>';
-			$html = BrandedMail::render( $title, $body, $account ? ( $ar ? 'تفعيل حسابي' : 'Activate my account' ) : ( $ar ? 'تأكيد اشتراكي' : 'Confirm subscription' ), $url, esc_html( $ar ? 'لن نطلب منك إرسال كلمة المرور عبر البريد الإلكتروني.' : 'We never ask you to send your password by email.' ), $row['locale'] );
+			$body .= '<p>' . esc_html( $pair( 'إذا لم يعمل الزر، انسخ الرابط التالي كاملًا وافتحه في المتصفح:', 'If the button does not work, copy this entire link into your browser:' ) ) . '</p><p dir="ltr" style="word-break:break-all"><a href="' . esc_url( $url ) . '">' . esc_html( $url ) . '</a></p>';
+			$html = BrandedMail::render( $title, $body, $account ? $pair( 'تفعيل حسابي', 'Activate my account' ) : $pair( 'تأكيد اشتراكي', 'Confirm subscription' ), $url, esc_html( $pair( 'لن نطلب منك إرسال كلمة المرور عبر البريد الإلكتروني.', 'We never ask you to send your password by email.' ) ), $row['locale'] );
 			if ( ! BrandedMail::send( $target['email'], $title, $html ) ) { return self::error( 'adc_verification_mail' ); }
 			return false !== $wpdb->update( self::table(), array( 'sent_at'=>current_time( 'mysql', true ), 'locale'=>$row['locale'] ), array( 'id'=>$id, 'generation'=>$row['generation'] ) ) ? true : self::error( 'adc_verification_storage' );
 		} finally { $wpdb->get_var( $wpdb->prepare( 'SELECT RELEASE_LOCK(%s)', $lock ) ); }

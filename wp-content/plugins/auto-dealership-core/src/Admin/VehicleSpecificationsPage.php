@@ -54,7 +54,7 @@ final class VehicleSpecificationsPage {
 		<?php
 	}
 
-	private static function text(string $ar,string $en): string { return \AutoDealership\Core\Localization::language()==='en'?$en:$ar; }
+	private static function text(string $ar,string $en): string { return \AutoDealership\Core\ProductSetup::t($ar,$en); }
 	public static function render_onyx_link(int $id): void {
 		global $wpdb;
 		if(!current_user_can('manage_options')||!current_user_can('adc_manage_inventory')){return;}

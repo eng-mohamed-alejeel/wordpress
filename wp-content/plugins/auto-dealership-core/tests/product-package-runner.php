@@ -27,7 +27,7 @@ if ( '--worker' === ( $argv[1] ?? '' ) ) {
 	$config['admin'] = $install['user_id']; file_put_contents( $argv[2], json_encode( $config ) );
 	global $wpdb;
 	foreach ( array( 'vehicles', 'onyx_stock', 'customers', 'leads' ) as $table ) { if ( (int) $wpdb->get_var( 'SELECT COUNT(*) FROM ' . \AutoDealership\Database\Schema::table( $table ) ) ) { throw new RuntimeException( 'Unexpected business data.' ); } }
-	if ( is_dir( WP_CONTENT_DIR . '/mu-plugins' ) || ! function_exists( 'autobrands_mail_config' ) || 'disabled' !== autobrands_mail_config()['mode'] ) { throw new RuntimeException( 'Packages must provide mail without MU or local credentials.' ); }
+	if ( is_dir( WP_CONTENT_DIR . '/mu-plugins' ) || ! function_exists( 'adc_product_mail_config' ) || 'disabled' !== adc_product_mail_config()['mode'] ) { throw new RuntimeException( 'Packages must provide mail without MU or local credentials.' ); }
 	echo "PASS Package: clean installation and activation from ZIPs; mail disabled; no MU dependencies or demo business data.\n"; exit;
 }
 if ( '--isolated' !== ( $argv[1] ?? '' ) || empty( $argv[3] ) ) { fwrite( STDERR, "Usage: php product-package-runner.php --isolated PORT PACKAGE_DIRECTORY\n" ); exit( 1 ); }

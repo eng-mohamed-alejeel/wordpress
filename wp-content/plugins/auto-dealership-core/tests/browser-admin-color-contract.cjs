@@ -58,7 +58,7 @@ const setPalette = palette => Object.fromEntries(Object.entries(palette).map(([k
     for (const [appearance, palette] of Object.entries(palettes)) {
       for (const width of viewports) {
         const context = await browser.newContext({ viewport: { width, height: 1000 }, reducedMotion: 'reduce' });
-        await context.addCookies(session.cookies.map(cookie => ({ ...cookie, url: `${origin}/` })));
+        await context.addCookies(session.cookies.map(({ domain, path, ...cookie }) => ({ ...cookie, url: `${origin}/` })));
         const page = await context.newPage();
         const errors = [];
         page.on('pageerror', error => errors.push(error.message));
@@ -66,7 +66,7 @@ const setPalette = palette => Object.fromEntries(Object.entries(palette).map(([k
           await page.goto(`${origin}/wp-admin/admin.php?page=${route}`, { waitUntil: 'load', timeout: 30000 });
           await page.waitForTimeout(100);
           await page.evaluate(async value => {
-            if (window.autoBrandsAppearance) window.autoBrandsAppearance.select(value);
+            if (window.adcAppearance) window.adcAppearance.select(value);
             await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
           }, appearance);
           await page.evaluate(values => {

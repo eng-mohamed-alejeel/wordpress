@@ -14,7 +14,7 @@ const auditTextContrast = require('./browser-color-audit.cjs');
             await page.goto('http://localhost/wordpress/' + suffix, { waitUntil: 'networkidle' });
             const toggle = page.locator('.site-header [data-ab-toggle]');
             assert.equal(await toggle.count(), 1, `${language}: one compact toggle is visible`);
-            await page.evaluate(() => window.autoBrandsAppearance.select('light'));
+            await page.evaluate(() => window.adcAppearance.select('light'));
             await toggle.focus();
             await page.keyboard.press('Enter');
             assert.equal(await page.evaluate(() => document.documentElement.dataset.abPreference), 'dark', `${language}: keyboard toggles the appearance`);
@@ -23,7 +23,7 @@ const auditTextContrast = require('./browser-color-audit.cjs');
                 await page.setViewportSize({ width, height: width === 390 ? 844 : 1000 });
                 for (const appearance of ['light', 'dark']) {
                     const option = toggle;
-                    await page.evaluate(value => window.autoBrandsAppearance.select(value === 'dark' ? 'light' : 'dark'), appearance);
+                    await page.evaluate(value => window.adcAppearance.select(value === 'dark' ? 'light' : 'dark'), appearance);
                     await option.click();
                     await page.waitForFunction(value => document.documentElement.dataset.abPreference === value, appearance);
                     await page.waitForTimeout(500);

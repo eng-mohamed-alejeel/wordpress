@@ -28,7 +28,7 @@ final class DocumentArchive {
 		// Privacy erasure can redact the documentary name without corrupting financial evidence.
 		unset( $source['customer_name'] );
 		// Migration defaults must not invalidate previously issued document checksums.
-		if ( empty($source['margin_stage']) ) { foreach(array('source_base_amount','margin_amount','margin_stage','margin_revision','plate_amount') as $field){unset($source[$field]);} }
+		if ( empty($source['margin_stage']) ) { foreach(array('source_base_amount','margin_amount','margin_stage','margin_revision','plate_amount','plate_type','plate_profile_id','plate_profile_version','plate_profile_name') as $field){unset($source[$field]);} }
 		ksort( $source );
 		return hash( 'sha256', wp_json_encode( $source, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES ) );
 	}

@@ -2,6 +2,7 @@
 (function () {
     'use strict';
     const modalBackgrounds = new Set();
+    const copy = (ar, en) => window.adcCopyText ? window.adcCopyText(ar, en) : (document.documentElement.lang.startsWith('ar') ? ar : en);
     let mediaReturnFocus = null;
     let activeMediaModal = null;
     let mediaOpener = null;
@@ -17,7 +18,7 @@
         document.querySelectorAll('.media-frame ul.attachments:not([role])').forEach(el => {
             el.setAttribute('role', 'listbox');
             el.setAttribute('aria-multiselectable', 'true');
-            el.setAttribute('aria-label', document.documentElement.lang.startsWith('ar') ? 'مكتبة الوسائط' : 'Media library');
+            el.setAttribute('aria-label', copy('مكتبة الوسائط', 'Media library'));
         });
         document.querySelectorAll('.media-frame .attachments > .attachment').forEach(el => {
             if (el.getAttribute('role') !== 'option') el.setAttribute('role', 'option');
@@ -58,12 +59,12 @@
         if (controls && !document.getElementById('ab-customizer-main')) {
             const main = document.createElement('main');
             main.id = 'ab-customizer-main';
-            main.setAttribute('aria-label', document.documentElement.lang.startsWith('ar') ? 'أدوات تخصيص الموقع' : 'Site customization controls');
+            main.setAttribute('aria-label', copy('أدوات تخصيص الموقع', 'Site customization controls'));
             controls.before(main);
             main.append(controls);
             const heading = document.createElement('h1');
             heading.className = 'screen-reader-text';
-            heading.textContent = document.documentElement.lang.startsWith('ar') ? 'تخصيص الموقع' : 'Customize site';
+            heading.textContent = copy('تخصيص الموقع', 'Customize site');
             controls.prepend(heading);
         }
         const announcements = document.getElementById('a11y-speak-intro-text');

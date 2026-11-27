@@ -27,7 +27,7 @@ if ( (int) $state['port'] !== $port || $normalize( $state['datadir'] ) !== $norm
 }
 
 define( 'ABSPATH', dirname( __DIR__ ) . '/' );
-define( 'DB_NAME', 'wp-autobrands' );
+define( 'DB_NAME', getenv( 'ADC_RESTORE_DATABASE' ) ?: 'adc_rehearsal' );
 define( 'DB_HOST', '127.0.0.1:' . $port );
 define( 'DB_USER', 'root' );
 define( 'DB_PASSWORD', '' );

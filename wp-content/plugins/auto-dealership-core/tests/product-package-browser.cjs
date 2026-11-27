@@ -26,7 +26,7 @@ const check = (ok, label) => { if (!ok) throw new Error(label); checks++; proces
   await page.goto(config.base + '/?lang=en');
   if (!await page.locator('h1').count()) throw new Error('Homepage missing heading: ' + page.url() + ' ' + (await page.content()).slice(0, 2400));
   check((await page.locator('h1').first().innerText()).includes('Example Motors'), 'clean homepage uses tenant identity');
-  check(!(await page.locator('body').innerText()).includes('Auto Brands'), 'homepage has no old business identity');
+  check(!(await page.locator('body').innerText()).includes('Example Motors'), 'homepage has no old business identity');
   check(await page.locator('a[href*="wa.me"]').count() === 0, 'unset contact channels do not create fake WhatsApp links');
   const defaultMenu = await page.locator('#primary-menu > li:not(.menu-item-home):not(.cd-account-link) > a').allTextContents();
   check(JSON.stringify(defaultMenu.map(x => x.trim())) === JSON.stringify(['Vehicles','About us','Finance Calculator','FAQ','Your vehicle buying guide','Contact us']), 'upper menu contains only six requested pages in order with English labels: '+JSON.stringify(defaultMenu));
@@ -47,7 +47,7 @@ const check = (ok, label) => { if (!ok) throw new Error(label); checks++; proces
       const legal = page.locator('article.legal-page');
       const text = await legal.innerText();
       check(await legal.locator('h2').count() >= 6 && text.length > 800 && !text.includes('Complete, review') && !text.includes('Suggested text:') && !text.includes('awaiting review'), `full legal template and content: ${slug} ${lang}`);
-      check(!text.includes('[adc_') && !text.includes('autobrands2020') && (lang !== 'en' || !/\p{Script=Arabic}/u.test(text)), `legal shortcodes and tenant translation: ${slug} ${lang}`);
+      check(!text.includes('[adc_') && !text.includes('adc2020') && (lang !== 'en' || !/\p{Script=Arabic}/u.test(text)), `legal shortcodes and tenant translation: ${slug} ${lang}`);
     }
   }
   const denied = await context.request.post(config.base + '/wp-admin/admin-post.php', { form: { action: 'adc_platform_setup', operation: 'save', section: 'identity', 'settings[brand_ar]': 'Forbidden' } });

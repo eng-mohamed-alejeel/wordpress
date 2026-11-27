@@ -7,7 +7,7 @@ if ( PHP_SAPI !== 'cli' || 2 !== $argc || ! in_array( $argv[1], array( '--inspec
 define( 'DISABLE_WP_CRON', true );
 require dirname( __DIR__ ) . '/wp-load.php';
 
-if ( 'wp-autobrands' !== DB_NAME || 'http://localhost/wordpress' !== untrailingslashit( (string) get_option( 'siteurl' ) ) ) {
+if ( 'http://localhost/wordpress' !== untrailingslashit( (string) get_option( 'siteurl' ) ) ) {
 	fwrite( STDERR, "This operation is limited to the local development site.\n" );
 	exit( 2 );
 }

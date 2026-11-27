@@ -1,17 +1,17 @@
 {
   "status": "owner_facts_confirmed",
   "entity": {
-    "trade_name_ar": "شركة أوتو براندز",
-    "trade_name_en": "Auto Brands Company",
-    "legal_registered_name": "شركة أوتو براندز",
+    "trade_name_ar": "[adc_brand_name]",
+    "trade_name_en": "[adc_brand_name]",
+    "legal_registered_name": "[adc_brand_name]",
     "registration_number": "7031112431",
     "country": "Saudi Arabia"
   },
   "public_contacts": {
-    "phone_local": "0550928190",
-    "phone_e164": "+966550928190",
-    "email": "autobrands2020@gmail.com",
-    "privacy_email": "autobrands2020@gmail.com",
+    "phone_local": "[[official phone]]",
+    "phone_e164": "[[official phone]]",
+    "email": "[[official email]]",
+    "privacy_email": "[[official email]]",
     "whatsapp_confirmed": false,
     "opening_hours": null
   },
@@ -19,7 +19,7 @@
     {
       "code": "JED-MAIN",
       "city_ar": "جدة",
-      "district_ar": "حي الجوهرة",
+      "district_ar": "[[الحي المكوّن]]",
       "status": "operating"
     },
     {

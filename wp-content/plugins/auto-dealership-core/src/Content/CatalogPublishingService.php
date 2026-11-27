@@ -35,13 +35,15 @@ final class CatalogPublishingService {
 		$id = absint( $input['post_id'] ?? 0 );
 		$type = get_post_type_object( 'car' );
 		if ( ! $type || ! current_user_can( $type->cap->edit_posts ) || ( $id && ( 'car' !== get_post_type( $id ) || ! current_user_can( 'edit_post', $id ) ) ) || ( ! $id && ! current_user_can( $type->cap->create_posts ) ) ) { return self::error( 'adc_forbidden', __( 'You cannot edit this vehicle page.', 'auto-dealership-core' ) ); }
-		foreach ( array( 'title','description','summary','status','revision','plate_type','features','gallery_ids' ) as $field ) { if ( isset( $input[$field] ) && ! is_string( $input[$field] ) ) { return self::error( 'adc_invalid', __( 'Invalid vehicle publishing fields.', 'auto-dealership-core' ) ); } }
+		foreach ( array( 'title','description','summary','status','revision','plate_type','plate_profile_id','features','gallery_ids' ) as $field ) { if ( isset( $input[$field] ) && ! is_string( $input[$field] ) ) { return self::error( 'adc_invalid', __( 'Invalid vehicle publishing fields.', 'auto-dealership-core' ) ); } }
 		$title = sanitize_text_field( $input['title'] ?? '' );
 		$source_title=$id?\AutoDealership\Inventory\OnyxCatalogNames::for_post($id):\AutoDealership\Inventory\OnyxCatalogNames::for_model(absint($input['model_id']??0));
 		if($source_title){$title=$source_title;}
 		$description = wp_kses_post( $input['description'] ?? '' );
 		$status = $input['status'] ?? 'draft';
 		$plate = $input['plate_type'] ?? '';
+		$plate_profile_id = \AutoDealership\Pricing\PlateFeeService::sanitize_profile_id( $input['plate_profile_id'] ?? 0 );
+		if ( is_wp_error( $plate_profile_id ) ) { return $plate_profile_id; }
 		if ( '' === $title || mb_strlen($title)>($source_title?4000:200) || strlen($description)>200000 || ! in_array( $status, array('draft','pending','publish','private','future'), true ) || ! in_array( $plate, array('','private_transport','commercial_transport'), true ) || ( 'future' === $status && ( ! $id || get_post_status($id)!=='future' ) ) ) { return self::error( 'adc_invalid', __( 'Invalid vehicle publishing fields.', 'auto-dealership-core' ) ); }
 		if ( in_array($status,array('publish','private','future'),true) && ! current_user_can($type->cap->publish_posts) ) { return self::error( 'adc_forbidden', __( 'You cannot publish vehicle pages.', 'auto-dealership-core' ) ); }
 		$save_general_media=array_key_exists('thumbnail_id',$input)||array_key_exists('gallery_ids',$input);
@@ -91,7 +93,7 @@ final class CatalogPublishingService {
 			if('publish'===$status && GroupedModelCatalog::is_mapped($id) && !GroupedModelCatalog::view($id)){ $wpdb->query('ROLLBACK');clean_post_cache($id);return self::error('adc_stock',__('No available Onyx stock exists for this model.','auto-dealership-core')); }
 			$result=wp_update_post(wp_slash(array('ID'=>$id,'post_title'=>$title,'post_content'=>$description,'post_excerpt'=>sanitize_textarea_field($input['summary']??''),'post_status'=>$status)),true);
 			if(is_wp_error($result)||!$result){throw new \RuntimeException('update');}
-			$meta=array('_car_plate_type'=>$plate,'_car_features'=>sanitize_textarea_field($input['features']??''),'_car_featured'=>!empty($input['featured'])?'1':'','_car_demand'=>!empty($input['demand'])?'yes':'');
+			$meta=array('_car_plate_type'=>$plate,\AutoDealership\Pricing\PlateFeeService::META=>(int)$plate_profile_id,'_car_features'=>sanitize_textarea_field($input['features']??''),'_car_featured'=>!empty($input['featured'])?'1':'','_car_demand'=>!empty($input['demand'])?'yes':'');
 			if($save_general_media){$meta['_thumbnail_id']=(int)$thumbnail;$meta['_car_gallery_ids']=$gallery;}
 			if($technical!==null){$meta[\AutoDealership\Inventory\VehicleTechnicalDetails::META]=$technical;}
 			if($color_galleries!==null){$existing_colors=get_post_meta($id,\AutoDealership\Inventory\VehicleColors::META,true);$meta[\AutoDealership\Inventory\VehicleColors::META]=array_replace(is_array($existing_colors)?$existing_colors:array(),$color_galleries);}

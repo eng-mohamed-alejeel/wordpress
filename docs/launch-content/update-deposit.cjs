@@ -1,7 +1,7 @@
 'use strict';
 const fs = require('node:fs');
 const path = require('node:path');
-for (const name of ['editorial.ar-en.json', 'business-profile.autobrands.json']) {
+for (const name of ['editorial.ar-en.json', 'business-profile.json']) {
   const file = path.join(__dirname, name);
   const data = JSON.parse(fs.readFileSync(file, 'utf8'));
   if (data.pages) {
