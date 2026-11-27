@@ -23,6 +23,9 @@ final class PublicEditorialTranslations {
 
 	public static function register_box(): void {
 		foreach ( self::TYPES as $type ) {
+			// Pages are edited, translated and approved by the central page editor.
+			// Keeping a second translation box here creates two competing sources.
+			if ( 'page' === $type ) { continue; }
 			add_meta_box( 'adc-public-english', __( 'English public content', 'auto-dealership-core' ), array( self::class, 'render_box' ), $type, 'normal', 'default' );
 		}
 	}
@@ -46,6 +49,8 @@ final class PublicEditorialTranslations {
 		if ( ! in_array( $post->post_type, self::TYPES, true ) || wp_is_post_revision( $post_id ) || wp_is_post_autosave( $post_id ) || ! current_user_can( 'edit_post', $post_id ) ) {
 			return;
 		}
+		// Structured pages save their English copy through StructuredPage::save().
+		if ( 'page' === $post->post_type ) { return; }
 		$nonce = isset( $_POST['adc_public_english_nonce'] ) && is_scalar( $_POST['adc_public_english_nonce'] ) ? sanitize_text_field( wp_unslash( (string) $_POST['adc_public_english_nonce'] ) ) : '';
 		if ( ! wp_verify_nonce( $nonce, 'adc_public_english_' . $post_id ) ) {
 			return;

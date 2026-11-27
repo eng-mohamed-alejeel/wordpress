@@ -48,6 +48,10 @@ final class CatalogPresentation {
 	}
 
 	public static function language(): string {
+		if ( class_exists( '\\AutoDealership\\Core\\Localization' ) ) {
+			$override = \AutoDealership\Core\Localization::language_override();
+			if ( null !== $override ) { return $override; }
+		}
 		$source = wp_doing_ajax() ? $_REQUEST : $_GET;
 		$value = isset( $source['lang'] ) && is_scalar( $source['lang'] ) ? sanitize_key( wp_unslash( (string) $source['lang'] ) ) : '';
 		if ( '' === $value && class_exists( '\AutoDealership\Core\ProductSetup' ) ) { $value = \AutoDealership\Core\ProductSetup::profile()['language'] ?? 'ar'; }

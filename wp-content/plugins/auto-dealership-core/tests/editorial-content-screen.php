@@ -21,6 +21,10 @@ $check = static function ( bool $condition, string $message ): void {
 
 $structured_source = (string) file_get_contents( dirname( __DIR__ ) . '/src/Content/StructuredPage.php' );
 $check( class_exists( '\\AutoDealership\\Core\\Localization' ) && ! str_contains( $structured_source, 'use AutoDealershipCore\\Localization;' ), 'structured page uses the registered localization namespace' );
+$language_probe = \AutoDealership\Core\Localization::with_language( 'en', static function (): array {
+	return array( \AutoDealership\Core\Localization::language(), \AutoDealership\Inventory\CatalogPresentation::language() );
+} );
+$check( array( 'en', 'en' ) === $language_probe, 'explicit rendering language overrides admin and URL language sources' );
 
 $_GET = array( 'edit_page' => 0 );
 ob_start();
@@ -30,6 +34,8 @@ $check( str_contains( $list, 'adc-editorial-content-screen' ) && str_contains( $
 
 $pages = get_posts( array( 'post_type' => 'page', 'post_status' => array( 'publish', 'draft' ), 'posts_per_page' => 1 ) );
 if ( $pages ) {
+	$central_edit_url = add_query_arg( array( 'page' => 'adc-site-content', 'tab' => 'pages', 'edit_page' => (int) $pages[0]->ID ), admin_url( 'admin.php' ) );
+	$check( get_edit_post_link( (int) $pages[0]->ID, 'raw' ) === $central_edit_url, 'page edit links use the central page editor' );
 	$_GET = array( 'edit_page' => (int) $pages[0]->ID );
 	ob_start();
 	\AutoDealership\Admin\EditorialContentPage::screen();
@@ -53,6 +59,12 @@ foreach ( $active_pages as $active_page ) {
 		$structured = \AutoDealership\Content\StructuredPage::sections( $active_page );
 		$check( count( $structured ) > 1 || '' !== (string) ( $structured[0]['title_ar'] ?? '' ), 'legacy headings remain separated on ' . $active_page->post_name );
 	}
+}
+
+$faq = get_page_by_path( 'faq' );
+if ( $faq instanceof \WP_Post ) {
+	$english = \AutoDealership\Content\StructuredPage::render( \AutoDealership\Content\StructuredPage::sections( $faq ), 'en' );
+	$check( ! preg_match( '/\p{Arabic}/u', strip_shortcodes( wp_strip_all_tags( $english ) ) ), 'FAQ English render contains no Arabic from dynamic components' );
 }
 
 echo "PASS editorial content screen\n";

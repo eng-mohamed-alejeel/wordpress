@@ -8,6 +8,8 @@ defined( 'ABSPATH' ) || exit;
 /** Built-in UI translations; stored business keys and customer content stay intact. */
 final class Localization {
 	private static ?array $catalog = null;
+	/** @var array<int,string> */
+	private static array $language_overrides = array();
 
 	public static function boot(): void {
 		add_filter( 'gettext_auto-dealership-core', array( self::class, 'gettext' ), 20, 3 );
@@ -17,10 +19,35 @@ final class Localization {
 	}
 
 	public static function language(): string {
+		$override = self::language_override();
+		if ( null !== $override ) { return $override; }
 		if ( is_admin() && ! wp_doing_ajax() ) {
 			return str_starts_with( get_user_locale(), 'en' ) ? 'en' : 'ar';
 		}
 		return CatalogPresentation::language();
+	}
+
+	public static function language_override(): ?string {
+		$language = end( self::$language_overrides );
+		return is_string( $language ) && in_array( $language, array( 'ar', 'en' ), true ) ? $language : null;
+	}
+
+	public static function push_language( string $language ): void {
+		self::$language_overrides[] = in_array( $language, array( 'ar', 'en' ), true ) ? $language : self::platform_language();
+	}
+
+	public static function pop_language(): void {
+		array_pop( self::$language_overrides );
+	}
+
+	/** @return mixed */
+	public static function with_language( string $language, callable $callback ) {
+		self::push_language( $language );
+		try {
+			return $callback();
+		} finally {
+			self::pop_language();
+		}
 	}
 
 	/** The platform's configured default language, independent of the current user. */

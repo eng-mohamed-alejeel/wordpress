@@ -14,6 +14,30 @@ final class EditorialContentPage {
 	public static function boot(): void {
 		add_action( 'admin_post_adc_editorial_content', array( self::class, 'submit' ) );
 		add_action( 'admin_post_adc_restore_structured_page', array( self::class, 'restore_structured_page' ) );
+		add_filter( 'get_edit_post_link', array( self::class, 'filter_edit_post_link' ), 20, 2 );
+		add_action( 'load-post.php', array( self::class, 'redirect_native_page_editor' ) );
+	}
+
+	/** Route public page edit links to the single supported page-content editor. */
+	public static function filter_edit_post_link( $url, int $post_id ) {
+		if ( 'page' !== get_post_type( $post_id ) || ! current_user_can( 'edit_post', $post_id ) ) {
+			return $url;
+		}
+		return self::edit_url( $post_id );
+	}
+
+	/** Keep the native page screen as an explicit administrator recovery path. */
+	public static function redirect_native_page_editor(): void {
+		global $pagenow;
+		if ( 'post.php' !== $pagenow || 'edit' !== (string) ( $_GET['action'] ?? '' ) || ( '1' === (string) ( $_GET['adc_native'] ?? '' ) && current_user_can( 'manage_options' ) ) ) {
+			return;
+		}
+		$post_id = isset( $_GET['post'] ) && is_scalar( $_GET['post'] ) ? absint( $_GET['post'] ) : 0;
+		if ( ! $post_id || 'page' !== get_post_type( $post_id ) || ! current_user_can( 'edit_post', $post_id ) ) {
+			return;
+		}
+		wp_safe_redirect( self::edit_url( $post_id ) );
+		exit;
 	}
 
 	/** @return array<int,\WP_Post> */
@@ -119,7 +143,8 @@ final class EditorialContentPage {
 		echo '<div class="adc-editorial-content-screen">';
 		echo '<h2>' . esc_html( SiteContent::t( 'إدارة صفحات الموقع', 'Website pages' ) ) . '</h2>';
 		echo '<p>' . esc_html( SiteContent::t( 'حرّر الصفحات التعريفية والقانونية والتواصل من مكان واحد. تحفظ العربية في الصفحة نفسها، وتحفظ الإنجليزية كترجمة مرتبطة بها مع حالة مراجعة واضحة.', 'Edit public, legal and contact pages in one place. Arabic remains the canonical page content; English is stored as a linked translation with an explicit review state.' ) ) . '</p>';
-		echo '<p><a class="button" href="' . esc_url( $setup_url ) . '">' . esc_html( SiteContent::t( 'إعداد الصفحات المفقودة', 'Prepare missing pages' ) ) . '</a> <a class="button" href="' . esc_url( admin_url( 'edit.php?post_type=page' ) ) . '">' . esc_html( SiteContent::t( 'فتح محرر WordPress الكامل', 'Open the full WordPress editor' ) ) . '</a></p>';
+		echo '<p><a class="button" href="' . esc_url( $setup_url ) . '">' . esc_html( SiteContent::t( 'إعداد الصفحات المفقودة', 'Prepare missing pages' ) ) . '</a> <a class="button" href="' . esc_url( admin_url( 'edit.php?post_type=page' ) ) . '">' . esc_html( SiteContent::t( 'فتح إدارة WordPress المتقدمة', 'Open advanced WordPress management' ) ) . '</a></p>';
+		echo '<div class="notice notice-info inline"><p>' . esc_html( SiteContent::t( 'المحرر المرئي هنا هو المسار الأساسي للصفحات. تُستخدم إدارة WordPress المتقدمة للمراجعة أو الاسترجاع فقط، ولا تُحرّر الترجمة منها.', 'The visual editor here is the primary page-editing path. Advanced WordPress management is for review or recovery; page translations are not edited there.' ) ) . '</p></div>';
 		self::render_management_map();
 		if ( ! $pages ) {
 			echo '<div class="notice notice-warning inline"><p>' . esc_html( SiteContent::t( 'لا توجد صفحات تحريرية بعد. أنشئ الصفحات من إعداد الصفحات أولًا.', 'No editorial pages exist yet. Prepare the pages first.' ) ) . '</p></div></div>';
@@ -147,6 +172,10 @@ final class EditorialContentPage {
 		echo '<p><a href="' . esc_url( self::edit_url() ) . '">← ' . esc_html( SiteContent::t( 'العودة إلى صفحات الموقع', 'Back to website pages' ) ) . '</a></p>';
 		echo '<h2>' . esc_html( SiteContent::t( 'تحرير صفحة: ', 'Edit page: ' ) . ( $page->post_title ?: SiteContent::t( '(بدون عنوان)', '(Untitled)' ) ) ) . '</h2>';
 		echo '<p class="description">' . esc_html( SiteContent::t( 'الحالة الحالية: ', 'Current status: ' ) . self::status_label( $page->post_status ) . ( $template && 'default' !== $template ? ' · ' . $template : '' ) ) . '</p>';
+		if ( current_user_can( 'manage_options' ) ) {
+			$native_url = add_query_arg( array( 'post' => $page->ID, 'action' => 'edit', 'adc_native' => 1 ), admin_url( 'post.php' ) );
+			echo '<p><a class="button" href="' . esc_url( $native_url ) . '">' . esc_html( SiteContent::t( 'فتح محرر WordPress المتقدم', 'Open advanced WordPress editor' ) ) . '</a></p>';
+		}
 		if ( \AutoDealership\Content\StructuredPage::supports( $page ) ) {
 			\AutoDealership\Content\StructuredPage::render_editor( $page );
 			echo '</div>';

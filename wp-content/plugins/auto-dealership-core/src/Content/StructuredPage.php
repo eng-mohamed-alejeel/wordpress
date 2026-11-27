@@ -42,7 +42,7 @@ final class StructuredPage {
 		if ( is_array( $stored ) && $stored ) {
 			$legacy = (string) get_post_meta( $page->ID, self::LEGACY_AR, true );
 			if ( self::is_flattened_legacy( $stored, $legacy ) ) {
-				$repaired = self::legacy_sections( $legacy );
+				$repaired = self::merge_english_sections( self::legacy_sections( $legacy ), $page );
 				if ( $repaired ) { return $repaired; }
 			}
 			return self::sanitize_sections( $stored );
@@ -65,9 +65,26 @@ final class StructuredPage {
 	private static function defaults( \WP_Post $page ): array {
 		$slug = (string) $page->post_name;
 		if ( 'about' === $slug ) {
-			return self::about_defaults( (string) $page->post_content );
+			return self::merge_english_sections( self::about_defaults( (string) $page->post_content ), $page );
 		}
-		return self::legacy_sections( (string) $page->post_content ) ?: array( array( 'id' => self::id(), 'type' => 'rich_text', 'title_ar' => '', 'title_en' => '', 'body_ar' => '', 'body_en' => '' ) );
+		return self::merge_english_sections( self::legacy_sections( (string) $page->post_content ), $page ) ?: array( array( 'id' => self::id(), 'type' => 'rich_text', 'title_ar' => '', 'title_en' => '', 'body_ar' => '', 'body_en' => '' ) );
+	}
+
+	/** Preserve an existing reviewed English copy when a legacy page is first reconstructed. */
+	private static function merge_english_sections( array $sections, \WP_Post $page ): array {
+		$english = (string) get_post_meta( $page->ID, '_adc_content_en', true );
+		if ( '' === trim( $english ) ) { return self::sanitize_sections( $sections ); }
+		$translation = self::legacy_sections( $english );
+		$translation_text = array_values( array_filter( $translation, static fn( $section ): bool => is_array( $section ) && 'rich_text' === (string) ( $section['type'] ?? '' ) ) );
+		$index = 0;
+		foreach ( $sections as &$section ) {
+			if ( 'rich_text' !== (string) ( $section['type'] ?? '' ) || ! isset( $translation_text[ $index ] ) ) { continue; }
+			$section['title_en'] = (string) ( $translation_text[ $index ]['title_ar'] ?? '' );
+			$section['body_en'] = (string) ( $translation_text[ $index ]['body_ar'] ?? '' );
+			++$index;
+		}
+		unset( $section );
+		return self::sanitize_sections( $sections );
 	}
 
 	/** @return array<int,array<string,mixed>> */
@@ -199,27 +216,24 @@ final class StructuredPage {
 	/** @param array<int,array<string,mixed>> $sections */
 	public static function render( array $sections, string $lang = '' ): string {
 		$lang = in_array( $lang, array( 'ar', 'en' ), true ) ? $lang : Localization::language();
-		$had_language = array_key_exists( 'lang', $_GET );
-		$previous_language = $_GET['lang'] ?? null;
-		$_GET['lang'] = $lang;
-		$has_about_hero = in_array( 'hero', array_column( self::sanitize_sections( $sections ), 'type' ), true );
-		$root_class = $has_about_hero ? 'adc-about-page adc-structured-page' : 'adc-structured-page';
-		$html = '<div class="' . esc_attr( $root_class ) . '" dir="' . ( 'ar' === $lang ? 'rtl' : 'ltr' ) . '">';
-		foreach ( self::sanitize_sections( $sections ) as $section ) {
-			$type = $section['type']; $title = esc_html( (string) ( $section[ 'title_' . $lang ] ?? '' ) ); $body = nl2br( esc_html( (string) ( $section[ 'body_' . $lang ] ?? '' ) ) );
-			if ( 'component' === $type && $section['component'] ) { $shortcode = '[' . $section['component']; if ( in_array( $section['component'], array( 'adc_team', 'adc_reviews', 'adc_metrics', 'car_dealer_cars' ), true ) ) { $shortcode .= ' count="' . (int) $section['count'] . '"'; } if ( 'car_dealer_loan_calculator' === $section['component'] ) { $shortcode .= ' price="' . esc_attr( (string) $section['price'] ) . '"'; } $html .= '<section class="adc-structured-section adc-structured-component">' . do_shortcode( $shortcode . ']' ) . '</section>'; continue; }
-			if ( 'hero' === $type ) { $html .= '<section class="adc-about-hero adc-structured-section"><div class="adc-about-hero-copy"><p class="adc-about-eyebrow">' . esc_html( (string) ( $section[ 'eyebrow_' . $lang ] ?? '' ) ) . '</p><h1>' . nl2br( $title ) . '</h1><p class="adc-about-lead">' . $body . '</p></div><div class="adc-about-visual"><div class="adc-about-orbit" aria-hidden="true"></div>[adc_about_logo]<div class="adc-about-visual-copy"><p>' . esc_html( (string) ( $section[ 'visual_' . $lang ] ?? '' ) ) . '</p></div></div></section>'; continue; }
-			if ( 'cards' === $type ) { $html .= '<section class="adc-about-section adc-about-services adc-structured-section"><div class="adc-about-section-heading"><h2>' . $title . '</h2>' . ( $body ? '<p>' . $body . '</p>' : '' ) . '</div><div class="adc-about-service-grid">'; foreach ( $section['items'] ?? array() as $index => $item ) { $ititle = esc_html( (string) ( $item[ 'title_' . $lang ] ?? '' ) ); $ibody = nl2br( esc_html( (string) ( $item[ 'body_' . $lang ] ?? '' ) ) ); $html .= '<article class="adc-about-service"><span class="adc-about-number" aria-hidden="true">' . esc_html( str_pad( (string) ( $index + 1 ), 2, '0', STR_PAD_LEFT ) ) . '</span><h3>' . $ititle . '</h3><p>' . $ibody . '</p></article>'; } $html .= '</div></section>'; continue; }
-			$class = 'cta' === $type ? 'adc-about-cta' : ( 'rich_text' === $type ? ( $has_about_hero ? 'adc-about-section adc-about-story' : 'adc-structured-text' ) : 'adc-structured-section' );
-			$html .= '<section class="' . esc_attr( $class ) . ' adc-structured-section">' . ( $title ? '<h2>' . $title . '</h2>' : '' ) . ( $body ? '<div class="adc-about-story-copy"><p>' . $body . '</p></div>' : '' ) . ( 'cta' === $type ? do_shortcode( '[adc_about_actions]' ) : '' ) . '</section>';
-		}
-		$rendered = do_shortcode( $html . '</div>' );
-		if ( $had_language ) {
-			$_GET['lang'] = $previous_language;
-		} else {
-			unset( $_GET['lang'] );
-		}
-		return $rendered;
+		return Localization::with_language(
+			$lang,
+			static function () use ( $sections, $lang ): string {
+				$sanitized = self::sanitize_sections( $sections );
+				$has_about_hero = in_array( 'hero', array_column( $sanitized, 'type' ), true );
+				$root_class = $has_about_hero ? 'adc-about-page adc-structured-page' : 'adc-structured-page';
+				$html = '<div class="' . esc_attr( $root_class ) . '" dir="' . ( 'ar' === $lang ? 'rtl' : 'ltr' ) . '">';
+				foreach ( $sanitized as $section ) {
+					$type = $section['type']; $title = esc_html( (string) ( $section[ 'title_' . $lang ] ?? '' ) ); $body = nl2br( esc_html( (string) ( $section[ 'body_' . $lang ] ?? '' ) ) );
+					if ( 'component' === $type && $section['component'] ) { $shortcode = '[' . $section['component']; if ( in_array( $section['component'], array( 'adc_team', 'adc_reviews', 'adc_metrics', 'car_dealer_cars' ), true ) ) { $shortcode .= ' count="' . (int) $section['count'] . '"'; } if ( 'car_dealer_loan_calculator' === $section['component'] ) { $shortcode .= ' price="' . esc_attr( (string) $section['price'] ) . '"'; } $html .= '<section class="adc-structured-section adc-structured-component">' . do_shortcode( $shortcode . ']' ) . '</section>'; continue; }
+					if ( 'hero' === $type ) { $html .= '<section class="adc-about-hero adc-structured-section"><div class="adc-about-hero-copy"><p class="adc-about-eyebrow">' . esc_html( (string) ( $section[ 'eyebrow_' . $lang ] ?? '' ) ) . '</p><h1>' . nl2br( $title ) . '</h1><p class="adc-about-lead">' . $body . '</p></div><div class="adc-about-visual"><div class="adc-about-orbit" aria-hidden="true"></div>[adc_about_logo]<div class="adc-about-visual-copy"><p>' . esc_html( (string) ( $section[ 'visual_' . $lang ] ?? '' ) ) . '</p></div></div></section>'; continue; }
+					if ( 'cards' === $type ) { $html .= '<section class="adc-about-section adc-about-services adc-structured-section"><div class="adc-about-section-heading"><h2>' . $title . '</h2>' . ( $body ? '<p>' . $body . '</p>' : '' ) . '</div><div class="adc-about-service-grid">'; foreach ( $section['items'] ?? array() as $index => $item ) { $ititle = esc_html( (string) ( $item[ 'title_' . $lang ] ?? '' ) ); $ibody = nl2br( esc_html( (string) ( $item[ 'body_' . $lang ] ?? '' ) ) ); $html .= '<article class="adc-about-service"><span class="adc-about-number" aria-hidden="true">' . esc_html( str_pad( (string) ( $index + 1 ), 2, '0', STR_PAD_LEFT ) ) . '</span><h3>' . $ititle . '</h3><p>' . $ibody . '</p></article>'; } $html .= '</div></section>'; continue; }
+					$class = 'cta' === $type ? 'adc-about-cta' : ( 'rich_text' === $type ? ( $has_about_hero ? 'adc-about-section adc-about-story' : 'adc-structured-text' ) : 'adc-structured-section' );
+					$html .= '<section class="' . esc_attr( $class ) . ' adc-structured-section">' . ( $title ? '<h2>' . $title . '</h2>' : '' ) . ( $body ? '<div class="adc-about-story-copy"><p>' . $body . '</p></div>' : '' ) . ( 'cta' === $type ? do_shortcode( '[adc_about_actions]' ) : '' ) . '</section>';
+				}
+				return do_shortcode( $html . '</div>' );
+			}
+		);
 	}
 
 	public static function render_editor( \WP_Post $page ): void {
@@ -229,7 +243,7 @@ final class StructuredPage {
 		$title_en = (string) get_post_meta( $page->ID, '_adc_title_en', true );
 		$reviewed = '' !== $title_en && '' !== (string) PublicEditorialTranslations::approved( $page->ID, '_adc_title_en' ) && '' !== (string) PublicEditorialTranslations::approved( $page->ID, '_adc_content_en' );
 		echo '<div class="adc-structured-editor">';
-		echo '<div class="adc-structured-editor-intro"><strong>' . esc_html( SiteContent::t( 'محرر الصفحة المرئي', 'Visual page editor' ) ) . '</strong><p>' . esc_html( SiteContent::t( 'عدّل الأقسام والحقول مباشرة. سيبقى المحتوى القديم محفوظًا للرجوع ولن تحتاج إلى كتابة HTML أو Shortcodes.', 'Edit sections and fields directly. The legacy content is retained for recovery; no HTML or shortcodes are required.' ) ) . '</p></div>';
+		echo '<div class="adc-structured-editor-intro"><strong>' . esc_html( SiteContent::t( 'محرر الصفحة المرئي', 'Visual page editor' ) ) . '</strong><p>' . esc_html( SiteContent::t( 'عدّل الأقسام والحقول مباشرة. سيبقى المحتوى القديم محفوظًا للرجوع.', 'Edit sections and fields directly. The legacy content is retained for recovery.' ) ) . '</p></div>';
 		echo '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '" class="adc-structured-form">';
 		echo '<input type="hidden" name="action" value="adc_editorial_content"><input type="hidden" name="structured_page" value="1"><input type="hidden" name="post_id" value="' . esc_attr( $page->ID ) . '"><input type="hidden" name="post_modified_gmt" value="' . esc_attr( $page->post_modified_gmt ) . '">';
 		wp_nonce_field( 'adc_editorial_content_' . $page->ID, 'adc_editorial_content_nonce' );
