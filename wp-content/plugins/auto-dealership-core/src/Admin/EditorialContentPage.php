@@ -14,6 +14,7 @@ final class EditorialContentPage {
 	public static function boot(): void {
 		add_action( 'admin_post_adc_editorial_content', array( self::class, 'submit' ) );
 		add_action( 'admin_post_adc_restore_structured_page', array( self::class, 'restore_structured_page' ) );
+		add_action( 'admin_post_adc_restore_editorial_revision', array( self::class, 'restore_editorial_revision' ) );
 		add_filter( 'get_edit_post_link', array( self::class, 'filter_edit_post_link' ), 20, 2 );
 		add_action( 'load-post.php', array( self::class, 'redirect_native_page_editor' ) );
 	}
@@ -202,6 +203,7 @@ final class EditorialContentPage {
 			echo ' <a class="button" target="_blank" rel="noopener" href="' . esc_url( $preview ) . '">' . esc_html( SiteContent::t( 'معاينة المسودة', 'Preview draft' ) ) . '</a>';
 		}
 		echo '</p></form></div>';
+		PublicEditorialTranslations::render_revision_history( $page->ID );
 	}
 
 	private static function field( string $name, string $label, string $value, string $type, string $attributes = '' ): void {
@@ -216,6 +218,23 @@ final class EditorialContentPage {
 
 	private static function notice( bool $ok, string $text ): void {
 		set_transient( 'adc_editorial_content_notice_' . get_current_user_id(), array( 'ok' => $ok, 'text' => $text ), 60 );
+	}
+
+	/** Restore only a bounded editorial snapshot; operational vehicle data is excluded. */
+	public static function restore_editorial_revision(): void {
+		$post_id = isset( $_POST['post_id'] ) && is_scalar( $_POST['post_id'] ) ? absint( $_POST['post_id'] ) : 0;
+		$index   = isset( $_POST['revision_index'] ) && is_scalar( $_POST['revision_index'] ) ? absint( $_POST['revision_index'] ) : -1;
+		if ( ! $post_id || $index < 0 || ! current_user_can( 'edit_post', $post_id ) ) {
+			wp_die( esc_html__( 'You are not allowed to restore this editorial version.', 'auto-dealership-core' ), '', array( 'response' => 403 ) );
+		}
+		check_admin_referer( 'adc_restore_editorial_revision_' . $post_id . '_' . $index );
+		$result = PublicEditorialTranslations::restore_revision( $post_id, $index );
+		if ( is_wp_error( $result ) ) {
+			wp_die( esc_html( $result->get_error_message() ), '', array( 'back_link' => true ) );
+		}
+		$url = get_edit_post_link( $post_id, 'raw' );
+		wp_safe_redirect( $url ? $url : self::edit_url( $post_id ) );
+		exit;
 	}
 
 	public static function restore_structured_page(): void {
@@ -275,6 +294,7 @@ final class EditorialContentPage {
 			exit;
 		}
 
+		PublicEditorialTranslations::snapshot( $post_id, 'editorial_page_save' );
 		$before = array( 'title_hash' => hash( 'sha256', $page->post_title ), 'content_hash' => hash( 'sha256', $page->post_content ) );
 		$updated = wp_update_post( wp_slash( array( 'ID' => $post_id, 'post_title' => $title_ar, 'post_content' => $content_ar ) ), true );
 		if ( is_wp_error( $updated ) ) {

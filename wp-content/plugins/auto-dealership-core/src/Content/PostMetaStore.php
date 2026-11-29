@@ -15,6 +15,9 @@ final class PostMetaStore {
 		$snapshots = array();
 		$pending   = array();
 		$seen      = array();
+		$same_value = static function ( $left, $right ): bool {
+			return is_scalar( $left ) && is_scalar( $right ) ? (string) $left === (string) $right : maybe_serialize( $left ) === maybe_serialize( $right );
+		};
 
 		foreach ( $changes as $change ) {
 			$post_id = absint( $change['post_id'] ?? 0 );
@@ -30,7 +33,15 @@ final class PostMetaStore {
 
 			$exists = metadata_exists( 'post', $post_id, $key );
 			$old    = $exists ? get_post_meta( $post_id, $key, true ) : null;
-			if ( ( $delete && ! $exists ) || ( ! $delete && $exists && maybe_serialize( $old ) === maybe_serialize( $value ) ) ) {
+			if ( ! $exists ) {
+				global $wpdb;
+				$stored_meta = $wpdb->get_row( $wpdb->prepare( 'SELECT meta_id,meta_value FROM ' . $wpdb->postmeta . ' WHERE post_id=%d AND meta_key=%s LIMIT 1', $post_id, $key ), ARRAY_A );
+				if ( is_array( $stored_meta ) ) {
+					$exists = true;
+					$old    = maybe_unserialize( $stored_meta['meta_value'] );
+				}
+			}
+			if ( ( $delete && ! $exists ) || ( ! $delete && $exists && $same_value( $old, $value ) ) ) {
 				continue;
 			}
 
@@ -57,6 +68,11 @@ final class PostMetaStore {
 			$ok = $change['delete']
 				? delete_post_meta( $change['post_id'], $change['key'] )
 				: update_post_meta( $change['post_id'], $change['key'], $change['value'] );
+			if ( false === $ok ) {
+				global $wpdb;
+				$stored = $wpdb->get_col( $wpdb->prepare( 'SELECT meta_value FROM ' . $wpdb->postmeta . ' WHERE post_id=%d AND meta_key=%s', $change['post_id'], $change['key'] ) );
+				$ok = '' === $wpdb->last_error && ( $change['delete'] ? ! $stored : ( $stored && $same_value( maybe_unserialize( $stored[0] ), $change['value'] ) ) );
+			}
 			if ( false === $ok ) {
 				self::restore( $snapshots );
 				return new \WP_Error( 'adc_content_meta_write_failed', __( 'The dealership fields could not be saved.', 'auto-dealership-core' ) );

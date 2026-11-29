@@ -305,7 +305,7 @@ const { spawn } = require('node:child_process');
         await visit('/missing-page-for-404-review/');
         check(await evaluate("document.querySelector('.cd-not-found h1')?.textContent === 'الصفحة غير موجودة'"), 'Arabic 404 heading is localized');
         await visit('/faq/?lang=en');
-        check(await evaluate("(() => {const t=document.querySelector('.entry-content').innerText.toLowerCase();return t.includes('reservation') && t.includes('refund') && t.includes('finance');})()"), 'English FAQ presents the published reservation and refund policy');
+        check(await evaluate("(() => {const t=document.querySelector('.entry-content').innerText.toLowerCase();return t.includes('reservation') && t.includes('refund') && (t.includes('finance') || t.includes('financing'));})()"), 'English FAQ presents the published reservation and refund policy');
         await visit('/about/');
         check(await evaluate("(() => {const t=document.querySelector('.entry-content').innerText;return t.includes('السيارات') && t.includes('فريق') && t.includes('الاستفسار');})()"), 'Arabic about copy presents the configured dealership content');
         await visit('/contact/?lang=en');

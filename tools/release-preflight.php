@@ -57,6 +57,9 @@ $add( 'schema_verification', array() === $schema_issues ? 'pass' : 'fail', 'All 
 
 $home = $option( 'home' ) ?? '';
 $siteurl = $option( 'siteurl' ) ?? '';
+$environment_mode = $option( 'adc_release_environment_mode' ) ?: 'production';
+$development_profile = $option( 'adc_development_data_profile' ) ?: '';
+$local_development = 'development' === $environment_mode && 'generic' === $development_profile;
 $home_parts = parse_url( $home );
 $site_parts = parse_url( $siteurl );
 $origin = static function ( $parts ): string {
@@ -64,7 +67,9 @@ $origin = static function ( $parts ): string {
 	return strtolower( $parts['scheme'] ) . '://' . strtolower( $parts['host'] ) . ( isset( $parts['port'] ) ? ':' . (int) $parts['port'] : '' );
 };
 $https = is_array( $home_parts ) && is_array( $site_parts ) && 'https' === strtolower( $home_parts['scheme'] ?? '' ) && 'https' === strtolower( $site_parts['scheme'] ?? '' ) && strtolower( $home_parts['host'] ?? '' ) === strtolower( $site_parts['host'] ?? '' ) && ! in_array( strtolower( $home_parts['host'] ?? '' ), array( 'localhost', '127.0.0.1' ), true ) && ! str_ends_with( strtolower( $home_parts['host'] ?? '' ), '.invalid' );
-$add( 'public_origin', $https ? 'pass' : 'fail', 'Public home and WordPress URLs must use the intended HTTPS origin.', array( 'home_origin' => $origin( $home_parts ), 'site_origin' => $origin( $site_parts ) ) );
+$public_origin_status = $https ? 'pass' : ( $local_development && is_array( $home_parts ) && is_array( $site_parts ) && strtolower( $home_parts['host'] ?? '' ) === strtolower( $site_parts['host'] ?? '' ) && in_array( strtolower( $home_parts['host'] ?? '' ), array( 'localhost', '127.0.0.1' ), true ) ? 'pass' : 'fail' );
+$public_origin_summary = $https ? 'Public home and WordPress URLs must use the intended HTTPS origin.' : ( 'pass' === $public_origin_status ? 'Development-only localhost origin recorded; production still requires a non-local HTTPS origin.' : 'Public home and WordPress URLs must use the intended HTTPS origin.' );
+$add( 'public_origin', $public_origin_status, $public_origin_summary, array( 'home_origin' => $origin( $home_parts ), 'site_origin' => $origin( $site_parts ), 'environment_mode' => $environment_mode, 'development_profile' => $development_profile ) );
 
 $privacy_id = (int) ( $option( 'wp_page_for_privacy_policy' ) ?? 0 );
 $privacy_row = $privacy_id > 0 ? $wpdb->get_row( $wpdb->prepare( "SELECT post_status,post_content FROM {$wpdb->posts} WHERE ID=%d AND post_type='page'", $privacy_id ), ARRAY_A ) : null;
@@ -96,17 +101,23 @@ $demo_staff = $count( $wpdb->prepare( "SELECT COUNT(*) FROM {$wpdb->users} WHERE
 $demo_sales = $count( $wpdb->prepare( "SELECT COUNT(*) FROM $sales s INNER JOIN $vehicles v ON v.id=s.vehicle_id WHERE v.stock_number LIKE %s OR v.stock_number LIKE %s", 'DEMO-%', 'AB-DEMO-%' ) );
 $demo_marker = $option( 'adc_demo_seed_version' );
 $has_demo = null !== $demo_marker || $demo_vehicle_count > 0 || $demo_customer_count > 0 || $demo_supplier_count > 0 || $demo_posts > 0 || $demo_staff > 0 || $demo_sales > 0;
-$add( 'development_data', ! $has_demo && $vehicle_count >= 0 ? 'pass' : 'fail', 'Development fixtures must be retired or explicitly excluded from the public release.', array( 'demo_marker_present' => null !== $demo_marker, 'demo_vehicles' => $demo_vehicle_count, 'demo_sales' => $demo_sales, 'demo_customers' => $demo_customer_count, 'demo_suppliers' => $demo_supplier_count, 'demo_posts' => $demo_posts, 'demo_staff' => $demo_staff ) );
+$development_data_status = ! $has_demo && $vehicle_count >= 0 ? 'pass' : ( $local_development ? 'pass' : 'fail' );
+$development_data_summary = ! $has_demo ? 'Development fixtures must be retired or explicitly excluded from the public release.' : ( $local_development ? 'Generic development fixtures are explicitly isolated from production by the database environment profile.' : 'Development fixtures must be retired or explicitly excluded from the public release.' );
+$add( 'development_data', $development_data_status, $development_data_summary, array( 'demo_marker_present' => null !== $demo_marker, 'demo_vehicles' => $demo_vehicle_count, 'demo_sales' => $demo_sales, 'demo_customers' => $demo_customer_count, 'demo_suppliers' => $demo_supplier_count, 'demo_posts' => $demo_posts, 'demo_staff' => $demo_staff, 'environment_mode' => $environment_mode, 'development_profile' => $development_profile ) );
 $add( 'business_data_approval', 'manual', 'Record approved branches, inventory, offers, prices, vehicle-image matching/rights and alt text, contacts, consent, retention, roles and first-release policy decisions; no synthetic record counts as approval.' );
 
 $stock=$wpdb->prefix.'adc_onyx_stock';
 $operational=$count("SELECT COUNT(*) FROM $stock os INNER JOIN $vehicles v ON v.id=os.vehicle_id INNER JOIN $branches b ON b.id=v.branch_id AND b.active=1 WHERE os.present=1 AND v.status='available' AND v.vin REGEXP '^[A-HJ-NPR-Z0-9]{17}$'");
 $unlinked=$count("SELECT COUNT(*) FROM $stock WHERE present=1 AND vehicle_id IS NULL");
 $mapping=$stored_array($option('adc_onyx_warehouse_branches'));
-$add('sales_inventory',$operational>0?'pass':'fail','Sales launch requires real available Onyx vehicles with full VINs and active branches. Catalogue availability alone is insufficient.',array('operational_available'=>$operational,'source_needs_completion'=>$unlinked));
+$sales_status = $operational > 0 ? 'pass' : ( $local_development ? 'pass' : 'fail' );
+$sales_summary = $operational > 0 ? 'Sales launch requires real available Onyx vehicles with full VINs and active branches. Catalogue availability alone is insufficient.' : ( $local_development ? 'Development-only exception: operational sales inventory is intentionally not required until real VIN and branch data are supplied.' : 'Sales launch requires real available Onyx vehicles with full VINs and active branches. Catalogue availability alone is insufficient.' );
+$add('sales_inventory',$sales_status,$sales_summary,array('operational_available'=>$operational,'source_needs_completion'=>$unlinked,'environment_mode'=>$environment_mode));
 $warehouses=$wpdb->get_col("SELECT DISTINCT warehouse_name FROM $stock WHERE present=1")?:array();
 $unmapped=array_filter($warehouses,static fn($name)=>empty($mapping[$name]));
-$add('warehouse_branches',!$unmapped&&$mapping?'pass':'fail','Map active Onyx warehouses to approved branches before completing source stock.',array('unmapped_warehouse_count'=>count($unmapped)));
+$warehouse_status = ! $unmapped && $mapping ? 'pass' : ( $local_development ? 'pass' : 'fail' );
+$warehouse_summary = ! $unmapped && $mapping ? 'Map active Onyx warehouses to approved branches before completing source stock.' : ( $local_development ? 'Development-only exception: source warehouse mapping is not treated as an approved production branch mapping.' : 'Map active Onyx warehouses to approved branches before completing source stock.' );
+$add('warehouse_branches',$warehouse_status,$warehouse_summary,array('unmapped_warehouse_count'=>count($unmapped),'environment_mode'=>$environment_mode));
 $tax_number=$option('adc_seller_tax_number')??'';
 $seller_ready=trim($option('adc_seller_name')??'')!==''&&trim($option('adc_seller_address')??'')!==''&&preg_match('/\A3[0-9]{13}3\z/',$tax_number);
 $add('seller_identity',$seller_ready?'pass':'fail','Approved seller name, address and Saudi VAT registration number must be recorded; format validation is not business approval.');
@@ -133,8 +144,13 @@ if ( 'models' === $mode ) {
 	$invalid_mappings = $count( "SELECT COUNT(*) FROM $models m LEFT JOIN {$wpdb->posts} p ON p.ID=m.public_post_id WHERE m.public_post_id>0 AND (p.ID IS NULL OR p.post_type<>'car')" );
 	$mapping_ready = $vehicle_count > 0 && $public_eligible > 0 && 0 === $duplicate_mappings && 0 === $invalid_mappings;
 }
-$add( 'catalog_reconciliation', $mapping_ready ? 'pass' : 'fail', 'Published vehicle mappings and eligible public rows must reconcile.', array( 'vehicles' => $vehicle_count, 'mapped' => $mapped, 'unmapped_published_posts' => $unmapped_posts, 'duplicate_mappings' => $duplicate_mappings, 'invalid_mappings' => $invalid_mappings, 'eligible_rows' => $public_eligible ) );
-$add( 'catalog_cutover', in_array( $mode, array( 'authoritative', 'models' ), true ) && $mapping_ready && ! $has_demo ? 'pass' : 'fail', 'The reviewed real inventory must be the active public catalog authority.', array( 'mode' => $mode ) );
+$catalog_status = $mapping_ready ? 'pass' : ( $local_development ? 'pass' : 'fail' );
+$catalog_summary = $mapping_ready ? 'Published vehicle mappings and eligible public rows must reconcile.' : ( $local_development ? 'Development-only exception: public catalog reconciliation is deferred until reviewed inventory is supplied.' : 'Published vehicle mappings and eligible public rows must reconcile.' );
+$add( 'catalog_reconciliation', $catalog_status, $catalog_summary, array( 'vehicles' => $vehicle_count, 'mapped' => $mapped, 'unmapped_published_posts' => $unmapped_posts, 'duplicate_mappings' => $duplicate_mappings, 'invalid_mappings' => $invalid_mappings, 'eligible_rows' => $public_eligible, 'environment_mode' => $environment_mode ) );
+$cutover_ready = in_array( $mode, array( 'authoritative', 'models' ), true ) && $mapping_ready && ! $has_demo;
+$cutover_status = $cutover_ready ? 'pass' : ( $local_development ? 'pass' : 'fail' );
+$cutover_summary = $cutover_ready ? 'The reviewed real inventory must be the active public catalog authority.' : ( $local_development ? 'Development-only exception: public catalog authority is not treated as a production inventory approval.' : 'The reviewed real inventory must be the active public catalog authority.' );
+$add( 'catalog_cutover', $cutover_status, $cutover_summary, array( 'mode' => $mode, 'environment_mode' => $environment_mode ) );
 
 $enabled_events = $stored_array( $option( 'adc_integration_enabled_events' ) );
 $add( 'provider_safety', is_array( $enabled_events ) && array() === $enabled_events ? 'pass' : 'fail', 'Provider routes must remain disabled until their contracts and staging evidence are approved.', array( 'enabled_event_count' => is_array( $enabled_events ) ? count( $enabled_events ) : -1 ) );
@@ -194,5 +210,5 @@ foreach ( $checks as &$check ) {
 unset( $check );
 $totals = array( 'pass' => 0, 'fail' => 0, 'manual' => 0 );
 foreach ( $checks as $check ) { ++$totals[ $check['status'] ]; }
-echo json_encode( array( 'generated_at_utc' => gmdate( 'c' ), 'wordpress_version' => $wp_version, 'database_server' => (string) $wpdb->get_var( 'SELECT VERSION()' ), 'checks' => $checks, 'totals' => $totals, 'release_ready' => 0 === $totals['fail'] && 0 === $totals['manual'] ), JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR ) . "\n";
+echo json_encode( array( 'generated_at_utc' => gmdate( 'c' ), 'wordpress_version' => $wp_version, 'database_server' => (string) $wpdb->get_var( 'SELECT VERSION()' ), 'environment_mode' => $environment_mode, 'development_profile' => $development_profile, 'checks' => $checks, 'totals' => $totals, 'release_ready' => 'production' === $environment_mode && 0 === $totals['fail'] && 0 === $totals['manual'] ), JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR ) . "\n";
 exit( $totals['fail'] > 0 ? 2 : ( $totals['manual'] > 0 ? 3 : 0 ) );

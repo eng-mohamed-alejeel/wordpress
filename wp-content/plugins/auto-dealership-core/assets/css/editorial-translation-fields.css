@@ -1,0 +1,7 @@
+.adc-editorial-translation-panel{margin-top:1.25rem;padding:1rem;border:1px solid #dcdcde;border-radius:8px;background:#fff}
+.adc-editorial-translation-panel header{display:flex;align-items:center;justify-content:space-between;gap:.75rem}
+.adc-editorial-translation-panel header h3{margin:0}
+.adc-editorial-translation-status{display:inline-flex;padding:.25rem .55rem;border-radius:999px;font-size:.8rem;background:#f0f0f1}
+.adc-editorial-translation-status.is-approved{background:#d1e7dd;color:#0f5132}.adc-editorial-translation-status.is-needs_review{background:#fff3cd;color:#664d03}
+.adc-editorial-language-tabs{display:flex;gap:.5rem;margin:1rem 0}.adc-editorial-translation-field{display:block;margin:0 0 1rem}.adc-editorial-translation-field strong{display:block;margin-bottom:.35rem}
+.adc-editorial-translation-field input,.adc-editorial-translation-field textarea{width:100%;box-sizing:border-box}.adc-editorial-translation-review{display:block;margin-top:.75rem;font-weight:600}

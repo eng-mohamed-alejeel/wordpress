@@ -40,7 +40,7 @@ if ( $pages ) {
 	ob_start();
 	\AutoDealership\Admin\EditorialContentPage::screen();
 	$editor = (string) ob_get_clean();
-	$check( str_contains( $editor, 'data-structured-sections' ) && str_contains( $editor, 'name="title_ar"' ) && str_contains( $editor, 'name="translation_reviewed"' ) && str_contains( $editor, 'data-structured-panel="hero"' ) && str_contains( $editor, 'data-structured-panel="cards"' ) && str_contains( $editor, 'data-structured-panel="component"' ), 'page editor rendered with structured bilingual fields and type panels' );
+	$check( str_contains( $editor, 'data-structured-sections' ) && str_contains( $editor, 'data-editor-language-tab="ar"' ) && str_contains( $editor, 'data-editor-language-tab="en"' ) && str_contains( $editor, 'data-translation-state=' ) && str_contains( $editor, 'name="title_ar"' ) && str_contains( $editor, 'name="translation_reviewed"' ) && str_contains( $editor, 'data-structured-panel="hero"' ) && str_contains( $editor, 'data-structured-panel="cards"' ) && str_contains( $editor, 'data-structured-panel="component"' ), 'page editor rendered with bilingual language tabs, translation state and type panels' );
 }
 
 // The Home tab is a separate rendering path and must remain compatible with

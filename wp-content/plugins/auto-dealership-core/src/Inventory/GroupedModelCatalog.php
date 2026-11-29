@@ -48,6 +48,10 @@ final class GroupedModelCatalog {
 	public static function enabled():bool{return get_option('adc_public_catalog_mode')==='models'&&get_option('adc_db_version')===Schema::VERSION;}
 	private static function editorial_features(int $post_id): array {
 		$raw = get_post_meta($post_id, '_car_features', true);
+		if ( \AutoDealership\Inventory\CatalogPresentation::language() === 'en' ) {
+			$translated = \AutoDealership\Content\PublicEditorialTranslations::approved_field( $post_id, 'features' );
+			if ( '' !== trim( $translated ) ) { $raw = $translated; }
+		}
 		$values = is_array($raw) ? $raw : explode("\n", (string)$raw);
 		return array_values(array_unique(array_filter(array_map('trim', array_map('strval', array_filter($values, 'is_scalar'))))));
 	}

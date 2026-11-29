@@ -47,8 +47,9 @@ final class CatalogPublishingPage {
 	}
 	public static function assets():void{
 		if(!in_array($_GET['page']??'',array('adc-car-publishing','adc-car-brands','adc-car-categories'),true)){return;}
-		wp_enqueue_media();wp_enqueue_style('adc-publishing',plugins_url('assets/css/catalog-publishing.css',ADC_FILE),array(),ADC_VERSION);
+		wp_enqueue_media();wp_enqueue_style('adc-publishing',plugins_url('assets/css/catalog-publishing.css',ADC_FILE),array(),ADC_VERSION);wp_enqueue_style('adc-editorial-translations',plugins_url('assets/css/editorial-translation-fields.css',ADC_FILE),array(),ADC_VERSION);
 		wp_enqueue_script('adc-publishing',plugins_url('assets/js/catalog-publishing.js',ADC_FILE),array('media-views'),ADC_VERSION,true);
+		wp_enqueue_script('adc-editorial-translations',plugins_url('assets/js/editorial-translation-fields.js',ADC_FILE),array(),ADC_VERSION,true);
 		wp_enqueue_script('adc-plate-fields',plugins_url('assets/js/plate-fields.js',ADC_FILE),array(),ADC_VERSION,true);
 		wp_enqueue_style('adc-model-variants',plugins_url('assets/css/model-variants.css',ADC_FILE),array(),ADC_VERSION);
 		wp_enqueue_script('adc-model-variants',plugins_url('assets/js/model-variants.js',ADC_FILE),array(),ADC_VERSION,true);
@@ -79,7 +80,7 @@ final class CatalogPublishingPage {
 	public static function render():void{
 		if(!current_user_can('edit_cars')){wp_die(esc_html(self::t('لا تملك صلاحية الوصول.','Access denied.')));}
 		$id=absint($_GET['post_id']??0);
-		if($id||isset($_GET['new'])&&$_GET['new']==='1'){self::editor($id);return;}
+		if($id||isset($_GET['new'])&&$_GET['new']==='1'){self::editor($id);if($id){\AutoDealership\Content\PublicEditorialTranslations::render_revision_history($id);}return;}
 		self::start(self::t('سيارات الموقع','Website vehicles'));
 		echo '<p>'.esc_html(self::t('بيانات السيارة وتوفرها وأسعارها تُحدّث تلقائيًا من أونكس. يمكنك تعديل الصور والوصف ورسوم اللوحات هنا.','Vehicle details, availability and prices update automatically from Onyx. Edit photos, description and plate fees here.')).'</p><p><a class="button button-primary" href="'.esc_url(add_query_arg('new','1',self::url())).'">'.esc_html(self::t('إعداد صفحة سيارة','Prepare a vehicle page')).'</a></p>';
 		$search=sanitize_text_field(wp_unslash($_GET['search']??''));$status=sanitize_key($_GET['status']??'');$page=max(1,absint($_GET['paged']??1));$statuses=self::statuses();
@@ -126,7 +127,7 @@ final class CatalogPublishingPage {
 		echo '<label class="adc-field">'.esc_html(self::t('وصف مختصر','Short summary')).'<textarea name="summary" rows="3">'.esc_textarea($post?$post->post_excerpt:'').'</textarea></label><label for="adc_vehicle_description">'.esc_html(self::t('وصف السيارة (اختياري)','Vehicle description (optional)')).'</label>';
 		wp_editor($post?$post->post_content:'','adc_vehicle_description',array('textarea_name'=>'description','textarea_rows'=>8,'media_buttons'=>false,'teeny'=>true,'quicktags'=>false));
 		echo '<label class="adc-field">'.esc_html(self::t('المزايا — سطر لكل ميزة','Features — one per line')).'<textarea name="features" rows="5">'.esc_textarea($id?(is_array(get_post_meta($id,'_car_features',true))?implode("\n",get_post_meta($id,'_car_features',true)):get_post_meta($id,'_car_features',true)):'').'</textarea></label></section>';
-		\AutoDealership\Inventory\VehicleTechnicalDetails::editor($id);
+		\AutoDealership\Content\PublicEditorialTranslations::render_editor_fields($id,array('title','content','excerpt','features'),'car');\AutoDealership\Inventory\VehicleTechnicalDetails::editor($id);
 		$color_editor=$id&&GroupedModelCatalog::is_mapped($id);
 		echo '<section class="adc-panel"><h2>'.esc_html($color_editor?self::t('صور السيارة حسب اللون','Vehicle photos by color'):self::t('صور السيارة','Vehicle photos')).'</h2>';
 		if($color_editor){

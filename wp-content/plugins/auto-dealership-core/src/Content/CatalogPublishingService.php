@@ -36,6 +36,7 @@ final class CatalogPublishingService {
 		$type = get_post_type_object( 'car' );
 		if ( ! $type || ! current_user_can( $type->cap->edit_posts ) || ( $id && ( 'car' !== get_post_type( $id ) || ! current_user_can( 'edit_post', $id ) ) ) || ( ! $id && ! current_user_can( $type->cap->create_posts ) ) ) { return self::error( 'adc_forbidden', __( 'You cannot edit this vehicle page.', 'auto-dealership-core' ) ); }
 		foreach ( array( 'title','description','summary','status','revision','plate_type','plate_profile_id','features','gallery_ids' ) as $field ) { if ( isset( $input[$field] ) && ! is_string( $input[$field] ) ) { return self::error( 'adc_invalid', __( 'Invalid vehicle publishing fields.', 'auto-dealership-core' ) ); } }
+		if ( isset( $input['translation'] ) && ! is_array( $input['translation'] ) ) { return self::error( 'adc_invalid', __( 'Invalid vehicle translation fields.', 'auto-dealership-core' ) ); }
 		$title = sanitize_text_field( $input['title'] ?? '' );
 		$source_title=$id?\AutoDealership\Inventory\OnyxCatalogNames::for_post($id):\AutoDealership\Inventory\OnyxCatalogNames::for_model(absint($input['model_id']??0));
 		if($source_title){$title=$source_title;}
@@ -91,6 +92,7 @@ final class CatalogPublishingService {
 				if(is_wp_error($id)||!$id||$wpdb->update(Schema::table('catalog_models'),array('public_post_id'=>$id),array('id'=>$model['id']))!==1){throw new \RuntimeException('insert');}
 			}
 			if('publish'===$status && GroupedModelCatalog::is_mapped($id) && !GroupedModelCatalog::view($id)){ $wpdb->query('ROLLBACK');clean_post_cache($id);return self::error('adc_stock',__('No available Onyx stock exists for this model.','auto-dealership-core')); }
+			if ( ! $new ) { \AutoDealership\Content\PublicEditorialTranslations::snapshot( $id, 'vehicle_save' ); }
 			$result=wp_update_post(wp_slash(array('ID'=>$id,'post_title'=>$title,'post_content'=>$description,'post_excerpt'=>sanitize_textarea_field($input['summary']??''),'post_status'=>$status)),true);
 			if(is_wp_error($result)||!$result){throw new \RuntimeException('update');}
 			$meta=array('_car_plate_type'=>$plate,\AutoDealership\Pricing\PlateFeeService::META=>(int)$plate_profile_id,'_car_features'=>sanitize_textarea_field($input['features']??''),'_car_featured'=>!empty($input['featured'])?'1':'','_car_demand'=>!empty($input['demand'])?'yes':'');
@@ -99,6 +101,8 @@ final class CatalogPublishingService {
 			if($color_galleries!==null){$existing_colors=get_post_meta($id,\AutoDealership\Inventory\VehicleColors::META,true);$meta[\AutoDealership\Inventory\VehicleColors::META]=array_replace(is_array($existing_colors)?$existing_colors:array(),$color_galleries);}
 			if($color_mains!==null){$existing_mains=get_post_meta($id,\AutoDealership\Inventory\VehicleColors::MAIN_META,true);$meta[\AutoDealership\Inventory\VehicleColors::MAIN_META]=array_replace(is_array($existing_mains)?$existing_mains:array(),$color_mains);$meta[\AutoDealership\Inventory\VehicleColors::DEFAULT_META]=$default_color;}
 			foreach($meta as$key=>$value){update_post_meta($id,$key,$value);if((string)maybe_serialize(get_post_meta($id,$key,true))!==(string)maybe_serialize($value)){throw new \RuntimeException('meta');}}
+			$translation = \AutoDealership\Content\PublicEditorialTranslations::save_fields($id, is_array($input['translation'] ?? null) ? $input['translation'] : array(), '1' === (string)($input['translation_reviewed'] ?? ''));
+			if ( is_wp_error( $translation ) ) { throw new \RuntimeException( $translation->get_error_message() ); }
 			foreach($terms as$taxonomy=>$ids){$assigned=wp_set_object_terms($id,$ids,$taxonomy);if(is_wp_error($assigned)){throw new \RuntimeException('terms');}$term_ids=array_merge($term_ids,$ids);}
 			if(!Transaction::commit(static fn()=>AuditLog::record('content.vehicle_published','car_post',$id,'Dedicated vehicle publishing',null,array('status'=>$status,'plate_type'=>$plate,'image_count'=>count($gallery),'created'=>$new)))){throw new \RuntimeException('audit');}
 			clean_post_cache($id);

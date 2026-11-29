@@ -12,6 +12,7 @@ final class OfferPublishingService {
 		global $wpdb;$id=absint($input['post_id']??0);$type=get_post_type_object('car_offer');
 		if(!$type||!current_user_can($type->cap->edit_posts)||($id&&(get_post_type($id)!=='car_offer'||!current_user_can('edit_post',$id)))||(!$id&&!current_user_can($type->cap->create_posts))){return self::error('You cannot edit this offer.');}
 		foreach(array('title','description','summary','status','expires','revision')as$key){if(isset($input[$key])&&!is_string($input[$key])){return self::error('Invalid offer fields.');}}
+		if(isset($input['translation'])&&!is_array($input['translation'])){return self::error('Invalid offer translation fields.');}
 		foreach(array('post_id','car_id','thumbnail_id','old_price','new_price','monthly_payment')as$key){if(isset($input[$key])&&(!is_scalar($input[$key])||!preg_match('/\A[0-9]{1,12}\z/',(string)$input[$key]))){return self::error('Enter whole amounts in the configured base currency and valid record identifiers.');}}
 		$title=sanitize_text_field($input['title']??'');$status=$input['status']??'draft';$car=absint($input['car_id']??0);$image=absint($input['thumbnail_id']??0);$expires=$input['expires']??'';$price=(int)($input['new_price']??0);$old=(int)($input['old_price']??0);
 		if(!$title||mb_strlen($title)>200||!in_array($status,array('draft','pending','publish','private','future'),true)||($car&&get_post_type($car)!=='car')||($car&&!current_user_can('read_post',$car))){return self::error('Offer title, status or vehicle is invalid.');}
@@ -34,9 +35,12 @@ final class OfferPublishingService {
 			if($car){$wpdb->get_var($wpdb->prepare("SELECT ID FROM {$wpdb->posts} WHERE ID=%d FOR UPDATE",$car));clean_post_cache($car);}
 			if($status==='future'&&(!$id||get_post_status($id)!=='future')){throw new \RuntimeException('Invalid offer status.');}
 			if(in_array($status,array('publish','future'),true)&&(!$price||!$car||!\AutoDealership\Inventory\PublicCatalog::is_post_publicly_eligible($car)||($expires!==''&&$expires<current_time('Y-m-d')))){throw new \RuntimeException('Publishing requires an available published vehicle, a positive price and an unexpired offer.');}
+			if ( $id ) { \AutoDealership\Content\PublicEditorialTranslations::snapshot( $id, 'offer_save' ); }
 			$result=wp_insert_post(wp_slash(array('ID'=>$id,'post_type'=>'car_offer','post_title'=>$title,'post_content'=>wp_kses_post($input['description']??''),'post_excerpt'=>sanitize_textarea_field($input['summary']??''),'post_status'=>$status)),true);if(is_wp_error($result)){throw new \RuntimeException($result->get_error_message());}$id=(int)$result;
 			$meta=array('_offer_car_id'=>$car,'_offer_old_price'=>$old,'_offer_new_price'=>$price,'_offer_monthly_payment'=>(int)($input['monthly_payment']??0),'_offer_expires'=>$expires,'_thumbnail_id'=>$image);
 			foreach($meta as$key=>$value){update_post_meta($id,$key,$value);if((string)get_post_meta($id,$key,true)!==(string)$value){throw new \RuntimeException('Unable to save offer details.');}}
+			$translation=\AutoDealership\Content\PublicEditorialTranslations::save_fields($id,is_array($input['translation']??null)?$input['translation']:array(),'1'===(string)($input['translation_reviewed']??''));
+			if(is_wp_error($translation)){throw new \RuntimeException($translation->get_error_message());}
 			if($claim&&1!==$wpdb->update($wpdb->options,array('option_value'=>wp_json_encode(array('id'=>$id,'signature'=>$signature))),array('option_name'=>$claim))){throw new \RuntimeException('Offer storage is unavailable.');}
 			if(!Transaction::commit(static fn()=>AuditLog::record('content.offer_saved','car_offer',$id,'Offer saved',null,array('car_id'=>$car,'status'=>$status,'price'=>$price,'currency'=>\AutoDealership\Core\CurrencySettings::base_code(),'expires'=>$expires)))){throw new \RuntimeException('Unable to audit the offer.');}clean_post_cache($id);return array('id'=>$id);
 		}catch(\Throwable $error){$wpdb->query('ROLLBACK');if($id){clean_post_cache($id);wp_cache_delete($id,'post_meta');wp_cache_delete('alloptions','options');wp_cache_delete('cron','options');}return self::error($error->getMessage());}

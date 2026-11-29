@@ -135,6 +135,10 @@ final class VehiclePostEditor {
 
 		$changes = array();
 		foreach ( $values as $key => $value ) {
+			if ( '_car_plate_type' === $key && '' === $value ) {
+				$changes[] = array( 'post_id' => $post_id, 'key' => $key, 'delete' => true );
+				continue;
+			}
 			$changes[] = array( 'post_id' => $post_id, 'key' => $key, 'value' => $value );
 		}
 		$result = PostMetaStore::apply( $changes, 'content.vehicle_meta_changed', 'car_post', $post_id );
