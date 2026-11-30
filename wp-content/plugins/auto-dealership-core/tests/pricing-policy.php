@@ -7,6 +7,7 @@ function get_bloginfo( string $field = '' ): string { return 'Synthetic Dealer';
 function sanitize_key( $value ): string { return preg_replace( '/[^a-z0-9_\-]/', '', strtolower( (string) $value ) ); }
 function sanitize_text_field( $value ): string { return trim( strip_tags( (string) $value ) ); }
 function sanitize_textarea_field( $value ): string { return trim( strip_tags( (string) $value ) ); }
+function absint( $value ): int { return abs( (int) $value ); }
 function __( string $text, string $domain = '' ): string { return $text; }
 
 class WP_Error {
