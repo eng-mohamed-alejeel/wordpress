@@ -2577,3 +2577,6 @@ PHP	PHP
 تعذر حفظ ملف رسوم اللوحات.	The plate-fee profile could not be saved.
 تمت استعادة الملف لأن سجل التدقيق تعذر حفظه.	The profile was restored because its audit record could not be saved.
 تعذر تعطيل الملف وتمت استعادته.	The profile could not be deactivated and was restored.
+اسحب البطاقة إلى مرحلة ظاهرة أو مرّر اللوحة أثناء السحب للوصول إلى المراحل البعيدة. ويمكن تحديد البطاقة والضغط على Space للنقل.	Drag the card to a visible stage or scroll the board while dragging to reach distant stages. Select a card and press Space to move it.
+اختر المرحلة المسموحة لنقل الفرصة	Select an allowed stage for this opportunity
+متابعة النقل	Continue move

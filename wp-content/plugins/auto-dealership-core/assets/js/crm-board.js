@@ -6,10 +6,18 @@
 	var boardNode;
 	var activeCard = null;
 	var touch = null;
+	var autoScrollFrame = 0;
+	var autoScrollVelocity = 0;
+	var autoScrollTrack = null;
 
 	function board() {
 		boardNode = boardNode || document.querySelector('.adc-crm-board');
 		return boardNode;
+	}
+
+	function boardTrack() {
+		var root = board();
+		return root ? root.querySelector('.adc-crm-board-track') : null;
 	}
 
 	function announce(message, type) {
@@ -45,6 +53,57 @@
 		});
 	}
 
+	function stopAutoScroll() {
+		autoScrollVelocity = 0;
+		autoScrollTrack = null;
+		if (autoScrollFrame) {
+			window.cancelAnimationFrame(autoScrollFrame);
+			autoScrollFrame = 0;
+		}
+	}
+
+	function autoScrollTick() {
+		if (!activeCard || !autoScrollTrack || !autoScrollVelocity) {
+			autoScrollFrame = 0;
+			return;
+		}
+		var before = autoScrollTrack.scrollLeft;
+		autoScrollTrack.scrollLeft += autoScrollVelocity;
+		if (before === autoScrollTrack.scrollLeft) {
+			stopAutoScroll();
+			return;
+		}
+		autoScrollFrame = window.requestAnimationFrame(autoScrollTick);
+	}
+
+	function updateAutoScroll(clientX) {
+		if (!activeCard) {
+			stopAutoScroll();
+			return;
+		}
+		var track = boardTrack();
+		if (!track) {
+			return;
+		}
+		var rect = track.getBoundingClientRect();
+		var edge = Math.min(80, Math.max(48, rect.width * 0.08));
+		var velocity = 0;
+		if (clientX <= rect.left + edge) {
+			velocity = -Math.max(4, Math.min(18, Math.ceil((rect.left + edge - clientX) / 4)));
+		} else if (clientX >= rect.right - edge) {
+			velocity = Math.max(4, Math.min(18, Math.ceil((clientX - (rect.right - edge)) / 4)));
+		}
+		autoScrollTrack = track;
+		autoScrollVelocity = velocity;
+		if (velocity && !autoScrollFrame) {
+			autoScrollFrame = window.requestAnimationFrame(autoScrollTick);
+		}
+		if (!velocity && autoScrollFrame) {
+			window.cancelAnimationFrame(autoScrollFrame);
+			autoScrollFrame = 0;
+		}
+	}
+
 	document.addEventListener('click', function (event) {
 		var toggle = event.target.closest && event.target.closest('[data-collapse-stage]');
 		if (!toggle) {
@@ -71,12 +130,68 @@
 	}
 
 	function clearTargets() {
+		stopAutoScroll();
 		var root = board();
 		if (root) {
 			root.classList.remove('is-dragging-active');
 		}
 		document.querySelectorAll('[data-lead-stage]').forEach(function (column) {
 			column.classList.remove('is-valid-target', 'is-over');
+		});
+	}
+
+	function askKeyboardStage(card) {
+		return new Promise(function (resolve) {
+			var allowed = allowedStages(card) || [];
+			if (!allowed.length) {
+				resolve('');
+				return;
+			}
+			if (typeof HTMLDialogElement === 'undefined') {
+				resolve(window.prompt(cfg.keyboardStageLabel || 'اختر المرحلة المسموحة لنقل الفرصة', stageName(allowed[0])) || '');
+				return;
+			}
+			var dialog = document.createElement('dialog');
+			dialog.className = 'adc-crm-board-dialog adc-crm-keyboard-dialog';
+			var form = document.createElement('form');
+			form.method = 'dialog';
+			var label = document.createElement('label');
+			label.textContent = cfg.keyboardStageLabel || 'اختر المرحلة المسموحة لنقل الفرصة';
+			label.style.cssText = 'display:block;font-weight:600;margin-bottom:8px';
+			var select = document.createElement('select');
+			select.required = true;
+			select.style.cssText = 'display:block;width:100%;font-weight:400';
+			allowed.forEach(function (stage) {
+				var option = document.createElement('option');
+				option.value = stage;
+				option.textContent = stageName(stage);
+				select.appendChild(option);
+			});
+			label.appendChild(select);
+			form.appendChild(label);
+			var menu = document.createElement('menu');
+			var cancel = document.createElement('button');
+			cancel.type = 'button';
+			cancel.className = 'button';
+			cancel.textContent = cfg.cancelLabel || 'إلغاء';
+			var ok = document.createElement('button');
+			ok.type = 'submit';
+			ok.className = 'button button-primary';
+			ok.textContent = cfg.keyboardContinueLabel || cfg.confirmLabel || 'متابعة';
+			menu.appendChild(cancel);
+			menu.appendChild(ok);
+			form.appendChild(menu);
+			dialog.appendChild(form);
+			document.body.appendChild(dialog);
+			var value = '';
+			cancel.addEventListener('click', function () { dialog.close(); });
+			form.addEventListener('submit', function () { value = select.value; });
+			dialog.addEventListener('close', function () {
+				document.body.removeChild(dialog);
+				resolve(value);
+			});
+			dialog.showModal();
+			select.focus();
 		});
 	}
 
@@ -456,6 +571,7 @@
 			return;
 		}
 		activeCard = card;
+		card.setAttribute('aria-grabbed', 'true');
 		event.dataTransfer.effectAllowed = 'move';
 		event.dataTransfer.setData('text/plain', card.dataset.leadId);
 		card.classList.add('is-dragging');
@@ -465,14 +581,21 @@
 	document.addEventListener('dragend', function () {
 		if (activeCard) {
 			activeCard.classList.remove('is-dragging');
+			activeCard.setAttribute('aria-grabbed', 'false');
 		}
 		activeCard = null;
 		clearTargets();
 	});
 
 	document.addEventListener('dragover', function (event) {
+		if (!activeCard) {
+			return;
+		}
+		if (event.target.closest && event.target.closest('.adc-crm-board-track')) {
+			updateAutoScroll(event.clientX);
+		}
 		var column = event.target.closest && event.target.closest('[data-lead-stage]');
-		if (!column || !activeCard) {
+		if (!column) {
 			return;
 		}
 		if (column.classList.contains('is-valid-target')) {
@@ -485,6 +608,12 @@
 			}
 		});
 		column.classList.add('is-over');
+	});
+
+	document.addEventListener('dragenter', function (event) {
+		if (activeCard && event.target.closest && event.target.closest('.adc-crm-board-track')) {
+			updateAutoScroll(event.clientX);
+		}
 	});
 
 	document.addEventListener('drop', function (event) {
@@ -521,6 +650,7 @@
 		touch.ghost = ghost;
 		activeCard = touch.card;
 		touch.card.classList.add('is-dragging');
+		touch.card.setAttribute('aria-grabbed', 'true');
 		markTargets(touch.card);
 	}
 
@@ -551,6 +681,7 @@
 		}
 		event.preventDefault();
 		moveGhost(touch.x, touch.y);
+		updateAutoScroll(touch.x);
 		var column = columnAt(touch.x, touch.y);
 		document.querySelectorAll('[data-lead-stage].is-over').forEach(function (node) {
 			if (node !== column) {
@@ -573,6 +704,7 @@
 		}
 		document.body.removeChild(state.ghost);
 		state.card.classList.remove('is-dragging');
+		state.card.setAttribute('aria-grabbed', 'false');
 		var column = cancelled ? null : columnAt(event.clientX, event.clientY);
 		activeCard = null;
 		clearTargets();
@@ -658,7 +790,19 @@
 	});
 
 	document.addEventListener('keydown', function (event) {
-		if (event.key === 'Enter' && event.target.matches && event.target.matches('[data-lead-card]')) {
+		if (!event.target.matches || !event.target.matches('[data-lead-card]')) {
+			return;
+		}
+		if ((event.key === ' ' || event.key === 'Spacebar') && event.target.dataset.pending !== '1') {
+			event.preventDefault();
+			askKeyboardStage(event.target).then(function (stage) {
+				if (stage) {
+					requestStage(event.target, stage);
+				}
+			});
+			return;
+		}
+		if (event.key === 'Enter') {
 			var link = event.target.querySelector('[data-lead-details]');
 			if (link) {
 				openDetails(link.href, link.textContent);

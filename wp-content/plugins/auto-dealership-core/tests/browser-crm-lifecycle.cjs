@@ -90,6 +90,35 @@ async function main() {
 		check(!quickStageValues.includes('lost') && !quickStageValues.includes('won'), 'quick CRM table excludes terminal stages');
 		check(await page.locator('table.widefat a.button-link', { hasText: 'التفاصيل والإغلاق' }).count() > 0, 'quick CRM table links terminal actions to lead details');
 
+		const duplicateId = fixture.leads.duplicate.id;
+		const autoScrollStart = await page.evaluate((id) => {
+			const card = document.querySelector('[data-lead-card][data-lead-id="' + id + '"]');
+			const track = document.querySelector('.adc-crm-board-track');
+			if (!card || !track) throw new Error('CRM auto-scroll fixture was not found.');
+			const dataTransfer = new DataTransfer();
+			const rect = track.getBoundingClientRect();
+			card.dispatchEvent(new DragEvent('dragstart', { bubbles: true, cancelable: true, dataTransfer }));
+			track.dispatchEvent(new DragEvent('dragover', { bubbles: true, cancelable: true, dataTransfer, clientX: rect.left + 2, clientY: rect.top + 120 }));
+			return track.scrollLeft;
+		}, duplicateId);
+		await page.waitForTimeout(240);
+		const autoScrollEnd = await page.evaluate((id) => {
+			const card = document.querySelector('[data-lead-card][data-lead-id="' + id + '"]');
+			const track = document.querySelector('.adc-crm-board-track');
+			if (card) card.dispatchEvent(new DragEvent('dragend', { bubbles: true, cancelable: true, dataTransfer: new DataTransfer() }));
+			return track ? track.scrollLeft : 0;
+		}, duplicateId);
+		check(autoScrollEnd < autoScrollStart, 'CRM board auto-scrolls toward a distant target during drag');
+		check(await page.evaluate(() => !document.querySelector('.adc-crm-board').classList.contains('is-dragging-active')), 'CRM board clears drag state after auto-scroll ends');
+
+		const keyboardCard = page.locator('[data-lead-card][data-lead-id="' + fixture.leads.contact.id + '"]');
+		await keyboardCard.focus();
+		await page.keyboard.press('Space');
+		const keyboardDialog = page.locator('dialog.adc-crm-keyboard-dialog[open]');
+		await keyboardDialog.waitFor({ state: 'visible' });
+		check(await keyboardDialog.locator('select option').count() > 0, 'keyboard move dialog lists only permitted stages');
+		await keyboardDialog.locator('button[type="button"]').click();
+
 		const contactId = fixture.leads.contact.id;
 		await moveCard(page, contactId, 'contacted');
 		await submitDialog(page, async (dialog) => {
@@ -102,7 +131,6 @@ async function main() {
 		await waitForStage(page, contactId, 'contacted');
 		check(true, 'first contact records and advances the lead');
 
-		const duplicateId = fixture.leads.duplicate.id;
 		await moveCard(page, duplicateId, 'lost');
 		await submitDialog(page, async (dialog) => {
 			await dialog.locator('select').selectOption('duplicate');
