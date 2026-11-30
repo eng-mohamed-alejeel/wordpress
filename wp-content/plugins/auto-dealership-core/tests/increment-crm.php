@@ -517,7 +517,7 @@ $crm_history_order_newer = $wpdb->insert( $crm_stage_history, array( 'lead_id'=>
 $crm_history_order_older = $wpdb->insert( $crm_stage_history, array( 'lead_id'=>(int) $crm_history_order_lead['id'], 'branch_id'=>(int) $branch_b['id'], 'from_stage'=>'', 'to_stage'=>'new', 'changed_at'=>$crm_older_stage_date ), array( '%d', '%d', '%s', '%s', '%s' ) );
 if ( 1 !== $crm_history_order_newer || 1 !== $crm_history_order_older ) { throw new RuntimeException( 'CRM stage-duration history fixtures failed.' ); }
 $crm_recontact_at = gmdate( 'Y-m-d H:i:s', time() + 10 * DAY_IN_SECONDS );
-$crm_history_order_update = LeadService::update_stage( (int) $crm_history_order_lead['id'], 'lost', 'Synthetic loss for duration test', 0, 0, '', '', $crm_recontact_at, 'Competitor fixture', 123450 );
+$crm_history_order_update = LeadService::update_stage( (int) $crm_history_order_lead['id'], 'lost', '[unreachable] Synthetic loss for duration test', 0, 0, '', '', $crm_recontact_at, 'Competitor fixture', 123450, 'unreachable' );
 $crm_loss_fixture = $wpdb->get_row( $wpdb->prepare( "SELECT next_action_at,lost_competitor,lost_comparative_price FROM $crm_leads WHERE id=%d", (int) $crm_history_order_lead['id'] ), ARRAY_A );
 adc_check( is_array( $crm_loss_fixture ) && $crm_recontact_at === $crm_loss_fixture['next_action_at'] && 'Competitor fixture' === $crm_loss_fixture['lost_competitor'] && 123450 === (int) $crm_loss_fixture['lost_comparative_price'], 'Lost leads retain an optional future recontact date, competitor and comparative price without reopening the opportunity.' );
 adc_check( ! empty( $wpdb->get_var( $wpdb->prepare( "SELECT closed_at FROM $crm_leads WHERE id=%d", (int) $crm_history_order_lead['id'] ) ) ), 'Closing a lead as lost stamps its closed_at time.' );

@@ -21,6 +21,7 @@ final class ReservationService {
 		}
 		$vehicle_id = filter_var( $input['vehicle_id'] ?? 0, FILTER_VALIDATE_INT, array( 'options' => array( 'min_range' => 1 ) ) );
 		$customer_id = filter_var( $input['customer_id'] ?? 0, FILTER_VALIDATE_INT, array( 'options' => array( 'min_range' => 1 ) ) );
+		$lead_id = absint( $input['lead_id'] ?? 0 );
 		$deposit = filter_var( $input['deposit_amount'] ?? 0, FILTER_VALIDATE_INT, array( 'options' => array( 'min_range' => 0 ) ) );
 		$key = isset( $input['idempotency_key'] ) && is_string( $input['idempotency_key'] ) ? strtolower( trim( $input['idempotency_key'] ) ) : '';
 		if ( ! wp_is_uuid( $key ) || ! $vehicle_id || ! $customer_id || false === $deposit ) {
@@ -49,6 +50,13 @@ final class ReservationService {
 			$wpdb->query( 'ROLLBACK' );
 			return new \WP_Error( 'adc_reservation_scope', __( 'العميل أو السيارة غير متاحين لهذه العملية.', 'auto-dealership-core' ), array( 'status' => 409 ) );
 		}
+		if ( $lead_id ) {
+			$lead = $wpdb->get_row( $wpdb->prepare( 'SELECT id,customer_id,branch_id FROM ' . Schema::table( 'leads' ) . ' WHERE id=%d FOR UPDATE', $lead_id ), ARRAY_A );
+			if ( ! $lead || (int) $lead['customer_id'] !== $customer_id || (int) $lead['branch_id'] !== (int) $vehicle['branch_id'] ) {
+				$wpdb->query( 'ROLLBACK' );
+				return new \WP_Error( 'adc_reservation_lead_mismatch', __( 'الحجز لا يتطابق مع العميل أو فرع الفرصة.', 'auto-dealership-core' ), array( 'status' => 409 ) );
+			}
+		}
 		$source=\AutoDealership\Inventory\OnyxOperationalPolicy::current($vehicle_id,true);if(is_wp_error($source)){$wpdb->query('ROLLBACK');return $source;}if($source){$vehicle['retail_price']=$source['listed_price'];}
 		try {
 			$policy = PricingPolicy::reservation_deposit( (int) $vehicle['retail_price'] );
@@ -63,7 +71,7 @@ final class ReservationService {
 		$now = current_time( 'mysql', true );
 		$duration = min( 168, max( 1, absint( get_option( 'adc_reservation_hours', 24 ) ) ) );
 		$expires = gmdate( 'Y-m-d H:i:s', time() + ( $duration * HOUR_IN_SECONDS ) );
-		$inserted = $wpdb->insert( Schema::table( 'reservations' ), array( 'vehicle_id' => $vehicle_id, 'customer_id' => $customer_id, 'branch_id' => (int) $vehicle['branch_id'], 'owner_user_id' => get_current_user_id(), 'status' => 'confirmed', 'deposit_policy' => wp_json_encode( array( 'type' => $policy['type'], 'value' => $policy['value'], 'declared_amount' => $deposit ) ), 'deposit_required_amount' => $policy['required_amount'], 'deposit_amount' => 0, 'payment_reference' => '', 'expires_at' => $expires, 'idempotency_key' => $key, 'created_at' => $now, 'updated_at' => $now ) );
+		$inserted = $wpdb->insert( Schema::table( 'reservations' ), array( 'lead_id' => $lead_id, 'vehicle_id' => $vehicle_id, 'customer_id' => $customer_id, 'branch_id' => (int) $vehicle['branch_id'], 'owner_user_id' => get_current_user_id(), 'status' => 'confirmed', 'deposit_policy' => wp_json_encode( array( 'type' => $policy['type'], 'value' => $policy['value'], 'declared_amount' => $deposit ) ), 'deposit_required_amount' => $policy['required_amount'], 'deposit_amount' => 0, 'payment_reference' => '', 'expires_at' => $expires, 'idempotency_key' => $key, 'created_at' => $now, 'updated_at' => $now ) );
 		if ( false === $inserted ) {
 			$wpdb->query( 'ROLLBACK' );
 			$existing = self::find_key( $key );

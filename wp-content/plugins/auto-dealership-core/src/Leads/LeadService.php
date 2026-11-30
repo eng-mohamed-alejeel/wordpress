@@ -11,6 +11,13 @@ defined( 'ABSPATH' ) || exit;
 final class LeadService {
 	private const SOURCES = array( 'website', 'whatsapp', 'phone', 'walk_in', 'instagram', 'tiktok', 'snapchat', 'google', 'referral', 'campaign', 'other' );
 	private const INTAKE_TYPES = array( 'contact', 'finance', 'finance_request', 'price_request', 'offer_request', 'test_drive', 'purchase', 'message', 'booking', 'marketing' );
+	/** Stable closure codes keep reporting independent from free-text loss notes. */
+	private const CLOSURE_REASONS = array(
+		'competitor_price', 'competitor_product', 'customer_declined', 'financing_rejected',
+		'vehicle_unavailable', 'not_serious', 'unreachable', 'duplicate', 'invalid',
+		'deferred', 'awaiting_customer', 'other',
+	);
+	private const PRE_CONTACT_CLOSURE_REASONS = array( 'unreachable', 'duplicate', 'invalid', 'deferred', 'awaiting_customer' );
 	private const STAGE_TRANSITIONS = array(
 		'new' => array( 'lost' ),
 		'assigned' => array( 'contacted', 'lost' ),
@@ -36,6 +43,46 @@ final class LeadService {
 
 	public static function stage_keys(): array {
 		return self::STAGE_TRANSITIONS;
+	}
+
+	public static function closure_reason_options(): array {
+		return array(
+			'competitor_price' => __( 'السعر لدى منافس', 'auto-dealership-core' ),
+			'competitor_product' => __( 'منتج أو عرض لدى منافس', 'auto-dealership-core' ),
+			'customer_declined' => __( 'رفض العميل المتابعة', 'auto-dealership-core' ),
+			'financing_rejected' => __( 'رفض التمويل', 'auto-dealership-core' ),
+			'vehicle_unavailable' => __( 'السيارة غير متاحة', 'auto-dealership-core' ),
+			'not_serious' => __( 'العميل غير جاد', 'auto-dealership-core' ),
+			'unreachable' => __( 'تعذر الوصول إلى العميل', 'auto-dealership-core' ),
+			'duplicate' => __( 'فرصة مكررة', 'auto-dealership-core' ),
+			'invalid' => __( 'بيانات أو طلب غير صالح', 'auto-dealership-core' ),
+			'deferred' => __( 'مؤجلة لإعادة التواصل', 'auto-dealership-core' ),
+			'awaiting_customer' => __( 'بانتظار رد العميل', 'auto-dealership-core' ),
+			'other' => __( 'سبب آخر', 'auto-dealership-core' ),
+		);
+	}
+
+	public static function normalize_closure_reason( string $reason ): string {
+		$reason = sanitize_key( $reason );
+		return in_array( $reason, self::CLOSURE_REASONS, true ) ? $reason : '';
+	}
+
+	public static function is_open_outcome( string $outcome ): bool {
+		return 'open' === sanitize_key( $outcome );
+	}
+
+	/** Converts browser-local site time or an already canonical UTC value to UTC. */
+	private static function input_datetime_to_utc( string $value, bool $future = false ) {
+		$value = sanitize_text_field( $value );
+		if ( '' === $value ) { return null; }
+		$format = false !== strpos( $value, 'T' ) ? '!Y-m-d\\TH:i' : '!Y-m-d H:i:s';
+		$zone = false !== strpos( $value, 'T' ) ? wp_timezone() : new \DateTimeZone( 'UTC' );
+		$date = \DateTimeImmutable::createFromFormat( $format, $value, $zone );
+		$errors = \DateTimeImmutable::getLastErrors();
+		if ( ! $date || ( is_array( $errors ) && ( $errors['warning_count'] || $errors['error_count'] ) ) || $date->format( false !== strpos( $value, 'T' ) ? 'Y-m-d\\TH:i' : 'Y-m-d H:i:s' ) !== $value ) { return false; }
+		$timestamp = $date->getTimestamp();
+		if ( $future ? $timestamp <= time() : $timestamp > time() ) { return false; }
+		return $timestamp;
 	}
 
 	/** Sales employees see new unassigned leads from every branch, and their own leads inside their branches. */
@@ -445,8 +492,8 @@ final class LeadService {
 		}
 		$legacy_type = isset( $legacy_ref['type'] ) && in_array( $legacy_ref['type'], array( 'message', 'booking' ), true ) ? $legacy_ref['type'] : null;
 		$legacy_id = $legacy_type && ! empty( $legacy_ref['id'] ) ? absint( $legacy_ref['id'] ) : null;
-		$lead_data = array( 'customer_id'=>$customer_id, 'branch_id'=>$branch_id, 'owner_user_id'=>$assignment['owner_user_id'], 'source'=>$source, 'intake_type'=>$intake_type, 'requested_car_id'=>$requested_car_id, 'external_id'=>$external_id, 'utm_source'=>$utm_source, 'utm_medium'=>$utm_medium, 'utm_content'=>$utm_content, 'landing_page'=>$landing_page, 'referrer_url'=>$referrer_url, 'stage'=>$assignment['stage'], 'lost_reason'=>'', 'legacy_request_type'=>$legacy_type, 'legacy_request_id'=>$legacy_id, 'claimed_at'=>$assignment['claimed_at'], 'created_at'=>$now, 'updated_at'=>$now, 'public_request_key'=>$request_key, 'public_payload_hash'=>$payload_hash );
-		$lead_formats = array( '%d', '%d', '%d', '%s', '%s', '%d', '%s', '%s', '%s', '%s', '%s', '%s', '%s', '%s', '%s', '%d', '%s', '%s', '%s', '%s', '%s' );
+		$lead_data = array( 'customer_id'=>$customer_id, 'branch_id'=>$branch_id, 'owner_user_id'=>$assignment['owner_user_id'], 'source'=>$source, 'intake_type'=>$intake_type, 'requested_car_id'=>$requested_car_id, 'external_id'=>$external_id, 'utm_source'=>$utm_source, 'utm_medium'=>$utm_medium, 'utm_content'=>$utm_content, 'landing_page'=>$landing_page, 'referrer_url'=>$referrer_url, 'stage'=>$assignment['stage'], 'outcome'=>'open', 'closure_reason_code'=>'', 'closed_stage'=>'', 'reopen_count'=>0, 'lost_reason'=>'', 'legacy_request_type'=>$legacy_type, 'legacy_request_id'=>$legacy_id, 'claimed_at'=>$assignment['claimed_at'], 'created_at'=>$now, 'updated_at'=>$now, 'public_request_key'=>$request_key, 'public_payload_hash'=>$payload_hash );
+		$lead_formats = array( '%d', '%d', '%d', '%s', '%s', '%d', '%s', '%s', '%s', '%s', '%s', '%s', '%s', '%s', '%s', '%s', '%d', '%s', '%s', '%s', '%s', '%s', '%s', '%s', '%s', '%s' );
 		if ( $marketing ) {
 			$lead_data = array_merge( $lead_data, array( 'campaign'=>$campaign, 'platform'=>$platform, 'ad_url'=>$ad_url, 'consent_marketing'=>1, 'created_by'=>$created_by, 'referred_at'=>$referred_at ) );
 			$lead_formats = array_merge( $lead_formats, array( '%s', '%s', '%s', '%d', '%d', '%s' ) );
@@ -509,7 +556,7 @@ final class LeadService {
 		$args = array( $mobile );
 		if ( '' !== $email ) { $match .= ' OR c.email=%s'; $args[] = $email; }
 		$match .= ')';
-		$conditions = array( $match, '(c.account_user_id=0 OR c.account_user_id IS NULL)', 'c.merged_into_id IS NULL', 'l.branch_id=%d', 'l.intake_type=%s', $compatibility_type ? 'l.legacy_request_type=%s' : 'l.legacy_request_type IS NULL', 'l.stage NOT IN ("won","lost")', 'l.archived_at IS NULL' );
+		$conditions = array( $match, '(c.account_user_id=0 OR c.account_user_id IS NULL)', 'c.merged_into_id IS NULL', 'l.branch_id=%d', 'l.intake_type=%s', $compatibility_type ? 'l.legacy_request_type=%s' : 'l.legacy_request_type IS NULL', 'l.outcome="open"', 'l.archived_at IS NULL' );
 		$args[] = $branch_id;
 		$args[] = $intake_type;
 		if ( $compatibility_type ) { $args[] = $compatibility_type; }
@@ -524,7 +571,7 @@ final class LeadService {
 
 	private static function find_open_duplicate( int $customer_id, string $intake_type, int $requested_car_id, int $branch_id, string $external_id, string $compatibility_type ) {
 		global $wpdb;
-		$conditions = array( 'customer_id=%d', 'branch_id=%d', 'intake_type=%s', $compatibility_type ? 'legacy_request_type=%s' : 'legacy_request_type IS NULL', 'stage NOT IN ("won","lost")', 'archived_at IS NULL' );
+		$conditions = array( 'customer_id=%d', 'branch_id=%d', 'intake_type=%s', $compatibility_type ? 'legacy_request_type=%s' : 'legacy_request_type IS NULL', 'outcome="open"', 'archived_at IS NULL' );
 		$args = array( $customer_id, $branch_id, $intake_type );
 		if ( $compatibility_type ) { $args[] = $compatibility_type; }
 		if ( '' !== $external_id ) { $conditions[] = 'external_id=%s'; $args[] = $external_id; }
@@ -652,7 +699,7 @@ final class LeadService {
 		}
 		$args[] = $per_page;
 		$args[] = ( $page - 1 ) * $per_page;
-		$sql = 'SELECT l.id,l.customer_id,l.branch_id,l.owner_user_id,l.source,CASE WHEN l.owner_user_id=0 AND l.stage="new" THEN "" ELSE l.intake_type END intake_type,CASE WHEN l.owner_user_id=0 AND l.stage="new" THEN "" ELSE l.campaign END campaign,CASE WHEN l.owner_user_id=0 AND l.stage="new" THEN "" ELSE l.platform END platform,CASE WHEN l.owner_user_id=0 AND l.stage="new" THEN 0 ELSE l.created_by END created_by,l.referred_at,l.stage,l.next_action_at,l.claimed_at,l.first_contact_at,l.priority,l.created_at,c.full_name,c.mobile,CASE WHEN l.owner_user_id=0 AND l.stage="new" THEN "" ELSE c.email END email,CASE WHEN l.owner_user_id=0 AND l.stage="new" THEN "" ELSE c.city END city FROM ' . $lead_table . ' l INNER JOIN ' . $customer_table . ' c ON c.id=l.customer_id' . $where . ' ORDER BY FIELD(l.priority,"urgent","high","normal","low"),l.created_at ASC LIMIT %d OFFSET %d';
+		$sql = 'SELECT l.id,l.customer_id,l.branch_id,l.owner_user_id,l.source,CASE WHEN l.owner_user_id=0 AND l.stage="new" THEN "" ELSE l.intake_type END intake_type,CASE WHEN l.owner_user_id=0 AND l.stage="new" THEN "" ELSE l.campaign END campaign,CASE WHEN l.owner_user_id=0 AND l.stage="new" THEN "" ELSE l.platform END platform,CASE WHEN l.owner_user_id=0 AND l.stage="new" THEN 0 ELSE l.created_by END created_by,l.referred_at,l.stage,l.outcome,l.closure_reason_code,l.closed_stage,l.reopen_count,l.next_action_at,l.claimed_at,l.first_contact_at,l.priority,l.created_at,c.full_name,c.mobile,CASE WHEN l.owner_user_id=0 AND l.stage="new" THEN "" ELSE c.email END email,CASE WHEN l.owner_user_id=0 AND l.stage="new" THEN "" ELSE c.city END city FROM ' . $lead_table . ' l INNER JOIN ' . $customer_table . ' c ON c.id=l.customer_id' . $where . ' ORDER BY FIELD(l.priority,"urgent","high","normal","low"),l.created_at ASC LIMIT %d OFFSET %d';
 		return $wpdb->get_results( $wpdb->prepare( $sql, $args ), ARRAY_A ) ?: array();
 	}
 
@@ -681,7 +728,7 @@ final class LeadService {
 		$campaign = trim( (string) ( $filters['campaign'] ?? '' ) ); if ( '' !== $campaign ) { $where .= ' AND l.campaign LIKE %s'; $args[] = '%' . $wpdb->esc_like( $campaign ) . '%'; }
 		$platform = sanitize_text_field( (string) ( $filters['platform'] ?? '' ) ); if ( '' !== $platform ) { $where .= ' AND l.platform=%s'; $args[] = $platform; }
 		if ( ! empty( $filters['created_by'] ) ) { $where .= ' AND l.created_by=%d'; $args[] = absint( $filters['created_by'] ); }
-		if ( ! empty( $filters['overdue'] ) ) { $where .= " AND l.next_action_at IS NOT NULL AND l.next_action_at<=%s AND l.stage NOT IN ('won','lost')"; $args[] = current_time( 'mysql', true ); }
+		if ( ! empty( $filters['overdue'] ) ) { $where .= " AND l.next_action_at IS NOT NULL AND l.next_action_at<=%s AND l.outcome='open'"; $args[] = current_time( 'mysql', true ); }
 		if ( array_key_exists( 'owner', $filters ) ) { $where .= ' AND l.owner_user_id=%d'; $args[] = absint( $filters['owner'] ); }
 		self::append_lifecycle_filters( $where, $args, $filters );
 		if ( ! current_user_can( 'adc_view_marketing_leads' ) && ! current_user_can( 'manage_options' ) && ! current_user_can( 'adc_view_branch_leads' ) ) { $where .= " AND (l.owner_user_id=%d OR (l.owner_user_id=0 AND l.stage='new'))"; $args[] = get_current_user_id(); }
@@ -695,8 +742,8 @@ final class LeadService {
 		if ( preg_match( '/\A\d{4}-\d{2}-\d{2}\z/', $to ) ) { $where .= ' AND l.created_at<%s'; $args[] = gmdate( 'Y-m-d H:i:s', strtotime( $to . ' +1 day' ) ); }
 		$archived = isset( $filters['archived'] ) && is_scalar( $filters['archived'] ) ? strtolower( (string) $filters['archived'] ) : ''; $days = max( 0, (int) get_option( 'adc_lead_archive_days', 30 ) );
 		if ( 'all' !== $archived ) {
-			if ( '1' === $archived ) { $where .= ' AND (l.archived_at IS NOT NULL'; if ( $days > 0 ) { $where .= " OR (l.stage IN ('won','lost') AND l.closed_at IS NOT NULL AND l.closed_at<%s)"; $args[] = gmdate( 'Y-m-d H:i:s', time() - $days * 86400 ); } $where .= ')'; }
-			else { $where .= ' AND l.archived_at IS NULL'; if ( $days > 0 ) { $where .= " AND NOT (l.stage IN ('won','lost') AND l.closed_at IS NOT NULL AND l.closed_at<%s)"; $args[] = gmdate( 'Y-m-d H:i:s', time() - $days * 86400 ); } }
+		if ( '1' === $archived ) { $where .= ' AND (l.archived_at IS NOT NULL'; if ( $days > 0 ) { $where .= " OR (l.outcome<>'open' AND l.closed_at IS NOT NULL AND l.closed_at<%s)"; $args[] = gmdate( 'Y-m-d H:i:s', time() - $days * 86400 ); } $where .= ')'; }
+		else { $where .= ' AND l.archived_at IS NULL'; if ( $days > 0 ) { $where .= " AND NOT (l.outcome<>'open' AND l.closed_at IS NOT NULL AND l.closed_at<%s)"; $args[] = gmdate( 'Y-m-d H:i:s', time() - $days * 86400 ); } }
 		}
 	}
 
@@ -712,7 +759,7 @@ final class LeadService {
 		self::append_marketing_visibility_scope( $scope, $args );
 		$month_start = gmdate( 'Y-m-01 00:00:00' );
 		$metric_where = ' WHERE ' . $scope; $metric_args = $args; self::append_lifecycle_filters( $metric_where, $metric_args, array() );
-		$metrics = $wpdb->get_row( $wpdb->prepare( "SELECT COALESCE(SUM(CASE WHEN l.stage='won' AND l.closed_at>=%s THEN l.sale_amount ELSE 0 END),0) month_sales_amount,COALESCE(SUM(CASE WHEN l.stage NOT IN ('won','lost') THEN l.sale_amount ELSE 0 END),0) open_value,SUM(l.stage='won') won_count,SUM(l.stage IN ('won','lost')) closed_count FROM " . Schema::table( 'leads' ) . " l$metric_where", array_merge( array( $month_start ), $metric_args ) ), ARRAY_A );
+		$metrics = $wpdb->get_row( $wpdb->prepare( "SELECT COALESCE(SUM(CASE WHEN l.outcome='won' AND l.closed_at>=%s THEN l.sale_amount ELSE 0 END),0) month_sales_amount,COALESCE(SUM(CASE WHEN l.outcome='open' THEN l.sale_amount ELSE 0 END),0) open_value,SUM(l.outcome='won') won_count,SUM(l.outcome<>'open') closed_count FROM " . Schema::table( 'leads' ) . " l$metric_where", array_merge( array( $month_start ), $metric_args ) ), ARRAY_A );
 		$base['month_sales_amount'] = (int) ( $metrics['month_sales_amount'] ?? 0 );
 		$base['open_value'] = (int) ( $metrics['open_value'] ?? 0 );
 		$base['conversion_percent'] = ( (int) ( $metrics['closed_count'] ?? 0 ) > 0 ) ? round( 100 * (int) ( $metrics['won_count'] ?? 0 ) / (int) $metrics['closed_count'], 1 ) : 0;
@@ -726,8 +773,8 @@ final class LeadService {
 		$goal = absint( get_user_meta( $user_id, 'adc_monthly_sales_goal', true ) );
 		$start = gmdate( 'Y-m-01 00:00:00' );
 		$end = gmdate( 'Y-m-01 00:00:00', strtotime( '+1 month', strtotime( $start ) ) );
-		$achieved = (int) $wpdb->get_var( $wpdb->prepare( 'SELECT COALESCE(SUM(sale_amount),0) FROM ' . Schema::table( 'leads' ) . " WHERE owner_user_id=%d AND stage='won' AND closed_at>=%s AND closed_at<%s", $user_id, $start, $end ) );
-		$count = (int) $wpdb->get_var( $wpdb->prepare( 'SELECT COUNT(*) FROM ' . Schema::table( 'leads' ) . " WHERE owner_user_id=%d AND stage='won' AND closed_at>=%s AND closed_at<%s", $user_id, $start, $end ) );
+		$achieved = (int) $wpdb->get_var( $wpdb->prepare( 'SELECT COALESCE(SUM(sale_amount),0) FROM ' . Schema::table( 'leads' ) . " WHERE owner_user_id=%d AND outcome='won' AND closed_at>=%s AND closed_at<%s", $user_id, $start, $end ) );
+		$count = (int) $wpdb->get_var( $wpdb->prepare( 'SELECT COUNT(*) FROM ' . Schema::table( 'leads' ) . " WHERE owner_user_id=%d AND outcome='won' AND closed_at>=%s AND closed_at<%s", $user_id, $start, $end ) );
 		return array( 'goal' => $goal, 'achieved' => $achieved, 'won_count' => $count, 'percent' => $goal > 0 ? min( 100, round( 100 * $achieved / $goal, 1 ) ) : 0 );
 	}
 
@@ -737,7 +784,7 @@ final class LeadService {
 		$days = absint( get_option( 'adc_lead_archive_days', 30 ) );
 		if ( $days < 1 ) { return 0; }
 		$cutoff = gmdate( 'Y-m-d H:i:s', time() - $days * DAY_IN_SECONDS );
-		return max( 0, (int) $wpdb->query( $wpdb->prepare( "UPDATE " . Schema::table( 'leads' ) . " SET archived_at=%s,updated_at=%s WHERE archived_at IS NULL AND stage IN ('won','lost') AND closed_at IS NOT NULL AND closed_at<%s", current_time( 'mysql', true ), current_time( 'mysql', true ), $cutoff ) ) );
+		return max( 0, (int) $wpdb->query( $wpdb->prepare( "UPDATE " . Schema::table( 'leads' ) . " SET archived_at=%s,updated_at=%s WHERE archived_at IS NULL AND outcome<>'open' AND closed_at IS NOT NULL AND closed_at<%s", current_time( 'mysql', true ), current_time( 'mysql', true ), $cutoff ) ) );
 	}
 
 	public static function find_for_current_user( int $lead_id ) {
@@ -795,10 +842,8 @@ final class LeadService {
 		}
 		$due = null;
 		if ( '' !== $next_action_at ) {
-			$due_date = \DateTimeImmutable::createFromFormat( '!Y-m-d H:i:s', $next_action_at, new \DateTimeZone( 'UTC' ) );
-			$due_errors = \DateTimeImmutable::getLastErrors();
-			$due_timestamp = $due_date && ( ! is_array( $due_errors ) || ( 0 === $due_errors['warning_count'] && 0 === $due_errors['error_count'] ) ) && $due_date->format( 'Y-m-d H:i:s' ) === $next_action_at ? $due_date->getTimestamp() : false;
-			if ( false === $due_timestamp || $due_timestamp <= time() ) {
+			$due_timestamp = self::input_datetime_to_utc( $next_action_at, true );
+			if ( false === $due_timestamp || null === $due_timestamp ) {
 				return new \WP_Error( 'adc_invalid_follow_up', __( 'موعد المتابعة يجب أن يكون في المستقبل.', 'auto-dealership-core' ), array( 'status' => 400 ) );
 			}
 			$due = gmdate( 'Y-m-d H:i:s', $due_timestamp );
@@ -839,7 +884,7 @@ final class LeadService {
 		return array( 'id'=>$lead_id, 'stage'=>'contacted', 'activity_id'=>$activity_id, 'first_contact_at'=>$occurred_at );
 	}
 
-	public static function update_stage( int $lead_id, string $to, string $reason = '', int $sale_amount = 0, int $vehicle_id = 0, string $payment_method = '', string $invoice_reference = '', string $next_action_at = '', string $lost_competitor = '', int $lost_comparative_price = 0 ) {
+	public static function update_stage( int $lead_id, string $to, string $reason = '', int $sale_amount = 0, int $vehicle_id = 0, string $payment_method = '', string $invoice_reference = '', string $next_action_at = '', string $lost_competitor = '', int $lost_comparative_price = 0, string $closure_reason_code = '' ) {
 		global $wpdb;
 		$user_id = get_current_user_id();
 		$to = sanitize_key( $to );
@@ -854,7 +899,7 @@ final class LeadService {
 			return new \WP_Error( 'adc_transaction_failed', __( 'تعذر بدء العملية.', 'auto-dealership-core' ), array( 'status' => 500 ) );
 		}
 		$table = Schema::table( 'leads' );
-		$lead = $wpdb->get_row( $wpdb->prepare( "SELECT id,customer_id,branch_id,owner_user_id,stage,first_contact_at,lost_reason,legacy_request_type,legacy_request_id FROM $table WHERE id = %d FOR UPDATE", $lead_id ), ARRAY_A );
+		$lead = $wpdb->get_row( $wpdb->prepare( "SELECT id,customer_id,branch_id,owner_user_id,stage,outcome,closure_reason_code,closed_stage,reopen_count,first_contact_at,lost_reason,legacy_request_type,legacy_request_id FROM $table WHERE id = %d FOR UPDATE", $lead_id ), ARRAY_A );
 		if ( ! $lead || ! BranchScope::can_manage_lead( $lead ) ) {
 			$wpdb->query( 'ROLLBACK' );
 			return new \WP_Error( 'adc_lead_not_found', __( 'الفرصة غير موجودة أو لا تملك صلاحية الوصول إليها.', 'auto-dealership-core' ), array( 'status' => 404 ) );
@@ -864,19 +909,30 @@ final class LeadService {
 		$invoice_reference = sanitize_text_field( $invoice_reference );
 		$lost_competitor = sanitize_text_field( $lost_competitor );
 		$lost_comparative_price = absint( $lost_comparative_price );
+		$closure_reason_code = self::normalize_closure_reason( $closure_reason_code );
+		if ( 'lost' === $to && ! $closure_reason_code && preg_match( '/\A\[([a-z_]+)\]/', $reason, $match ) ) { $closure_reason_code = self::normalize_closure_reason( $match[1] ); }
+		if ( 'lost' === $to && ! $closure_reason_code ) { $closure_reason_code = 'other'; }
 		$recontact_at = null;
 		if ( 'lost' === $to && '' !== trim( $next_action_at ) ) {
-			$recontact_timestamp = strtotime( sanitize_text_field( $next_action_at ) );
-			if ( false === $recontact_timestamp || $recontact_timestamp <= current_time( 'timestamp', true ) ) {
+			$recontact_timestamp = self::input_datetime_to_utc( $next_action_at, true );
+			if ( false === $recontact_timestamp || null === $recontact_timestamp ) {
 				$wpdb->query( 'ROLLBACK' );
 				return new \WP_Error( 'adc_invalid_recontact_date', __( 'يجب أن يكون موعد إعادة التواصل في المستقبل.', 'auto-dealership-core' ), array( 'status' => 400 ) );
 			}
 			$recontact_at = gmdate( 'Y-m-d H:i:s', $recontact_timestamp );
 		}
+		if ( 'lost' === $to && in_array( $closure_reason_code, array( 'deferred', 'awaiting_customer' ), true ) && null === $recontact_at ) {
+			$wpdb->query( 'ROLLBACK' );
+			return new \WP_Error( 'adc_recontact_required', __( 'يجب تحديد موعد مستقبلي لإعادة التواصل عند تأجيل الفرصة أو انتظار رد العميل.', 'auto-dealership-core' ), array( 'status' => 400 ) );
+		}
 		$from = $lead['stage'];
 		if ( ! in_array( $to, self::STAGE_TRANSITIONS[ $from ] ?? array(), true ) ) {
 			$wpdb->query( 'ROLLBACK' );
 			return new \WP_Error( 'adc_lead_transition', __( 'الانتقال بين مراحل الفرصة غير مسموح.', 'auto-dealership-core' ), array( 'status' => 409 ) );
+		}
+		if ( 'lost' === $to && empty( $lead['first_contact_at'] ) && ! in_array( $closure_reason_code, self::PRE_CONTACT_CLOSURE_REASONS, true ) ) {
+			$wpdb->query( 'ROLLBACK' );
+			return new \WP_Error( 'adc_first_contact_required', __( 'يجب تسجيل أول تواصل قبل إغلاق الفرصة بهذا السبب. استخدم سببًا مناسبًا لمرحلة ما قبل التواصل إذا لم يتم الوصول إلى العميل.', 'auto-dealership-core' ), array( 'status' => 409 ) );
 		}
 		if ( in_array( $to, array( 'contacted', 'qualified', 'quotation', 'finance', 'negotiation', 'reserved', 'won' ), true ) && empty( $lead['first_contact_at'] ) ) {
 			$wpdb->query( 'ROLLBACK' );
@@ -890,6 +946,11 @@ final class LeadService {
 			if ( $sale_amount < 1 || ! in_array( $payment_method, array( 'cash', 'bank', 'card', 'finance', 'other' ), true ) ) {
 				$wpdb->query( 'ROLLBACK' );
 				return new \WP_Error( 'adc_sale_details_required', __( 'مبلغ البيع وطريقة الدفع والمركبة مطلوبة لإغلاق الفرصة.', 'auto-dealership-core' ), array( 'status' => 400 ) );
+			}
+			$existing_sale = $wpdb->get_var( $wpdb->prepare( "SELECT id FROM " . Schema::table( 'sales' ) . " WHERE lead_id=%d AND status NOT IN ('cancelled','rejected','void','returned','paid_sale_returned') ORDER BY id DESC LIMIT 1 FOR UPDATE", $lead_id ) );
+			if ( $existing_sale ) {
+				$wpdb->query( 'ROLLBACK' );
+				return new \WP_Error( 'adc_lead_sale_exists', __( 'لا يمكن إتمام البيع؛ توجد عملية بيع فعالة مرتبطة بهذه الفرصة.', 'auto-dealership-core' ), array( 'status' => 409 ) );
 			}
 			$legacy_table = $wpdb->prefix . 'car_dealer_' . ( 'booking' === (string) $lead['legacy_request_type'] ? 'bookings' : 'messages' );
 			$legacy_vehicle = ( $lead['legacy_request_id'] && in_array( (string) $lead['legacy_request_type'], array( 'booking', 'message' ), true ) ) ? (int) $wpdb->get_var( $wpdb->prepare( "SELECT car_id FROM $legacy_table WHERE id=%d", (int) $lead['legacy_request_id'] ) ) : 0;
@@ -920,14 +981,16 @@ final class LeadService {
 		$now = current_time( 'mysql', true );
 		$changes = array( 'stage'=>$to, 'updated_at'=>$now );
 		$formats = array( '%s', '%s' );
-		if ( 'lost' === $to ) { $changes['lost_reason'] = $reason; $formats[] = '%s'; $changes['lost_competitor'] = $lost_competitor; $formats[] = '%s'; $changes['lost_comparative_price'] = $lost_comparative_price; $formats[] = '%d'; $changes['next_action_at'] = $recontact_at; $formats[] = '%s'; }
+		if ( 'lost' === $to ) { $changes['outcome'] = $closure_reason_code; $formats[] = '%s'; $changes['closure_reason_code'] = $closure_reason_code; $formats[] = '%s'; $changes['closed_stage'] = $from; $formats[] = '%s'; $changes['lost_reason'] = $reason; $formats[] = '%s'; $changes['lost_competitor'] = $lost_competitor; $formats[] = '%s'; $changes['lost_comparative_price'] = $lost_comparative_price; $formats[] = '%d'; $changes['next_action_at'] = $recontact_at; $formats[] = '%s'; }
+		if ( 'won' === $to ) { $changes['outcome'] = 'won'; $formats[] = '%s'; $changes['closure_reason_code'] = 'won'; $formats[] = '%s'; $changes['closed_stage'] = $from; $formats[] = '%s'; }
 		if ( in_array( $to, array( 'won', 'lost' ), true ) ) { $changes['closed_at'] = $now; $formats[] = '%s'; }
 		if ( 'won' === $to ) { $changes['next_action_at'] = null; $formats[] = '%s'; }
 		if ( 'won' === $to ) { $changes['sale_amount'] = max( 0, $sale_amount ); $formats[] = '%d'; }
-		if ( 'new' === $to ) { $changes['closed_at'] = null; $formats[] = '%s'; $changes['next_action_at'] = null; $formats[] = '%s'; }
 		if ( 'new' === $to ) { $changes['owner_user_id'] = 0; $changes['claimed_at'] = null; $formats[] = '%d'; $formats[] = '%s'; }
+		if ( 'new' === $to ) { $changes['outcome'] = 'open'; $formats[] = '%s'; $changes['closure_reason_code'] = ''; $formats[] = '%s'; $changes['lost_reason'] = ''; $formats[] = '%s'; $changes['lost_competitor'] = ''; $formats[] = '%s'; $changes['lost_comparative_price'] = 0; $formats[] = '%d'; $changes['next_action_at'] = null; $formats[] = '%s'; $changes['reopen_count'] = (int) $lead['reopen_count'] + 1; $formats[] = '%d'; $changes['last_reopened_at'] = $now; $formats[] = '%s'; }
 		if ( 'lost' === $to ) {
-			$release = $wpdb->get_row( $wpdb->prepare( "SELECT id,vehicle_id,deposit_amount,payment_reference FROM " . Schema::table( 'reservations' ) . " WHERE vehicle_id IN (SELECT id FROM " . Schema::table( 'vehicles' ) . " WHERE branch_id=%d AND status='reserved') AND customer_id=%d AND status='confirmed' ORDER BY id DESC LIMIT 1 FOR UPDATE", (int) $lead['branch_id'], (int) $lead['customer_id'] ), ARRAY_A );
+			// Only cancel a reservation explicitly linked to this opportunity. A customer can have multiple independent opportunities.
+			$release = $wpdb->get_row( $wpdb->prepare( "SELECT id,vehicle_id,deposit_amount,payment_reference FROM " . Schema::table( 'reservations' ) . " WHERE lead_id=%d AND customer_id=%d AND status='confirmed' ORDER BY id DESC LIMIT 1 FOR UPDATE", $lead_id, (int) $lead['customer_id'] ), ARRAY_A );
 			if ( $release ) {
 				$release_status = ( (int) $release['deposit_amount'] > 0 || '' !== $release['payment_reference'] ) ? 'hold' : 'available';
 				$wpdb->update( Schema::table( 'reservations' ), array( 'status'=>'cancelled', 'deposit_refund_status'=>( $release_status === 'hold' ? 'pending_refund' : 'no_refund_due' ), 'updated_at'=>$now ), array( 'id'=>(int) $release['id'], 'status'=>'confirmed' ), array( '%s','%s','%s' ), array( '%d','%s' ) );
@@ -965,6 +1028,10 @@ final class LeadService {
 		if ( $lead && ! $legacy_assignment_access && (int) $lead['created_by'] < 1 ) {
 			$wpdb->query( 'ROLLBACK' );
 			return new \WP_Error( 'adc_forbidden', __( 'This permission only allows assigning marketing leads.', 'auto-dealership-core' ), array( 'status' => 403 ) );
+		}
+		if ( $lead && 0 === (int) $lead['branch_id'] && ! current_user_can( 'manage_options' ) ) {
+			$wpdb->query( 'ROLLBACK' );
+			return new \WP_Error( 'adc_global_lead_admin_only', __( 'الفرص غير المرتبطة بفرع مخصصة للإدارة العليا فقط حتى تُسند إلى فرع صحيح.', 'auto-dealership-core' ), array( 'status' => 403 ) );
 		}
 		$assign_branch = $lead && 0 === (int) $lead['branch_id'] && current_user_can( 'manage_options' ) ? $staff_branch : (int) ( $lead['branch_id'] ?? 0 );
 		if ( ! $lead || ! $staff || ! in_array( 'dealership_sales', (array) $staff->roles, true ) || ! \AutoDealership\Inventory\VehicleService::user_can_access_branch( (int) $lead['branch_id'] ) || ! \AutoDealership\Inventory\VehicleService::branch_exists( $assign_branch ) || $staff_branch !== $assign_branch || ( (int) $lead['owner_user_id'] > 0 && (int) $lead['owner_user_id'] !== $staff_id && '' === $reason ) || (int) $lead['owner_user_id'] === $staff_id ) {
@@ -1075,8 +1142,8 @@ final class LeadService {
 		}
 		$due = null;
 		if ( '' !== $next_action_at ) {
-			$timestamp = strtotime( $next_action_at );
-			if ( false === $timestamp || $timestamp < time() - DAY_IN_SECONDS ) {
+			$timestamp = self::input_datetime_to_utc( $next_action_at, true );
+			if ( false === $timestamp || null === $timestamp ) {
 				return new \WP_Error( 'adc_invalid_follow_up', __( 'موعد المتابعة غير صالح.', 'auto-dealership-core' ), array( 'status' => 400 ) );
 			}
 			$due = gmdate( 'Y-m-d H:i:s', $timestamp );

@@ -165,7 +165,7 @@
 				ref.maxLength = 100;
 				field('رقم العقد أو الفاتورة (اختياري)', ref);
 			} else {
-				[['السعر مرتفع', 'السعر'], ['اشترى من منافس', 'منافس'], ['العميل لا يرد', 'لا يرد'], ['التمويل مرفوض', 'تمويل'], ['غير جاد في الشراء', 'غير جاد'], ['السيارة غير متوفرة', 'غير متوفرة'], ['أخرى', 'أخرى']].forEach(function (item) {
+				[['السعر لدى منافس', 'competitor_price'], ['منتج أو عرض لدى منافس', 'competitor_product'], ['رفض العميل المتابعة', 'customer_declined'], ['رفض التمويل', 'financing_rejected'], ['السيارة غير متاحة', 'vehicle_unavailable'], ['العميل غير جاد', 'not_serious'], ['تعذر الوصول إلى العميل', 'unreachable'], ['فرصة مكررة', 'duplicate'], ['بيانات أو طلب غير صالح', 'invalid'], ['مؤجلة لإعادة التواصل', 'deferred'], ['بانتظار رد العميل', 'awaiting_customer'], ['سبب آخر', 'other']].forEach(function (item) {
 					var option = document.createElement('option');
 					option.value = item[1];
 					option.textContent = item[0];
@@ -206,7 +206,7 @@
 				var text = notes.value.trim();
 				value = won
 					? { reason: (ref.value.trim() ? 'عقد/فاتورة: ' + ref.value.trim() + '. ' : '') + text, sale_amount: Math.round(parseFloat(amount.value || '0') * 100), vehicle_id: vehicle.value, payment_method: payment.value, invoice_reference: ref.value.trim() }
-					: { reason: '[' + category.value + '] ' + text, next_action_at: recontact.value, lost_competitor: competitor.value.trim(), lost_comparative_price: Math.round(parseFloat(comparativePrice.value || '0') * 100) };
+					: { reason: '[' + category.value + '] ' + text, closure_reason_code: category.value, next_action_at: recontact.value, lost_competitor: competitor.value.trim(), lost_comparative_price: Math.round(parseFloat(comparativePrice.value || '0') * 100) };
 			});
 			dialog.addEventListener('close', function () {
 				document.body.removeChild(dialog);
@@ -237,7 +237,7 @@
 		if (targetStage === 'won' || targetStage === 'lost') {
 			askClose(targetStage === 'won', JSON.parse(card.dataset.vehicles || '[]')).then(function (data) {
 				if (data) {
-					sendMove(card, targetStage, data.reason, null, data.sale_amount, data.vehicle_id, data.payment_method, data.invoice_reference, data.next_action_at, data.lost_competitor, data.lost_comparative_price);
+					sendMove(card, targetStage, data.reason, null, data.sale_amount, data.vehicle_id, data.payment_method, data.invoice_reference, data.next_action_at, data.lost_competitor, data.lost_comparative_price, data.closure_reason_code);
 				}
 			});
 			return;
@@ -382,7 +382,7 @@
 		});
 	}
 
-	function sendMove(card, targetStage, reason, contact, saleAmount, vehicleId, paymentMethod, invoiceReference, nextActionAt, lostCompetitor, lostComparativePrice) {
+	function sendMove(card, targetStage, reason, contact, saleAmount, vehicleId, paymentMethod, invoiceReference, nextActionAt, lostCompetitor, lostComparativePrice, closureReasonCode) {
 		if (card.dataset.pending === '1') {
 			return;
 		}
@@ -415,6 +415,7 @@
 			if (nextActionAt) { payload.next_action_at = nextActionAt; }
 			if (lostCompetitor) { payload.lost_competitor = lostCompetitor; }
 			if (lostComparativePrice) { payload.lost_comparative_price = lostComparativePrice; }
+			if (closureReasonCode) { payload.closure_reason_code = closureReasonCode; }
 		}
 
 		fetch(cfg.ajaxUrl, {

@@ -201,7 +201,7 @@ final class SalesJourneyPage {
 			if ( null === $amount ) { wp_die( 'Invalid amount in the configured base currency', '', array( 'response'=>400 ) ); }
 			$result = 'discount' === $op ? SalesService::request_discount( $id, $amount, sanitize_textarea_field( $p['reason'] ?? '' ) ) : ReservationService::record_deposit( absint( $p['reservation_id'] ?? 0 ), $amount, sanitize_key( $p['source'] ?? '' ), sanitize_text_field( $p['reference'] ?? '' ) );
 		}
-		elseif ( 'reserve' === $op ) { $result = ReservationService::create( array( 'customer_id'=>$q['customer_id'], 'vehicle_id'=>$q['vehicle_id'], 'deposit_amount'=>0, 'idempotency_key'=>$p['idempotency_key'] ?? '' ) ); }
+		elseif ( 'reserve' === $op ) { $result = ReservationService::create( array( 'lead_id'=>absint( $q['marketing_lead_id'] ?? 0 ), 'customer_id'=>$q['customer_id'], 'vehicle_id'=>$q['vehicle_id'], 'deposit_amount'=>0, 'idempotency_key'=>$p['idempotency_key'] ?? '' ) ); }
 		elseif ( 'sale' === $op ) { $result = SalesService::create_sale( $id, absint( $p['reservation_id'] ?? 0 ) ); }
 		else { $result = ReservationService::cancel( absint( $p['reservation_id'] ?? 0 ), sanitize_textarea_field( $p['reason'] ?? '' ) ); }
 		if ( is_wp_error( $result ) ) { wp_die( esc_html( $result->get_error_message() ), '', array( 'response'=>(int) ( $result->get_error_data()['status'] ?? 400 ), 'back_link'=>true ) ); }

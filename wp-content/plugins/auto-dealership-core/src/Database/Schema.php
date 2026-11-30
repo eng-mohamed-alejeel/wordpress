@@ -5,7 +5,7 @@ defined( 'ABSPATH' ) || exit;
 
 /** Installs versioned operational tables using WordPress dbDelta. */
 final class Schema {
-	public const VERSION = '1.45.0';
+	public const VERSION = '1.47.0';
 
 	public static function table( string $name ): string {
 		global $wpdb;
@@ -329,6 +329,11 @@ final class Schema {
 				created_by bigint(20) unsigned NOT NULL DEFAULT 0,
 				referred_at datetime NULL,
 				stage varchar(32) NOT NULL DEFAULT 'new',
+				outcome varchar(24) NOT NULL DEFAULT 'open',
+				closure_reason_code varchar(32) NOT NULL DEFAULT '',
+				closed_stage varchar(32) NOT NULL DEFAULT '',
+				reopen_count bigint(20) unsigned NOT NULL DEFAULT 0,
+				last_reopened_at datetime NULL,
 				lost_reason text NOT NULL,
 				lost_competitor varchar(190) NOT NULL DEFAULT '',
 				lost_comparative_price bigint(20) unsigned NOT NULL DEFAULT 0,
@@ -354,6 +359,8 @@ final class Schema {
 				KEY claim_expiry (stage,claimed_at,first_contact_at),
 				KEY first_contact (first_contact_at),
 				KEY archive_state (stage,archived_at,closed_at),
+				KEY lifecycle (outcome,stage,closed_at),
+				KEY closure_reason (closure_reason_code),
 				KEY campaign (campaign),
 				KEY duplicate_intake (customer_id,intake_type,requested_car_id,stage),
 				KEY external_lookup (source,external_id),
@@ -393,6 +400,7 @@ final class Schema {
 			) $collate ENGINE=InnoDB",
 			"CREATE TABLE " . self::table( 'reservations' ) . " (
 				id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+				lead_id bigint(20) unsigned NOT NULL DEFAULT 0,
 				vehicle_id bigint(20) unsigned NOT NULL,
 				customer_id bigint(20) unsigned NOT NULL,
 				branch_id bigint(20) unsigned NOT NULL,
@@ -410,6 +418,7 @@ final class Schema {
 				PRIMARY KEY  (id),
 				UNIQUE KEY idempotency_key (idempotency_key),
 				KEY vehicle_status (vehicle_id,status),
+				KEY lead_id (lead_id),
 				KEY expiry (status,expires_at),
 				KEY customer_id (customer_id)
 			) $collate ENGINE=InnoDB",
@@ -772,6 +781,32 @@ final class Schema {
 				if ( $actual && 'NO' === $actual['Null'] && preg_match( '/\Abigint(?:\(\d+\))?\z/i', $actual['Type'] ) ) {
 					$wpdb->query( "ALTER TABLE `$table` MODIFY COLUMN `$column` bigint(20) NULL" );
 				}
+			}
+			// Explicitly repair the opportunity link on legacy reservation tables.
+			// Some dbDelta versions do not add this column when the table predates the contract.
+			$reservation_table = self::table( 'reservations' );
+			$reservation_columns = array_column( $wpdb->get_results( "SHOW FULL COLUMNS FROM `$reservation_table`", ARRAY_A ) ?: array(), null, 'Field' );
+			if ( ! isset( $reservation_columns['lead_id'] ) ) {
+				$wpdb->query( "ALTER TABLE `$reservation_table` ADD COLUMN `lead_id` bigint(20) unsigned NOT NULL DEFAULT 0 AFTER `branch_id`" );
+			}
+			$lead_index_exists = (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM information_schema.STATISTICS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME=%s AND INDEX_NAME='lead_id'", $reservation_table ) );
+			if ( ! $lead_index_exists ) {
+				$wpdb->query( "ALTER TABLE `$reservation_table` ADD KEY `lead_id` (`lead_id`)" );
+			}
+			if ( $wpdb->last_error ) {
+				update_option( 'adc_schema_issues', array( 'reservations:lead_link_repair_failed' ), false );
+				set_transient( 'adc_schema_retry_pending', 1, 300 );
+				delete_option( 'adc_db_version' );
+				return;
+			}
+			// Normalize the legacy two-state stage model into the explicit lifecycle outcome.
+			$lead_table = self::table( 'leads' );
+			$wpdb->query( "UPDATE `$lead_table` SET outcome=CASE WHEN stage='won' THEN 'won' WHEN stage='lost' THEN 'lost' ELSE 'open' END, closure_reason_code=CASE WHEN stage='won' THEN 'won' WHEN stage='lost' AND closure_reason_code='' THEN 'other' ELSE closure_reason_code END WHERE (stage IN ('won','lost') AND outcome='open') OR (stage NOT IN ('won','lost') AND outcome<>'open')" );
+			if ( $wpdb->last_error ) {
+				update_option( 'adc_schema_issues', array( 'leads:lifecycle_normalization_failed' ), false );
+				set_transient( 'adc_schema_retry_pending', 1, 300 );
+				delete_option( 'adc_db_version' );
+				return;
 			}
 			$issues = self::verify();
 			if ( ! $issues && $capture_legacy_quotes && ! \AutoDealership\Pricing\QuoteHistory::backfill() ) {
