@@ -237,6 +237,7 @@ final class Routes {
 				'source'=>array( 'type'=>'string' ), 'consent_marketing'=>array( 'type'=>'boolean' ),
 				'message'=>array( 'type'=>'string', 'maxLength'=>4000 ), 'request_kind'=>array( 'type'=>'string' ),
 				'car_id'=>array( 'type'=>'integer', 'minimum'=>0 ), 'date'=>array( 'type'=>'string' ), 'time'=>array( 'type'=>'string' ),
+				'opportunity_type'=>array( 'type'=>'string', 'enum'=>array( 'general_inquiry', 'sales_opportunity' ) ),
 				'website'=>array( 'type'=>'string' ), 'idempotency_key'=>array( 'type'=>'string', 'maxLength'=>36 ),
 				'external_id'=>array( 'type'=>'string', 'maxLength'=>190 ), 'utm_source'=>array( 'type'=>'string', 'maxLength'=>120 ),
 				'utm_medium'=>array( 'type'=>'string', 'maxLength'=>120 ), 'utm_campaign'=>array( 'type'=>'string', 'maxLength'=>190 ),
@@ -247,7 +248,7 @@ final class Routes {
 			array( 'methods' => 'GET', 'callback' => array( self::class, 'list_leads' ), 'permission_callback' => static fn() => current_user_can( 'adc_view_own_leads' ) || current_user_can( 'adc_view_branch_leads' ) || current_user_can( 'adc_view_marketing_leads' ) || current_user_can( 'manage_options' ), 'args' => array( 'page' => array( 'type' => 'integer', 'minimum' => 1 ), 'per_page' => array( 'type' => 'integer', 'minimum' => 1, 'maximum' => 100 ) ) ),
 		) );
 		self::route( '/leads/(?P<id>\d+)/stage', array(
-			'methods' => 'POST', 'callback' => array( self::class, 'update_lead_stage' ), 'permission_callback' => static fn() => current_user_can( 'adc_manage_own_leads' ) || current_user_can( 'adc_manage_branch_leads' ) || current_user_can( 'manage_options' ), 'args' => array( 'id' => array( 'type' => 'integer', 'required' => true ), 'stage' => array( 'type' => 'string', 'required' => true ), 'reason' => array( 'type' => 'string' ), 'sale_amount' => array( 'type' => 'integer', 'minimum' => 0 ), 'vehicle_id' => array( 'type' => 'integer', 'minimum' => 0 ), 'payment_method' => array( 'type' => 'string', 'maxLength' => 40 ), 'invoice_reference' => array( 'type' => 'string', 'maxLength' => 190 ), 'next_action_at' => array( 'type' => 'string', 'maxLength' => 32 ), 'lost_competitor' => array( 'type' => 'string', 'maxLength' => 190 ), 'lost_comparative_price' => array( 'type' => 'integer', 'minimum' => 0 ), 'closure_reason_code' => array( 'type' => 'string', 'maxLength' => 64 ) ),
+			'methods' => 'POST', 'callback' => array( self::class, 'update_lead_stage' ), 'permission_callback' => static fn() => current_user_can( 'adc_manage_own_leads' ) || current_user_can( 'adc_manage_branch_leads' ) || current_user_can( 'manage_options' ), 'args' => array( 'id' => array( 'type' => 'integer', 'required' => true ), 'revision' => array( 'type' => 'integer', 'minimum' => 0 ), 'stage' => array( 'type' => 'string', 'required' => true ), 'reason' => array( 'type' => 'string' ), 'transition_code' => array( 'type' => 'string', 'maxLength' => 64 ), 'sale_amount' => array( 'type' => 'integer', 'minimum' => 0 ), 'vehicle_id' => array( 'type' => 'integer', 'minimum' => 0 ), 'payment_method' => array( 'type' => 'string', 'maxLength' => 40 ), 'invoice_reference' => array( 'type' => 'string', 'maxLength' => 190 ), 'next_action_at' => array( 'type' => 'string', 'maxLength' => 32 ), 'lost_competitor' => array( 'type' => 'string', 'maxLength' => 190 ), 'lost_comparative_price' => array( 'type' => 'integer', 'minimum' => 0 ), 'closure_reason_code' => array( 'type' => 'string', 'maxLength' => 64 ) ),
 		) );
 		self::route( '/leads/(?P<id>\d+)/first-contact', array(
 			'methods'=>'POST',
@@ -260,6 +261,7 @@ final class Routes {
 				'result'=>array( 'type'=>'string', 'required'=>true, 'maxLength'=>500 ),
 				'notes'=>array( 'type'=>'string', 'required'=>true, 'maxLength'=>4000 ),
 				'next_action_at'=>array( 'type'=>'string' ),
+				'revision'=>array( 'type'=>'integer', 'minimum'=>0 ),
 			),
 		) );
 		self::route( '/leads/(?P<id>\d+)/priority', array(
@@ -393,7 +395,9 @@ final class Routes {
 			sanitize_text_field( (string) $request->get_param( 'next_action_at' ) ),
 			sanitize_text_field( (string) $request->get_param( 'lost_competitor' ) ),
 			absint( $request->get_param( 'lost_comparative_price' ) ),
-			sanitize_key( (string) $request->get_param( 'closure_reason_code' ) )
+			sanitize_key( (string) $request->get_param( 'closure_reason_code' ) ),
+			absint( $request->get_param( 'revision' ) ),
+			sanitize_key( (string) $request->get_param( 'transition_code' ) )
 		) );
 	}
 
@@ -402,7 +406,7 @@ final class Routes {
 	}
 
 	public static function record_first_contact( \WP_REST_Request $request ) {
-		return rest_ensure_response( LeadService::record_first_contact( absint( $request['id'] ), (string) $request['type'], (string) $request['contacted_at'], (string) $request['result'], (string) $request['notes'], (string) $request->get_param( 'next_action_at' ) ) );
+		return rest_ensure_response( LeadService::record_first_contact( absint( $request['id'] ), (string) $request['type'], (string) $request['contacted_at'], (string) $request['result'], (string) $request['notes'], (string) $request->get_param( 'next_action_at' ), absint( $request->get_param( 'revision' ) ) ) );
 	}
 
 	public static function release_lead_assignment( \WP_REST_Request $request ) {

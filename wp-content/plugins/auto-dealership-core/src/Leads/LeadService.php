@@ -11,6 +11,7 @@ defined( 'ABSPATH' ) || exit;
 final class LeadService {
 	private const SOURCES = array( 'website', 'whatsapp', 'phone', 'walk_in', 'instagram', 'tiktok', 'snapchat', 'google', 'referral', 'campaign', 'other' );
 	private const INTAKE_TYPES = array( 'contact', 'finance', 'finance_request', 'price_request', 'offer_request', 'test_drive', 'purchase', 'message', 'booking', 'marketing' );
+	private const OPPORTUNITY_TYPES = array( 'general_inquiry', 'sales_opportunity' );
 	/** Stable closure codes keep reporting independent from free-text loss notes. */
 	private const CLOSURE_REASONS = array(
 		'competitor_price', 'competitor_product', 'customer_declined', 'financing_rejected',
@@ -43,6 +44,102 @@ final class LeadService {
 
 	public static function stage_keys(): array {
 		return self::STAGE_TRANSITIONS;
+	}
+
+	public static function stage_labels(): array {
+		$labels = array();
+		foreach ( array_keys( self::STAGE_TRANSITIONS ) as $stage ) {
+			$labels[ $stage ] = \AutoDealership\Core\Localization::label( $stage );
+		}
+		return $labels;
+	}
+
+	/** Structured quick choices for each non-terminal CRM transition. */
+	public static function transition_forms(): array {
+		return array(
+			'qualified' => array(
+				'title' => __( 'تأهيل الفرصة', 'auto-dealership-core' ),
+				'description' => __( 'اختر أقرب وصف لحالة العميل الحالية.', 'auto-dealership-core' ),
+				'option_label' => __( 'نتيجة التأهيل', 'auto-dealership-core' ),
+				'follow_up' => true,
+				'options' => array(
+					'interested' => __( 'مهتم وجاد', 'auto-dealership-core' ),
+					'needs_comparison' => __( 'يحتاج مقارنة بين الخيارات', 'auto-dealership-core' ),
+					'budget_review' => __( 'يحتاج مراجعة الميزانية', 'auto-dealership-core' ),
+					'not_ready' => __( 'غير جاهز حاليًا', 'auto-dealership-core' ),
+				),
+			),
+			'quotation' => array(
+				'title' => __( 'متابعة عرض السعر', 'auto-dealership-core' ),
+				'description' => __( 'حدد حالة عرض السعر قبل نقل الفرصة.', 'auto-dealership-core' ),
+				'option_label' => __( 'حالة العرض', 'auto-dealership-core' ),
+				'follow_up' => true,
+				'options' => array(
+					'quote_requested' => __( 'تم طلب عرض السعر', 'auto-dealership-core' ),
+					'quote_sent' => __( 'تم إرسال عرض السعر', 'auto-dealership-core' ),
+					'quote_review' => __( 'العميل يراجع العرض', 'auto-dealership-core' ),
+				),
+			),
+			'finance' => array(
+				'title' => __( 'متابعة التمويل', 'auto-dealership-core' ),
+				'description' => __( 'حدد حالة طلب التمويل أو المستندات المطلوبة.', 'auto-dealership-core' ),
+				'option_label' => __( 'حالة التمويل', 'auto-dealership-core' ),
+				'follow_up' => true,
+				'options' => array(
+					'finance_requested' => __( 'تم تقديم طلب التمويل', 'auto-dealership-core' ),
+					'finance_documents' => __( 'بانتظار المستندات', 'auto-dealership-core' ),
+					'finance_preapproved' => __( 'قبول مبدئي', 'auto-dealership-core' ),
+					'finance_rejected' => __( 'تم رفض التمويل', 'auto-dealership-core' ),
+				),
+			),
+			'negotiation' => array(
+				'title' => __( 'متابعة التفاوض', 'auto-dealership-core' ),
+				'description' => __( 'سجل نتيجة التفاوض والخطوة التالية.', 'auto-dealership-core' ),
+				'option_label' => __( 'نتيجة التفاوض', 'auto-dealership-core' ),
+				'follow_up' => true,
+				'options' => array(
+					'offer_sent' => __( 'تم إرسال العرض النهائي', 'auto-dealership-core' ),
+					'price_objection' => __( 'اعتراض على السعر', 'auto-dealership-core' ),
+					'awaiting_decision' => __( 'بانتظار قرار العميل', 'auto-dealership-core' ),
+					'terms_agreed' => __( 'تم الاتفاق على الشروط', 'auto-dealership-core' ),
+				),
+			),
+			'reserved' => array(
+				'title' => __( 'متابعة الحجز', 'auto-dealership-core' ),
+				'description' => __( 'حدد حالة الحجز والعربون المسجل.', 'auto-dealership-core' ),
+				'option_label' => __( 'حالة الحجز', 'auto-dealership-core' ),
+				'follow_up' => true,
+				'options' => array(
+					'reservation_requested' => __( 'تم طلب الحجز', 'auto-dealership-core' ),
+					'deposit_pending' => __( 'العربون بانتظار التحقق', 'auto-dealership-core' ),
+					'deposit_received' => __( 'تم استلام العربون', 'auto-dealership-core' ),
+				),
+			),
+		);
+	}
+
+	public static function revision( int $lead_id ): int {
+		global $wpdb;
+		if ( $lead_id < 1 ) { return 0; }
+		return (int) $wpdb->get_var( $wpdb->prepare( 'SELECT revision FROM ' . Schema::table( 'leads' ) . ' WHERE id=%d LIMIT 1', $lead_id ) );
+	}
+
+	/** Canonical server-side policy consumed by every CRM entry point. */
+	public static function transition_policy(): array {
+		return array(
+			'transitions' => self::STAGE_TRANSITIONS,
+			'closure_reasons' => array_keys( self::closure_reason_options() ),
+			'pre_contact_closure_reasons' => self::PRE_CONTACT_CLOSURE_REASONS,
+			'requires_first_contact' => array( 'contacted', 'qualified', 'quotation', 'finance', 'negotiation', 'reserved', 'won' ),
+			'requires_vehicle' => array( 'quotation', 'reserved', 'won' ),
+		);
+	}
+
+	public static function opportunity_types(): array {
+		return array(
+			'general_inquiry' => __( 'استفسار عام', 'auto-dealership-core' ),
+			'sales_opportunity' => __( 'فرصة بيع مرتبطة بسيارة', 'auto-dealership-core' ),
+		);
 	}
 
 	public static function closure_reason_options(): array {
@@ -135,6 +232,7 @@ final class LeadService {
 			sanitize_textarea_field( (string) ( $campaign['notes'] ?? '' ) ),
 		) ) ) );
 		$input['request_kind'] = 'marketing';
+		$input['opportunity_type'] = $vehicle_id ? 'sales_opportunity' : 'general_inquiry';
 		return self::create_public( $input, null, $notes, '', $campaign );
 	}
 
@@ -373,6 +471,17 @@ final class LeadService {
 		if ( ! $requested_car_id && $referral_context && ! empty( $referral_context['link']['asset_type'] ) && 'car' === $referral_context['link']['asset_type'] ) {
 			$requested_car_id = absint( $referral_context['link']['asset_id'] );
 		}
+		if ( ! $requested_car_id && $referral_context && ! empty( $referral_context['link']['asset_type'] ) && 'offer' === $referral_context['link']['asset_type'] ) {
+			$offer_car_id = absint( get_post_meta( (int) $referral_context['link']['asset_id'], '_offer_car_id', true ) );
+			if ( $offer_car_id > 0 ) { $requested_car_id = $offer_car_id; }
+		}
+		$opportunity_type = sanitize_key( (string) ( $input['opportunity_type'] ?? '' ) );
+		if ( ! in_array( $opportunity_type, self::OPPORTUNITY_TYPES, true ) ) {
+			$opportunity_type = $requested_car_id ? 'sales_opportunity' : 'general_inquiry';
+		}
+		if ( 'sales_opportunity' === $opportunity_type && ! $requested_car_id ) {
+			return new \WP_Error( 'adc_sales_vehicle_required', __( 'يجب اختيار السيارة قبل إنشاء فرصة بيع. يمكنك إنشاء استفسار عام إذا لم يحدد العميل سيارة.', 'auto-dealership-core' ), array( 'status'=>400 ) );
+		}
 		if ( ! $branch_id && $requested_car_id ) {
 			$branch_id = (int) $wpdb->get_var( $wpdb->prepare( 'SELECT branch_id FROM ' . Schema::table( 'vehicles' ) . ' WHERE public_post_id=%d ORDER BY id ASC LIMIT 1', $requested_car_id ) );
 		}
@@ -421,7 +530,7 @@ final class LeadService {
 		// while reusing the locked customer account; guest intake uses short-window
 		// deduplication to absorb repeated submissions.
 		$dedupe_enabled = ! $marketing && ! empty( $input['public_intake'] ) && !( $compatibility_type && get_current_user_id() );
-		$payload_hash = $request_key ? hash_hmac( 'sha256', wp_json_encode( array( $identity, $branch_id, $legacy_ref, $initial_activity_notes, $compatibility_type, $input['request_kind'] ?? '', $requested_car_id, $input['date'] ?? '', $input['time'] ?? '', $external_id, $utm_source, $utm_medium, $utm_content, $landing_page, $referrer_url, $marketing ) ), wp_salt( 'auth' ) ) : null;
+		$payload_hash = $request_key ? hash_hmac( 'sha256', wp_json_encode( array( $identity, $branch_id, $legacy_ref, $initial_activity_notes, $compatibility_type, $input['request_kind'] ?? '', $opportunity_type, $requested_car_id, $input['date'] ?? '', $input['time'] ?? '', $external_id, $utm_source, $utm_medium, $utm_content, $landing_page, $referrer_url, $marketing ) ), wp_salt( 'auth' ) ) : null;
 		if ( $request_key ) {
 			$replay = self::intake_replay( $request_key, $payload_hash, $compatibility_type );
 			if ( null !== $replay ) { return $replay; }
@@ -508,8 +617,11 @@ final class LeadService {
 		}
 		$legacy_type = isset( $legacy_ref['type'] ) && in_array( $legacy_ref['type'], array( 'message', 'booking' ), true ) ? $legacy_ref['type'] : null;
 		$legacy_id = $legacy_type && ! empty( $legacy_ref['id'] ) ? absint( $legacy_ref['id'] ) : null;
-		$lead_data = array( 'customer_id'=>$customer_id, 'branch_id'=>$branch_id, 'owner_user_id'=>$assignment['owner_user_id'], 'source'=>$source, 'intake_type'=>$intake_type, 'requested_car_id'=>$requested_car_id, 'external_id'=>$external_id, 'utm_source'=>$utm_source, 'utm_medium'=>$utm_medium, 'utm_content'=>$utm_content, 'landing_page'=>$landing_page, 'referrer_url'=>$referrer_url, 'stage'=>$assignment['stage'], 'outcome'=>'open', 'closure_reason_code'=>'', 'closed_stage'=>'', 'reopen_count'=>0, 'lost_reason'=>'', 'legacy_request_type'=>$legacy_type, 'legacy_request_id'=>$legacy_id, 'claimed_at'=>$assignment['claimed_at'], 'created_at'=>$now, 'updated_at'=>$now, 'public_request_key'=>$request_key, 'public_payload_hash'=>$payload_hash );
-		$lead_formats = array( '%d', '%d', '%d', '%s', '%s', '%d', '%s', '%s', '%s', '%s', '%s', '%s', '%s', '%s', '%s', '%s', '%d', '%s', '%s', '%s', '%s', '%s', '%s', '%s', '%s', '%s' );
+		$lead_data = array( 'customer_id'=>$customer_id, 'branch_id'=>$branch_id, 'owner_user_id'=>$assignment['owner_user_id'], 'source'=>$source, 'intake_type'=>$intake_type, 'opportunity_type'=>$opportunity_type, 'requested_car_id'=>$requested_car_id, 'external_id'=>$external_id, 'utm_source'=>$utm_source, 'utm_medium'=>$utm_medium, 'utm_content'=>$utm_content, 'landing_page'=>$landing_page, 'referrer_url'=>$referrer_url, 'stage'=>$assignment['stage'], 'outcome'=>'open', 'closure_reason_code'=>'', 'closed_stage'=>'', 'reopen_count'=>0, 'lost_reason'=>'', 'legacy_request_type'=>$legacy_type, 'legacy_request_id'=>$legacy_id, 'claimed_at'=>$assignment['claimed_at'], 'revision'=>1, 'created_at'=>$now, 'updated_at'=>$now, 'public_request_key'=>$request_key, 'public_payload_hash'=>$payload_hash );
+		$lead_formats = array();
+		foreach ( array_keys( $lead_data ) as $lead_field ) {
+			$lead_formats[] = in_array( $lead_field, array( 'customer_id', 'branch_id', 'owner_user_id', 'requested_car_id', 'reopen_count', 'legacy_request_id', 'revision' ), true ) ? '%d' : '%s';
+		}
 		if ( $marketing ) {
 			$lead_data = array_merge( $lead_data, array( 'campaign'=>$campaign, 'platform'=>$platform, 'ad_url'=>$ad_url, 'consent_marketing'=>1, 'created_by'=>$created_by, 'referred_at'=>$referred_at ) );
 			$lead_formats = array_merge( $lead_formats, array( '%s', '%s', '%s', '%d', '%d', '%s' ) );
@@ -719,7 +831,7 @@ final class LeadService {
 		}
 		$args[] = $per_page;
 		$args[] = ( $page - 1 ) * $per_page;
-		$sql = 'SELECT l.id,l.customer_id,l.branch_id,l.owner_user_id,l.source,CASE WHEN l.owner_user_id=0 AND l.stage="new" THEN "" ELSE l.intake_type END intake_type,CASE WHEN l.owner_user_id=0 AND l.stage="new" THEN "" ELSE l.campaign END campaign,CASE WHEN l.owner_user_id=0 AND l.stage="new" THEN "" ELSE l.platform END platform,CASE WHEN l.owner_user_id=0 AND l.stage="new" THEN 0 ELSE l.created_by END created_by,l.referred_at,l.requested_car_id,COALESCE((SELECT rv.id FROM ' . Schema::table( 'vehicles' ) . ' rv WHERE rv.public_post_id=l.requested_car_id ORDER BY rv.id ASC LIMIT 1),0) requested_vehicle_id,COALESCE((SELECT CONCAT(rv.stock_number," — ",rv.brand," ",rv.model," ",rv.model_year) FROM ' . Schema::table( 'vehicles' ) . ' rv WHERE rv.public_post_id=l.requested_car_id ORDER BY rv.id ASC LIMIT 1),"") requested_vehicle_label,COALESCE((SELECT s.vehicle_id FROM ' . Schema::table( 'sales' ) . ' s WHERE s.lead_id=l.id AND s.status NOT IN ("cancelled","rejected","void","returned","paid_sale_returned") ORDER BY s.id DESC LIMIT 1),0) actual_vehicle_id,l.stage,l.outcome,l.closure_reason_code,l.closed_stage,l.reopen_count,l.next_action_at,l.claimed_at,l.first_contact_at,l.priority,l.created_at,c.full_name,c.mobile,CASE WHEN l.owner_user_id=0 AND l.stage="new" THEN "" ELSE c.email END email,CASE WHEN l.owner_user_id=0 AND l.stage="new" THEN "" ELSE c.city END city FROM ' . $lead_table . ' l INNER JOIN ' . $customer_table . ' c ON c.id=l.customer_id' . $where . ' ORDER BY FIELD(l.priority,"urgent","high","normal","low"),l.created_at ASC LIMIT %d OFFSET %d';
+		$sql = 'SELECT l.id,l.customer_id,l.branch_id,l.owner_user_id,l.source,CASE WHEN l.owner_user_id=0 AND l.stage="new" THEN "" ELSE l.intake_type END intake_type,CASE WHEN l.owner_user_id=0 AND l.stage="new" THEN "" ELSE l.campaign END campaign,CASE WHEN l.owner_user_id=0 AND l.stage="new" THEN "" ELSE l.platform END platform,CASE WHEN l.owner_user_id=0 AND l.stage="new" THEN 0 ELSE l.created_by END created_by,l.referred_at,l.requested_car_id,l.revision,COALESCE((SELECT rv.id FROM ' . Schema::table( 'vehicles' ) . ' rv WHERE rv.public_post_id=l.requested_car_id ORDER BY rv.id ASC LIMIT 1),0) requested_vehicle_id,COALESCE((SELECT CONCAT(rv.stock_number," — ",rv.brand," ",rv.model," ",rv.model_year) FROM ' . Schema::table( 'vehicles' ) . ' rv WHERE rv.public_post_id=l.requested_car_id ORDER BY rv.id ASC LIMIT 1),"") requested_vehicle_label,COALESCE((SELECT s.vehicle_id FROM ' . Schema::table( 'sales' ) . ' s WHERE s.lead_id=l.id AND s.status NOT IN ("cancelled","rejected","void","returned","paid_sale_returned") ORDER BY s.id DESC LIMIT 1),0) actual_vehicle_id,l.stage,l.outcome,l.closure_reason_code,l.closed_stage,l.reopen_count,l.next_action_at,l.claimed_at,l.first_contact_at,l.priority,l.created_at,c.full_name,c.mobile,CASE WHEN l.owner_user_id=0 AND l.stage="new" THEN "" ELSE c.email END email,CASE WHEN l.owner_user_id=0 AND l.stage="new" THEN "" ELSE c.city END city FROM ' . $lead_table . ' l INNER JOIN ' . $customer_table . ' c ON c.id=l.customer_id' . $where . ' ORDER BY FIELD(l.priority,"urgent","high","normal","low"),l.created_at ASC LIMIT %d OFFSET %d';
 		return $wpdb->get_results( $wpdb->prepare( $sql, $args ), ARRAY_A ) ?: array();
 	}
 
@@ -814,7 +926,7 @@ final class LeadService {
 		self::append_marketing_visibility_scope( $scope, $args );
 		if ( ! current_user_can( 'adc_view_marketing_leads' ) && ! current_user_can( 'manage_options' ) && ! current_user_can( 'adc_view_branch_leads' ) ) { $scope .= " AND (l.owner_user_id=%d OR (l.owner_user_id=0 AND l.stage='new'))"; $args[] = get_current_user_id(); }
 		$args[] = $lead_id;
-				$row = $wpdb->get_row( $wpdb->prepare( 'SELECT l.id,l.customer_id,l.branch_id,l.owner_user_id,l.source,CASE WHEN l.owner_user_id=0 AND l.stage="new" THEN "" ELSE l.intake_type END intake_type,CASE WHEN l.owner_user_id=0 AND l.stage="new" THEN "" ELSE l.external_id END external_id,CASE WHEN l.owner_user_id=0 AND l.stage="new" THEN "" ELSE l.utm_source END utm_source,CASE WHEN l.owner_user_id=0 AND l.stage="new" THEN "" ELSE l.utm_medium END utm_medium,CASE WHEN l.owner_user_id=0 AND l.stage="new" THEN "" ELSE l.utm_content END utm_content,CASE WHEN l.owner_user_id=0 AND l.stage="new" THEN "" ELSE l.landing_page END landing_page,CASE WHEN l.owner_user_id=0 AND l.stage="new" THEN "" ELSE l.referrer_url END referrer_url,CASE WHEN l.owner_user_id=0 AND l.stage="new" THEN "" ELSE l.campaign END campaign,CASE WHEN l.owner_user_id=0 AND l.stage="new" THEN "" ELSE l.platform END platform,CASE WHEN l.owner_user_id=0 AND l.stage="new" THEN 0 ELSE l.created_by END created_by,l.referred_at,l.requested_car_id,COALESCE((SELECT rv.id FROM ' . Schema::table( 'vehicles' ) . ' rv WHERE rv.public_post_id=l.requested_car_id ORDER BY rv.id ASC LIMIT 1),0) requested_vehicle_id,COALESCE((SELECT CONCAT(rv.stock_number," — ",rv.brand," ",rv.model," ",rv.model_year) FROM ' . Schema::table( 'vehicles' ) . ' rv WHERE rv.public_post_id=l.requested_car_id ORDER BY rv.id ASC LIMIT 1),"") requested_vehicle_label,COALESCE((SELECT s.vehicle_id FROM ' . Schema::table( 'sales' ) . ' s WHERE s.lead_id=l.id AND s.status NOT IN ("cancelled","rejected","void","returned","paid_sale_returned") ORDER BY s.id DESC LIMIT 1),0) actual_vehicle_id,l.stage,l.next_action_at,l.claimed_at,l.first_contact_at,l.priority,l.created_at,l.updated_at,c.full_name,c.mobile,CASE WHEN l.owner_user_id=0 AND l.stage="new" THEN "" ELSE c.email END email,CASE WHEN l.owner_user_id=0 AND l.stage="new" THEN "" ELSE c.city END city FROM ' . Schema::table( 'leads' ) . ' l INNER JOIN ' . Schema::table( 'customers' ) . ' c ON c.id=l.customer_id WHERE ' . $scope . ' AND l.id=%d', $args ), ARRAY_A );
+				$row = $wpdb->get_row( $wpdb->prepare( 'SELECT l.id,l.customer_id,l.branch_id,l.owner_user_id,l.source,CASE WHEN l.owner_user_id=0 AND l.stage="new" THEN "" ELSE l.intake_type END intake_type,CASE WHEN l.owner_user_id=0 AND l.stage="new" THEN "" ELSE l.external_id END external_id,CASE WHEN l.owner_user_id=0 AND l.stage="new" THEN "" ELSE l.utm_source END utm_source,CASE WHEN l.owner_user_id=0 AND l.stage="new" THEN "" ELSE l.utm_medium END utm_medium,CASE WHEN l.owner_user_id=0 AND l.stage="new" THEN "" ELSE l.utm_content END utm_content,CASE WHEN l.owner_user_id=0 AND l.stage="new" THEN "" ELSE l.landing_page END landing_page,CASE WHEN l.owner_user_id=0 AND l.stage="new" THEN "" ELSE l.referrer_url END referrer_url,CASE WHEN l.owner_user_id=0 AND l.stage="new" THEN "" ELSE l.campaign END campaign,CASE WHEN l.owner_user_id=0 AND l.stage="new" THEN "" ELSE l.platform END platform,CASE WHEN l.owner_user_id=0 AND l.stage="new" THEN 0 ELSE l.created_by END created_by,l.referred_at,l.requested_car_id,l.revision,COALESCE((SELECT rv.id FROM ' . Schema::table( 'vehicles' ) . ' rv WHERE rv.public_post_id=l.requested_car_id ORDER BY rv.id ASC LIMIT 1),0) requested_vehicle_id,COALESCE((SELECT CONCAT(rv.stock_number," — ",rv.brand," ",rv.model," ",rv.model_year) FROM ' . Schema::table( 'vehicles' ) . ' rv WHERE rv.public_post_id=l.requested_car_id ORDER BY rv.id ASC LIMIT 1),"") requested_vehicle_label,COALESCE((SELECT s.vehicle_id FROM ' . Schema::table( 'sales' ) . ' s WHERE s.lead_id=l.id AND s.status NOT IN ("cancelled","rejected","void","returned","paid_sale_returned") ORDER BY s.id DESC LIMIT 1),0) actual_vehicle_id,l.stage,l.next_action_at,l.claimed_at,l.first_contact_at,l.priority,l.created_at,l.updated_at,c.full_name,c.mobile,CASE WHEN l.owner_user_id=0 AND l.stage="new" THEN "" ELSE c.email END email,CASE WHEN l.owner_user_id=0 AND l.stage="new" THEN "" ELSE c.city END city FROM ' . Schema::table( 'leads' ) . ' l INNER JOIN ' . Schema::table( 'customers' ) . ' c ON c.id=l.customer_id WHERE ' . $scope . ' AND l.id=%d', $args ), ARRAY_A );
 		return $row ?: new \WP_Error( 'adc_lead_not_found', __( 'الفرصة غير موجودة أو لا تملك صلاحية الوصول إليها.', 'auto-dealership-core' ), array( 'status'=>404 ) );
 	}
 
@@ -847,7 +959,7 @@ final class LeadService {
 	}
 
 	/** Records the first real customer contact and advances the lead atomically. */
-	public static function record_first_contact( int $lead_id, string $type, string $contacted_at, string $result, string $notes, string $next_action_at = '' ) {
+	public static function record_first_contact( int $lead_id, string $type, string $contacted_at, string $result, string $notes, string $next_action_at = '', int $revision = 0 ) {
 		global $wpdb;
 		$type = sanitize_key( $type );
 		$result = sanitize_textarea_field( $result );
@@ -872,10 +984,14 @@ final class LeadService {
 			return new \WP_Error( 'adc_transaction_failed', __( 'تعذر بدء العملية.', 'auto-dealership-core' ), array( 'status' => 500 ) );
 		}
 		$lead_table = Schema::table( 'leads' );
-		$lead = $wpdb->get_row( $wpdb->prepare( "SELECT id,branch_id,owner_user_id,stage,first_contact_at FROM $lead_table WHERE id=%d FOR UPDATE", $lead_id ), ARRAY_A );
+		$lead = $wpdb->get_row( $wpdb->prepare( "SELECT id,branch_id,owner_user_id,stage,first_contact_at,revision FROM $lead_table WHERE id=%d FOR UPDATE", $lead_id ), ARRAY_A );
 		if ( ! $lead || 'assigned' !== $lead['stage'] || ! BranchScope::can_manage_lead( $lead ) ) {
 			$wpdb->query( 'ROLLBACK' );
 			return new \WP_Error( 'adc_lead_not_found', __( 'الفرصة غير موجودة أو لا تملك صلاحية الوصول إليها.', 'auto-dealership-core' ), array( 'status' => 404 ) );
+		}
+		if ( $revision > 0 && $revision !== (int) $lead['revision'] ) {
+			$wpdb->query( 'ROLLBACK' );
+			return new \WP_Error( 'adc_lead_stale', __( 'تغيرت الفرصة في نافذة أخرى. أعد تحميلها قبل المتابعة.', 'auto-dealership-core' ), array( 'status' => 409 ) );
 		}
 		if ( null !== $lead['first_contact_at'] ) {
 			$wpdb->query( 'ROLLBACK' );
@@ -891,9 +1007,9 @@ final class LeadService {
 		$activity_id = (int) $wpdb->insert_id;
 		$updated = 1 === $inserted ? $wpdb->update(
 			$lead_table,
-			array( 'stage'=>'contacted', 'first_contact_at'=>$occurred_at, 'first_contact_activity_id'=>$activity_id, 'next_action_at'=>$due, 'updated_at'=>$now ),
+			array( 'stage'=>'contacted', 'first_contact_at'=>$occurred_at, 'first_contact_activity_id'=>$activity_id, 'next_action_at'=>$due, 'revision'=>(int) $lead['revision'] + 1, 'updated_at'=>$now ),
 			array( 'id'=>$lead_id, 'stage'=>'assigned', 'first_contact_at'=>null ),
-			array( '%s', '%s', '%d', '%s', '%s' ),
+			array( '%s', '%s', '%d', '%s', '%d', '%s' ),
 			array( '%d', '%s', '%s' )
 		) : false;
 		$history = 1 === $updated && self::record_stage_transition( $lead_id, (int) $lead['branch_id'], (int) $lead['owner_user_id'], get_current_user_id(), 'assigned', 'contacted', $now );
@@ -901,10 +1017,10 @@ final class LeadService {
 			$wpdb->query( 'ROLLBACK' );
 			return new \WP_Error( 'adc_first_contact_failed', __( 'تعذر حفظ سجل التواصل الأول.', 'auto-dealership-core' ), array( 'status' => 500 ) );
 		}
-		return array( 'id'=>$lead_id, 'stage'=>'contacted', 'activity_id'=>$activity_id, 'first_contact_at'=>$occurred_at );
+		return array( 'id'=>$lead_id, 'stage'=>'contacted', 'activity_id'=>$activity_id, 'first_contact_at'=>$occurred_at, 'revision'=>(int) $lead['revision'] + 1 );
 	}
 
-	public static function update_stage( int $lead_id, string $to, string $reason = '', int $sale_amount = 0, int $vehicle_id = 0, string $payment_method = '', string $invoice_reference = '', string $next_action_at = '', string $lost_competitor = '', int $lost_comparative_price = 0, string $closure_reason_code = '' ) {
+	public static function update_stage( int $lead_id, string $to, string $reason = '', int $sale_amount = 0, int $vehicle_id = 0, string $payment_method = '', string $invoice_reference = '', string $next_action_at = '', string $lost_competitor = '', int $lost_comparative_price = 0, string $closure_reason_code = '', int $revision = 0, string $transition_code = '' ) {
 		global $wpdb;
 		$user_id = get_current_user_id();
 		$to = sanitize_key( $to );
@@ -919,20 +1035,39 @@ final class LeadService {
 			return new \WP_Error( 'adc_transaction_failed', __( 'تعذر بدء العملية.', 'auto-dealership-core' ), array( 'status' => 500 ) );
 		}
 		$table = Schema::table( 'leads' );
-		$lead = $wpdb->get_row( $wpdb->prepare( "SELECT id,customer_id,branch_id,owner_user_id,stage,outcome,closure_reason_code,closed_stage,reopen_count,first_contact_at,lost_reason,legacy_request_type,legacy_request_id,requested_car_id FROM $table WHERE id = %d FOR UPDATE", $lead_id ), ARRAY_A );
+		$lead = $wpdb->get_row( $wpdb->prepare( "SELECT id,customer_id,branch_id,owner_user_id,stage,outcome,closure_reason_code,closed_stage,reopen_count,first_contact_at,lost_reason,legacy_request_type,legacy_request_id,requested_car_id,final_vehicle_id,revision,opportunity_type FROM $table WHERE id = %d FOR UPDATE", $lead_id ), ARRAY_A );
 		if ( ! $lead || ! BranchScope::can_manage_lead( $lead ) ) {
 			$wpdb->query( 'ROLLBACK' );
 			return new \WP_Error( 'adc_lead_not_found', __( 'الفرصة غير موجودة أو لا تملك صلاحية الوصول إليها.', 'auto-dealership-core' ), array( 'status' => 404 ) );
 		}
+		if ( $revision > 0 && $revision !== (int) $lead['revision'] ) {
+			$wpdb->query( 'ROLLBACK' );
+			return new \WP_Error( 'adc_lead_stale', __( 'تغيرت الفرصة في نافذة أخرى. أعد تحميلها قبل المتابعة.', 'auto-dealership-core' ), array( 'status' => 409 ) );
+		}
 		$vehicle_id = absint( $vehicle_id );
 		$payment_method = sanitize_key( $payment_method );
 		$invoice_reference = sanitize_text_field( $invoice_reference );
+		$transition_code = sanitize_key( $transition_code );
 		$lost_competitor = sanitize_text_field( $lost_competitor );
 		$lost_comparative_price = absint( $lost_comparative_price );
 		$closure_reason_code = self::normalize_closure_reason( $closure_reason_code );
+		$transition_forms = self::transition_forms();
+		if ( $transition_code && ( ! isset( $transition_forms[ $to ]['options'][ $transition_code ] ) ) ) {
+			$wpdb->query( 'ROLLBACK' );
+			return new \WP_Error( 'adc_invalid_transition_choice', __( 'الخيار المحدد غير متوافق مع المرحلة المطلوبة.', 'auto-dealership-core' ), array( 'status' => 400 ) );
+		}
 		if ( 'lost' === $to && ! $closure_reason_code && preg_match( '/\A\[([a-z_]+)\]/', $reason, $match ) ) { $closure_reason_code = self::normalize_closure_reason( $match[1] ); }
 		if ( 'lost' === $to && ! $closure_reason_code ) { $closure_reason_code = 'other'; }
 		$recontact_at = null;
+		$next_action_timestamp = null;
+		if ( ! in_array( $to, array( 'lost', 'won' ), true ) && '' !== trim( $next_action_at ) ) {
+			$next_action_timestamp = self::input_datetime_to_utc( $next_action_at, true );
+			if ( false === $next_action_timestamp || null === $next_action_timestamp ) {
+				$wpdb->query( 'ROLLBACK' );
+				return new \WP_Error( 'adc_invalid_follow_up_date', __( 'يجب أن يكون موعد المتابعة في المستقبل.', 'auto-dealership-core' ), array( 'status' => 400 ) );
+			}
+			$next_action_timestamp = gmdate( 'Y-m-d H:i:s', $next_action_timestamp );
+		}
 		if ( 'lost' === $to && '' !== trim( $next_action_at ) ) {
 			$recontact_timestamp = self::input_datetime_to_utc( $next_action_at, true );
 			if ( false === $recontact_timestamp || null === $recontact_timestamp ) {
@@ -957,6 +1092,10 @@ final class LeadService {
 		if ( in_array( $to, array( 'contacted', 'qualified', 'quotation', 'finance', 'negotiation', 'reserved', 'won' ), true ) && empty( $lead['first_contact_at'] ) ) {
 			$wpdb->query( 'ROLLBACK' );
 			return new \WP_Error( 'adc_first_contact_required', __( 'سجل أول تواصل فعلي قبل الانتقال إلى هذه المرحلة.', 'auto-dealership-core' ), array( 'status' => 409 ) );
+		}
+		if ( in_array( $to, array( 'quotation', 'reserved', 'won' ), true ) && 'sales_opportunity' === (string) $lead['opportunity_type'] && empty( $lead['requested_car_id'] ) ) {
+			$wpdb->query( 'ROLLBACK' );
+			return new \WP_Error( 'adc_opportunity_vehicle_required', __( 'يجب ربط فرصة البيع بسيارة قبل الوصول إلى هذه المرحلة.', 'auto-dealership-core' ), array( 'status' => 409 ) );
 		}
 		if ( 'new' === $to && 'lost' === $from && ( '' === $reason || ( ! current_user_can( 'adc_manage_branch_leads' ) && ! current_user_can( 'manage_options' ) ) ) ) {
 			$wpdb->query( 'ROLLBACK' );
@@ -986,6 +1125,7 @@ final class LeadService {
 				$wpdb->query( 'ROLLBACK' );
 				return new \WP_Error( 'adc_sale_vehicle_required', __( 'اختر مركبة متاحة من مخزون فرع الفرصة.', 'auto-dealership-core' ), array( 'status' => 409 ) );
 			}
+			$previous_vehicle_id = (int) $lead['final_vehicle_id'];
 			$active_reservation = $wpdb->get_row( $wpdb->prepare( "SELECT id,customer_id,deposit_amount,payment_reference FROM " . Schema::table( 'reservations' ) . " WHERE vehicle_id=%d AND status='confirmed' ORDER BY id DESC LIMIT 1 FOR UPDATE", $vehicle_id ), ARRAY_A );
 			if ( ( 'reserved' === $vehicle['status'] && ! $active_reservation ) || ( $active_reservation && (int) $active_reservation['customer_id'] !== (int) $lead['customer_id'] ) ) {
 				$wpdb->query( 'ROLLBACK' );
@@ -1005,14 +1145,17 @@ final class LeadService {
 			if ( 1 !== $vehicle_changed || false === $movement || 1 !== $sale ) { $wpdb->query( 'ROLLBACK' ); return new \WP_Error( 'adc_sale_creation_failed', __( 'تعذر إنشاء سجل البيع وتحديث المخزون.', 'auto-dealership-core' ), array( 'status'=>500 ) ); }
 		}
 		$now = current_time( 'mysql', true );
-		$changes = array( 'stage'=>$to, 'updated_at'=>$now );
-		$formats = array( '%s', '%s' );
+		$changes = array( 'stage'=>$to, 'revision'=>(int) $lead['revision'] + 1, 'updated_at'=>$now );
+		$formats = array( '%s', '%d', '%s' );
 		if ( 'lost' === $to ) { $changes['outcome'] = $closure_reason_code; $formats[] = '%s'; $changes['closure_reason_code'] = $closure_reason_code; $formats[] = '%s'; $changes['closed_stage'] = $from; $formats[] = '%s'; $changes['lost_reason'] = $reason; $formats[] = '%s'; $changes['lost_competitor'] = $lost_competitor; $formats[] = '%s'; $changes['lost_comparative_price'] = $lost_comparative_price; $formats[] = '%d'; $changes['next_action_at'] = $recontact_at; $formats[] = '%s'; }
 		if ( 'won' === $to ) { $changes['outcome'] = 'won'; $formats[] = '%s'; $changes['closure_reason_code'] = 'won'; $formats[] = '%s'; $changes['closed_stage'] = $from; $formats[] = '%s'; }
 		if ( 'won' === $to && empty( $lead['requested_car_id'] ) && ! empty( $vehicle['public_post_id'] ) ) { $changes['requested_car_id'] = (int) $vehicle['public_post_id']; $formats[] = '%d'; }
 		if ( in_array( $to, array( 'won', 'lost' ), true ) ) { $changes['closed_at'] = $now; $formats[] = '%s'; }
 		if ( 'won' === $to ) { $changes['next_action_at'] = null; $formats[] = '%s'; }
+		if ( null !== $next_action_timestamp && 'won' !== $to ) { $changes['next_action_at'] = $next_action_timestamp; $formats[] = '%s'; }
 		if ( 'won' === $to ) { $changes['sale_amount'] = max( 0, $sale_amount ); $formats[] = '%d'; }
+		if ( 'won' === $to ) { $changes['final_vehicle_id'] = (int) $vehicle_id; $formats[] = '%d'; }
+		if ( 'won' === $to && (int) ( $previous_vehicle_id ?? 0 ) !== (int) $vehicle_id ) { $changes['vehicle_changed_by'] = $user_id; $formats[] = '%d'; $changes['vehicle_changed_at'] = $now; $formats[] = '%s'; $changes['vehicle_change_reason'] = $reason ?: 'Vehicle selected when the opportunity was won.'; $formats[] = '%s'; }
 		if ( 'new' === $to ) { $changes['owner_user_id'] = 0; $changes['claimed_at'] = null; $formats[] = '%d'; $formats[] = '%s'; }
 		if ( 'new' === $to ) { $changes['outcome'] = 'open'; $formats[] = '%s'; $changes['closure_reason_code'] = ''; $formats[] = '%s'; $changes['lost_reason'] = ''; $formats[] = '%s'; $changes['lost_competitor'] = ''; $formats[] = '%s'; $changes['lost_comparative_price'] = 0; $formats[] = '%d'; $changes['next_action_at'] = null; $formats[] = '%s'; $changes['reopen_count'] = (int) $lead['reopen_count'] + 1; $formats[] = '%d'; $changes['last_reopened_at'] = $now; $formats[] = '%s'; }
 		if ( 'lost' === $to ) {
@@ -1026,8 +1169,12 @@ final class LeadService {
 		}
 		$updated = $wpdb->update( $table, $changes, array( 'id' => $lead_id ), $formats, array( '%d' ) );
 		$history = 1 === $updated && self::record_stage_transition( $lead_id, (int) $lead['branch_id'], 'new' === $to ? 0 : (int) $lead['owner_user_id'], $user_id, $from, $to, $now );
-		$activity = $wpdb->insert( Schema::table( 'activities' ), array( 'lead_id' => $lead_id, 'actor_user_id' => $user_id, 'type' => 'stage_change', 'notes' => $reason, 'created_at' => $now ), array( '%d', '%d', '%s', '%s', '%s' ) );
-		if ( 1 !== $updated || ! $history || 1 !== $activity ) {
+		$vehicle_history = true;
+		if ( 'won' === $to && (int) ( $previous_vehicle_id ?? 0 ) !== (int) $vehicle_id ) {
+			$vehicle_history = 1 === $wpdb->insert( Schema::table( 'lead_vehicle_history' ), array( 'lead_id'=>$lead_id, 'from_vehicle_id'=>(int) ( $previous_vehicle_id ?? 0 ), 'to_vehicle_id'=>(int) $vehicle_id, 'reason'=>$reason ?: 'Vehicle selected when the opportunity was won.', 'actor_user_id'=>$user_id, 'stage'=>$from, 'created_at'=>$now ), array( '%d','%d','%d','%s','%d','%s','%s' ) );
+		}
+		$activity = $wpdb->insert( Schema::table( 'activities' ), array( 'lead_id' => $lead_id, 'actor_user_id' => $user_id, 'type' => 'stage_change', 'notes' => $reason, 'result' => $transition_code, 'created_at' => $now ), array( '%d', '%d', '%s', '%s', '%s', '%s' ) );
+		if ( 1 !== $updated || ! $history || ! $vehicle_history || 1 !== $activity ) {
 			$wpdb->query( 'ROLLBACK' );
 			return new \WP_Error( 'adc_lead_update_failed', __( 'تعذر حفظ تحديث الفرصة.', 'auto-dealership-core' ), array( 'status' => 500 ) );
 		}
@@ -1035,7 +1182,7 @@ final class LeadService {
 			return new \WP_Error( 'adc_lead_update_failed', __( 'تعذر توثيق تحديث الفرصة.', 'auto-dealership-core' ), array( 'status' => 500 ) );
 		}
 		if ( in_array( $to, array( 'won', 'lost' ), true ) && ! \AutoDealership\Operations\FollowUpNotifications::queue_lead_closed( $lead_id, (int) $lead['branch_id'], (int) $lead['owner_user_id'], $to, $now ) ) { error_log( 'Auto Dealership Core: failed to queue lead close notification #' . $lead_id ); }
-		return array( 'id' => $lead_id, 'stage' => $to );
+		return array( 'id' => $lead_id, 'stage' => $to, 'revision' => (int) $lead['revision'] + 1, 'final_vehicle_id' => 'won' === $to ? (int) $vehicle_id : (int) $lead['final_vehicle_id'] );
 	}
 
 	public static function assign( int $lead_id, int $staff_id, string $reason = '' ) {

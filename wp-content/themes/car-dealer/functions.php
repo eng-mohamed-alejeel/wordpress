@@ -183,6 +183,7 @@ function car_dealer_whatsapp_number(): string {
 function car_dealer_whatsapp_url( $message = '' ) {
 	$phone = car_dealer_whatsapp_number();
 	if ( '' === $phone ) { return '#'; }
+	if ( class_exists( '\AutoDealership\Marketing\AffiliateReferralService' ) ) { $message = \AutoDealership\Marketing\AffiliateReferralService::whatsapp_message( (string) $message ); }
 	return 'https://wa.me/' . $phone . ( '' !== $message ? '?text=' . rawurlencode( $message ) : '' );
 }
 

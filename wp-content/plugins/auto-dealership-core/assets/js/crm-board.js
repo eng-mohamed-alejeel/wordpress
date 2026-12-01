@@ -39,8 +39,11 @@
 	}
 
 	function stageName(stage) {
+		if (cfg.stageLabels && cfg.stageLabels[stage]) {
+			return String(cfg.stageLabels[stage]);
+		}
 		var name = document.querySelector('[data-lead-stage="' + stage + '"] .adc-crm-stage-name');
-		return name ? name.textContent : stage;
+		return name ? name.textContent.trim() : stage;
 	}
 
 	function updateCounts() {
@@ -282,7 +285,9 @@
 				ref.maxLength = 100;
 				field('رقم العقد أو الفاتورة (اختياري)', ref);
 			} else {
-				[['السعر لدى منافس', 'competitor_price'], ['منتج أو عرض لدى منافس', 'competitor_product'], ['رفض العميل المتابعة', 'customer_declined'], ['رفض التمويل', 'financing_rejected'], ['السيارة غير متاحة', 'vehicle_unavailable'], ['العميل غير جاد', 'not_serious'], ['تعذر الوصول إلى العميل', 'unreachable'], ['فرصة مكررة', 'duplicate'], ['بيانات أو طلب غير صالح', 'invalid'], ['مؤجلة لإعادة التواصل', 'deferred'], ['بانتظار رد العميل', 'awaiting_customer'], ['سبب آخر', 'other']].forEach(function (item) {
+				var closureOptions = cfg.closureReasonOptions || { other: 'سبب آخر' };
+				Object.keys(closureOptions).forEach(function (key) {
+					var item = [closureOptions[key], key];
 					var option = document.createElement('option');
 					option.value = item[1];
 					option.textContent = item[0];
@@ -362,20 +367,154 @@
 		var isAssign = card.dataset.stage === 'new' && targetStage === 'assigned';
 		var needsReason = targetStage === 'lost' || (card.dataset.stage === 'lost' && targetStage === 'new');
 		var inputPromise;
-		if (isAssign && card.dataset.assignStaff) {
-			inputPromise = askStaff(JSON.parse(card.dataset.assignStaff));
+		if (isAssign) {
+			if (card.dataset.assignStaff) {
+				inputPromise = askStaff(JSON.parse(card.dataset.assignStaff));
+			} else if (card.querySelector('form input[name="action"][value="adc_claim_lead"]')) {
+				inputPromise = askClaim();
+			} else {
+				announce(cfg.noAssignmentStaffLabel || 'لا يوجد موظف مبيعات نشط متاح لإسناد الفرصة حاليًا.', 'error');
+				return;
+			}
 		} else if (needsReason) {
 			inputPromise = askReason(targetStage === 'lost' ? 'أدخل سبب فقدان الفرصة:' : 'أدخل سبب إعادة فتح الفرصة:');
 		} else {
 			var transitionMessage = (cfg.transitionNoteLabel || 'Confirm the move to "%s" and add a note if needed:').replace('%s', stageName(targetStage));
-			inputPromise = askReason(transitionMessage, false);
+			inputPromise = askTransition(targetStage, transitionMessage);
 		}
 		inputPromise.then(function (reason) {
-			if ((needsReason || (isAssign && card.dataset.assignStaff)) && !reason) {
+			if (null === reason) { return; }
+			var transition = reason && typeof reason === 'object' ? reason : { reason: reason, next_action_at: '' };
+			if ((needsReason || (isAssign && card.dataset.assignStaff)) && !transition.reason) {
 				announce(isAssign ? 'اختر الموظف لإسناد الفرصة.' : (targetStage === 'lost' ? 'سبب الفقد مطلوب.' : 'سبب إعادة الفتح مطلوب.'), 'error');
 				return;
 			}
-			sendMove(card, targetStage, reason);
+			sendMove(card, targetStage, transition.reason, null, null, null, null, null, transition.next_action_at, null, null, null, transition.transition_code || '');
+		});
+	}
+
+	function askClaim() {
+		return new Promise(function (resolve) {
+			if (typeof HTMLDialogElement === 'undefined') {
+				resolve(window.confirm(cfg.claimDescription || 'هل تريد استلام هذه الفرصة لنفسك؟') ? { reason: '' } : null);
+				return;
+			}
+			var dialog = document.createElement('dialog');
+			dialog.className = 'adc-crm-board-dialog';
+			var form = document.createElement('form');
+			form.method = 'dialog';
+			var title = document.createElement('p');
+			title.textContent = cfg.claimTitle || 'استلام الفرصة';
+			title.style.fontWeight = '700';
+			var description = document.createElement('p');
+			description.textContent = cfg.claimDescription || 'سيتم إسناد هذه الفرصة إلى حسابك ونقلها إلى مرحلة «مسندة». هل تريد المتابعة؟';
+			form.appendChild(title);
+			form.appendChild(description);
+			var menu = document.createElement('menu');
+			var cancel = document.createElement('button');
+			cancel.type = 'button';
+			cancel.className = 'button';
+			cancel.textContent = cfg.cancelLabel || 'إلغاء';
+			var ok = document.createElement('button');
+			ok.type = 'submit';
+			ok.className = 'button button-primary';
+			ok.textContent = cfg.claimTitle || 'استلام الفرصة';
+			menu.appendChild(cancel);
+			menu.appendChild(ok);
+			form.appendChild(menu);
+			dialog.appendChild(form);
+			document.body.appendChild(dialog);
+			var value = null;
+			cancel.addEventListener('click', function () { dialog.close(); });
+			form.addEventListener('submit', function () { value = { reason: '' }; });
+			dialog.addEventListener('close', function () { document.body.removeChild(dialog); resolve(value); });
+			dialog.showModal();
+			ok.focus();
+		});
+	}
+
+	function askTransition(stage, message) {
+		return new Promise(function (resolve) {
+			var definition = cfg.transitionForms && cfg.transitionForms[stage] ? cfg.transitionForms[stage] : null;
+			if (typeof HTMLDialogElement === 'undefined') {
+				var fallback = window.prompt(definition && definition.title ? definition.title : message, '');
+				resolve(fallback === null ? null : { reason: fallback.trim(), transition_code: '', next_action_at: '' });
+				return;
+			}
+			var dialog = document.createElement('dialog');
+			dialog.className = 'adc-crm-board-dialog';
+			var form = document.createElement('form');
+			form.method = 'dialog';
+			var title = document.createElement('p');
+			title.textContent = definition && definition.title ? definition.title : message;
+			title.style.fontWeight = '700';
+			form.appendChild(title);
+			if (definition && definition.description) {
+				var description = document.createElement('p');
+				description.textContent = definition.description;
+				description.className = 'description';
+				form.appendChild(description);
+			}
+			var choice = null;
+			if (definition && definition.options) {
+				var choiceLabel = document.createElement('label');
+				choiceLabel.textContent = definition.option_label || cfg.transitionChoiceLabel || 'حالة الانتقال';
+				choiceLabel.style.cssText = 'display:block;font-weight:600;margin-bottom:8px';
+				choice = document.createElement('select');
+				choice.required = true;
+				choice.style.cssText = 'display:block;width:100%;font-weight:400;margin-top:6px';
+				var placeholder = document.createElement('option');
+				placeholder.value = '';
+				placeholder.textContent = cfg.transitionChoicePlaceholder || 'اختر خيارًا';
+				placeholder.disabled = true;
+				placeholder.selected = true;
+				choice.appendChild(placeholder);
+				Object.keys(definition.options).forEach(function (code) {
+					var option = document.createElement('option');
+					option.value = code;
+					option.textContent = definition.options[code];
+					choice.appendChild(option);
+				});
+				choiceLabel.appendChild(choice);
+				form.appendChild(choiceLabel);
+			}
+			var notesLabel = document.createElement('label');
+			notesLabel.textContent = definition && definition.notes_label ? definition.notes_label : (cfg.transitionNotesLabel || 'ملاحظات المرحلة (اختياري)');
+			notesLabel.style.cssText = 'display:block;font-weight:600;margin:12px 0 8px';
+			var notes = document.createElement('textarea');
+			notes.rows = 3;
+			notes.maxLength = 4000;
+			notes.required = false;
+			notes.placeholder = 'ملاحظات المرحلة';
+			notesLabel.appendChild(notes);
+			form.appendChild(notesLabel);
+			var followUp = document.createElement('input');
+			followUp.type = 'datetime-local';
+			followUp.style.display = definition && definition.follow_up ? 'block' : 'none';
+			followUp.style.width = '100%';
+			var followUpLabel = document.createElement('label');
+			followUpLabel.textContent = cfg.followUpLabel || 'موعد المتابعة التالية (اختياري)';
+			followUpLabel.style.cssText = 'display:' + (followUp.style.display === 'none' ? 'none' : 'block') + ';font-weight:600;margin:12px 0 8px';
+			followUpLabel.appendChild(followUp);
+			form.appendChild(followUpLabel);
+			var menu = document.createElement('menu');
+			var cancel = document.createElement('button'); cancel.type = 'button'; cancel.className = 'button'; cancel.textContent = cfg.cancelLabel || 'إلغاء';
+			var ok = document.createElement('button'); ok.type = 'submit'; ok.className = 'button button-primary'; ok.textContent = cfg.transitionConfirmLabel || 'تأكيد الانتقال';
+			menu.appendChild(cancel); menu.appendChild(ok); form.appendChild(menu); dialog.appendChild(form); document.body.appendChild(dialog);
+			var value = null;
+			cancel.addEventListener('click', function () { dialog.close(); });
+			form.addEventListener('submit', function (event) {
+				if (choice && !choice.value) {
+					event.preventDefault();
+					choice.focus();
+					return;
+				}
+				var selectedLabel = choice && choice.options[choice.selectedIndex] ? choice.options[choice.selectedIndex].textContent : '';
+				value = { reason: selectedLabel ? selectedLabel + (notes.value.trim() ? ': ' + notes.value.trim() : '') : notes.value.trim(), transition_code: choice ? choice.value : '', next_action_at: followUp.value };
+			});
+			dialog.addEventListener('close', function () { document.body.removeChild(dialog); resolve(value); });
+			dialog.showModal();
+			(choice || notes).focus();
 		});
 	}
 
@@ -500,7 +639,7 @@
 		});
 	}
 
-	function sendMove(card, targetStage, reason, contact, saleAmount, vehicleId, paymentMethod, invoiceReference, nextActionAt, lostCompetitor, lostComparativePrice, closureReasonCode) {
+	function sendMove(card, targetStage, reason, contact, saleAmount, vehicleId, paymentMethod, invoiceReference, nextActionAt, lostCompetitor, lostComparativePrice, closureReasonCode, transitionCode) {
 		if (card.dataset.pending === '1') {
 			return;
 		}
@@ -519,13 +658,13 @@
 
 		var payload;
 		if (contact) {
-			payload = Object.assign({ action: 'adc_first_contact_ajax', nonce: cfg.nonce, lead_id: card.dataset.leadId }, contact);
+			payload = Object.assign({ action: 'adc_first_contact_ajax', nonce: cfg.nonce, lead_id: card.dataset.leadId, revision: card.dataset.revision || '' }, contact);
 		} else if (wasNew && targetStage === 'assigned') {
 			payload = card.dataset.assignStaff
 				? { action: 'adc_assign_lead_ajax', nonce: cfg.nonce, lead_id: card.dataset.leadId, staff_id: reason }
 				: { action: 'adc_claim_lead_ajax', nonce: cfg.nonce, lead_id: card.dataset.leadId };
 		} else {
-			payload = { action: 'adc_move_lead_stage', nonce: cfg.nonce, lead_id: card.dataset.leadId, stage: targetStage, reason: reason };
+			payload = { action: 'adc_move_lead_stage', nonce: cfg.nonce, lead_id: card.dataset.leadId, stage: targetStage, reason: reason, revision: card.dataset.revision || '' };
 			if (saleAmount) { payload.sale_amount = saleAmount; }
 			if (vehicleId) { payload.vehicle_id = vehicleId; }
 			if (paymentMethod) { payload.payment_method = paymentMethod; }
@@ -534,6 +673,7 @@
 			if (lostCompetitor) { payload.lost_competitor = lostCompetitor; }
 			if (lostComparativePrice) { payload.lost_comparative_price = lostComparativePrice; }
 			if (closureReasonCode) { payload.closure_reason_code = closureReasonCode; }
+			if (transitionCode) { payload.transition_code = transitionCode; }
 		}
 
 		fetch(cfg.ajaxUrl, {
@@ -552,6 +692,7 @@
 			card.dataset.stage = result.stage;
 			card.dataset.needsContact = '0';
 			card.dataset.allowed = JSON.stringify(next);
+			if (result.revision) { card.dataset.revision = String(result.revision); }
 			card.classList.remove('is-fresh');
 			card.draggable = result.stage !== 'new' && next.length > 0;
 			announce('تم نقل الفرصة إلى «' + stageName(result.stage) + '».', 'success');
@@ -811,6 +952,34 @@
 				openDetails(link.href, link.textContent);
 			}
 		}
+	});
+
+	// The legacy quick-update form remains available for accessibility and no-JS
+	// fallback, but its submit is confirmed through the same transition dialog.
+	document.querySelectorAll('form').forEach(function (form) {
+		var action = form.querySelector('input[name="action"][value="adc_update_lead_stage"]');
+		if (!action) { return; }
+		form.addEventListener('submit', function (event) {
+			if (form.dataset.transitionConfirmed === '1') { return; }
+			event.preventDefault();
+			var stage = form.querySelector('select[name="stage"]');
+			if (!stage) { return; }
+			askTransition(stage.value, 'تأكيد نقل الفرصة إلى «' + stage.options[stage.selectedIndex].text + '»').then(function (data) {
+				if (!data) { return; }
+				var reason = form.querySelector('[name="reason"]');
+				if (reason && data.reason) { reason.value = data.reason; }
+				if (data.next_action_at) {
+					var followUp = document.createElement('input');
+					followUp.type = 'hidden'; followUp.name = 'next_action_at'; followUp.value = data.next_action_at; form.appendChild(followUp);
+				}
+				if (data.transition_code) {
+					var transitionCode = document.createElement('input');
+					transitionCode.type = 'hidden'; transitionCode.name = 'transition_code'; transitionCode.value = data.transition_code; form.appendChild(transitionCode);
+				}
+				form.dataset.transitionConfirmed = '1';
+				form.submit();
+			});
+		});
 	});
 
 	if (window.self !== window.top) {

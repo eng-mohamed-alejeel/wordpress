@@ -12,6 +12,7 @@ final class AffiliateLinksPage {
 			add_submenu_page( 'adc-workspace', __( 'روابط المسوقين بالعمولة', 'auto-dealership-core' ), __( 'روابط الإحالة', 'auto-dealership-core' ), 'adc_manage_affiliate_links', 'adc-affiliate-links', array( self::class, 'render' ) );
 		}, 110 );
 		add_action( 'admin_post_adc_create_affiliate_link', array( self::class, 'create' ) );
+		add_action( 'admin_post_adc_toggle_affiliate_link', array( self::class, 'toggle' ) );
 	}
 
 	public static function create(): void {
@@ -21,10 +22,18 @@ final class AffiliateLinksPage {
 		if ( ! $affiliate_user_id || ! AffiliateReferralService::can_manage_all() ) { $affiliate_user_id = get_current_user_id(); }
 		$asset = sanitize_text_field( wp_unslash( $_POST['asset'] ?? '' ) );
 		list( $asset_type, $asset_id ) = array_pad( explode( ':', $asset, 2 ), 2, 0 );
-		$result = AffiliateReferralService::create_link( $affiliate_user_id, sanitize_key( $asset_type ), absint( $asset_id ), sanitize_text_field( wp_unslash( $_POST['campaign'] ?? '' ) ), esc_url_raw( wp_unslash( $_POST['destination_url'] ?? '' ) ) );
+		$result = AffiliateReferralService::create_link( $affiliate_user_id, sanitize_key( $asset_type ), absint( $asset_id ), sanitize_text_field( wp_unslash( $_POST['campaign'] ?? '' ) ), esc_url_raw( wp_unslash( $_POST['destination_url'] ?? '' ) ), sanitize_text_field( wp_unslash( $_POST['starts_at'] ?? '' ) ), sanitize_text_field( wp_unslash( $_POST['expires_at'] ?? '' ) ) );
 		if ( is_wp_error( $result ) ) { wp_safe_redirect( add_query_arg( array( 'page'=>'adc-affiliate-links', 'adc_error'=>rawurlencode( $result->get_error_message() ) ), admin_url( 'admin.php' ) ) ); exit; }
 		wp_safe_redirect( add_query_arg( array( 'page'=>'adc-affiliate-links', 'created'=>1, 'link_url'=>rawurlencode( (string) $result['url'] ) ), admin_url( 'admin.php' ) ) );
 		exit;
+	}
+
+	public static function toggle(): void {
+		$link_id = absint( $_POST['link_id'] ?? 0 );
+		check_admin_referer( 'adc_toggle_affiliate_link_' . $link_id );
+		$result = AffiliateReferralService::set_link_status( $link_id, '1' === (string) ( $_POST['active'] ?? '0' ) );
+		if ( is_wp_error( $result ) ) { wp_safe_redirect( add_query_arg( array( 'page'=>'adc-affiliate-links', 'adc_error'=>rawurlencode( $result->get_error_message() ) ), admin_url( 'admin.php' ) ) ); exit; }
+		wp_safe_redirect( admin_url( 'admin.php?page=adc-affiliate-links' ) ); exit;
 	}
 
 	public static function render(): void {
@@ -42,10 +51,10 @@ final class AffiliateLinksPage {
 		echo '<section class="card"><h2>' . esc_html__( 'إنشاء رابط إحالة', 'auto-dealership-core' ) . '</h2><form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '"><input type="hidden" name="action" value="adc_create_affiliate_link">';
 		wp_nonce_field( 'adc_create_affiliate_link' );
 		if ( $can_manage ) { echo '<label>' . esc_html__( 'المسوق', 'auto-dealership-core' ) . ' <select name="affiliate_user_id" required>'; foreach ( $affiliates as $affiliate ) { echo '<option value="' . absint( $affiliate->ID ) . '">' . esc_html( $affiliate->display_name ) . '</option>'; } echo '</select></label> '; } else { echo '<input type="hidden" name="affiliate_user_id" value="' . absint( get_current_user_id() ) . '">'; }
-		echo '<label>' . esc_html__( 'السيارة أو العرض', 'auto-dealership-core' ) . ' <select name="asset" required>' . $asset_options . '</select></label> <label>' . esc_html__( 'اسم الحملة', 'auto-dealership-core' ) . ' <input name="campaign" maxlength="190"></label> <label>' . esc_html__( 'رابط وجهة مخصص (اختياري)', 'auto-dealership-core' ) . ' <input type="url" name="destination_url" maxlength="500"></label> <button class="button button-primary">' . esc_html__( 'إنشاء الرابط', 'auto-dealership-core' ) . '</button></form></section>';
-		echo '<section class="card"><h2>' . esc_html__( 'الروابط الحالية', 'auto-dealership-core' ) . '</h2><table class="widefat striped"><thead><tr><th>' . esc_html__( 'المسوق', 'auto-dealership-core' ) . '</th><th>' . esc_html__( 'الأصل', 'auto-dealership-core' ) . '</th><th>' . esc_html__( 'الحملة', 'auto-dealership-core' ) . '</th><th>' . esc_html__( 'الرابط', 'auto-dealership-core' ) . '</th><th>' . esc_html__( 'الحالة', 'auto-dealership-core' ) . '</th></tr></thead><tbody>';
-		foreach ( $links as $link ) { $affiliate = get_userdata( (int) $link['affiliate_user_id'] ); $url = add_query_arg( 'adc_ref', $link['token'], $link['destination_url'] ?: home_url( '/' ) ); echo '<tr><td>' . esc_html( $affiliate ? $affiliate->display_name : '#' . (int) $link['affiliate_user_id'] ) . '</td><td>' . esc_html( $link['asset_type'] . ' #' . (int) $link['asset_id'] ) . '</td><td>' . esc_html( $link['campaign'] ?: '—' ) . '</td><td><input type="text" readonly value="' . esc_attr( $url ) . '" style="width:100%;direction:ltr"></td><td>' . esc_html( (int) $link['active'] ? __( 'نشط', 'auto-dealership-core' ) : __( 'موقوف', 'auto-dealership-core' ) ) . '</td></tr>'; }
-		if ( ! $links ) { echo '<tr><td colspan="5">' . esc_html__( 'لا توجد روابط إحالة بعد.', 'auto-dealership-core' ) . '</td></tr>'; }
+		echo '<label>' . esc_html__( 'السيارة أو العرض', 'auto-dealership-core' ) . ' <select name="asset" required>' . $asset_options . '</select></label> <label>' . esc_html__( 'اسم الحملة', 'auto-dealership-core' ) . ' <input name="campaign" maxlength="190"></label> <label>' . esc_html__( 'يبدأ في (اختياري)', 'auto-dealership-core' ) . ' <input type="datetime-local" name="starts_at"></label> <label>' . esc_html__( 'ينتهي في (اختياري)', 'auto-dealership-core' ) . ' <input type="datetime-local" name="expires_at"></label> <label>' . esc_html__( 'رابط وجهة مخصص (اختياري)', 'auto-dealership-core' ) . ' <input type="url" name="destination_url" maxlength="500"></label> <button class="button button-primary">' . esc_html__( 'إنشاء الرابط', 'auto-dealership-core' ) . '</button></form></section>';
+		echo '<section class="card"><h2>' . esc_html__( 'الروابط الحالية', 'auto-dealership-core' ) . '</h2><table class="widefat striped"><thead><tr><th>' . esc_html__( 'المسوق', 'auto-dealership-core' ) . '</th><th>' . esc_html__( 'الأصل', 'auto-dealership-core' ) . '</th><th>' . esc_html__( 'الحملة', 'auto-dealership-core' ) . '</th><th>' . esc_html__( 'الرابط', 'auto-dealership-core' ) . '</th><th>' . esc_html__( 'الحالة', 'auto-dealership-core' ) . '</th><th>' . esc_html__( 'إجراء', 'auto-dealership-core' ) . '</th></tr></thead><tbody>';
+		foreach ( $links as $link ) { $affiliate = get_userdata( (int) $link['affiliate_user_id'] ); $url = add_query_arg( 'adc_ref', $link['token'], $link['destination_url'] ?: home_url( '/' ) ); echo '<tr><td>' . esc_html( $affiliate ? $affiliate->display_name : '#' . (int) $link['affiliate_user_id'] ) . '</td><td>' . esc_html( $link['asset_type'] . ' #' . (int) $link['asset_id'] ) . '</td><td>' . esc_html( $link['campaign'] ?: '—' ) . '</td><td><input type="text" readonly value="' . esc_attr( $url ) . '" style="width:100%;direction:ltr"></td><td>' . esc_html( (int) $link['active'] ? __( 'نشط', 'auto-dealership-core' ) : __( 'موقوف', 'auto-dealership-core' ) ) . '</td><td><form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '"><input type="hidden" name="action" value="adc_toggle_affiliate_link"><input type="hidden" name="link_id" value="' . absint( $link['id'] ) . '"><input type="hidden" name="active" value="' . ( (int) $link['active'] ? '0' : '1' ) . '">'; wp_nonce_field( 'adc_toggle_affiliate_link_' . (int) $link['id'] ); echo '<button class="button">' . esc_html( (int) $link['active'] ? __( 'إيقاف', 'auto-dealership-core' ) : __( 'تفعيل', 'auto-dealership-core' ) ) . '</button></form></td></tr>'; }
+		if ( ! $links ) { echo '<tr><td colspan="6">' . esc_html__( 'لا توجد روابط إحالة بعد.', 'auto-dealership-core' ) . '</td></tr>'; }
 		echo '</tbody></table></section></div>';
 	}
 }

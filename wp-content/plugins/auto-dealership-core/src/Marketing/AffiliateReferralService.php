@@ -115,11 +115,29 @@ final class AffiliateReferralService {
 		$link = self::resolve( $token );
 		if ( ! $link ) { return null; }
 		$click_id = absint( self::cookie( self::CLICK_COOKIE ) );
-		self::$context = array( 'link'=>$link, 'click_id'=>$click_id, 'utm_source'=>'', 'utm_medium'=>'', 'utm_content'=>'' );
+		$utm = array( 'utm_source'=>'', 'utm_medium'=>'', 'utm_content'=>'' );
+		if ( $click_id > 0 ) {
+			global $wpdb;
+			$click = $wpdb->get_row( $wpdb->prepare( 'SELECT utm_source,utm_medium,utm_content FROM ' . Schema::table( 'affiliate_clicks' ) . ' WHERE id=%d AND link_id=%d LIMIT 1', $click_id, (int) $link['id'] ), ARRAY_A );
+			if ( $click ) {
+				$utm['utm_source'] = (string) $click['utm_source'];
+				$utm['utm_medium'] = (string) $click['utm_medium'];
+				$utm['utm_content'] = (string) $click['utm_content'];
+			}
+		}
+		self::$context = array_merge( array( 'link'=>$link, 'click_id'=>$click_id ), $utm );
 		return self::$context;
 	}
 
-	public static function create_link( int $affiliate_user_id, string $asset_type, int $asset_id, string $campaign = '', string $destination_url = '' ) {
+	/** Adds an opaque referral continuation URL to outbound WhatsApp messages. */
+	public static function whatsapp_message( string $message ): string {
+		$context = self::context();
+		if ( ! $context || empty( $context['link']['token'] ) ) { return $message; }
+		$url = add_query_arg( self::QUERY_KEY, (string) $context['link']['token'], (string) ( $context['link']['destination_url'] ?: home_url( '/' ) ) );
+		return trim( $message . "\n" . __( 'رابط المتابعة:', 'auto-dealership-core' ) . ' ' . $url );
+	}
+
+	public static function create_link( int $affiliate_user_id, string $asset_type, int $asset_id, string $campaign = '', string $destination_url = '', string $starts_at = '', string $expires_at = '' ) {
 		global $wpdb;
 		if ( ! self::can_manage() ) { return new \WP_Error( 'adc_affiliate_link_forbidden', __( 'لا تملك صلاحية إنشاء روابط الإحالة.', 'auto-dealership-core' ), array( 'status'=>403 ) ); }
 		$affiliate = get_userdata( $affiliate_user_id );
@@ -127,11 +145,35 @@ final class AffiliateReferralService {
 		if ( ! self::can_manage_all() && $affiliate_user_id !== get_current_user_id() ) { return new \WP_Error( 'adc_affiliate_link_scope', __( 'يمكن للمسوق إنشاء روابط لحسابه فقط.', 'auto-dealership-core' ), array( 'status'=>403 ) ); }
 		if ( '' === $destination_url && 'landing' !== $asset_type ) { $destination_url = (string) get_permalink( $asset_id ); }
 		$destination_url = esc_url_raw( $destination_url );
+		$destination_host = (string) wp_parse_url( $destination_url, PHP_URL_HOST );
+		$home_host = (string) wp_parse_url( home_url( '/' ), PHP_URL_HOST );
+		if ( $destination_host && $home_host && strtolower( $destination_host ) !== strtolower( $home_host ) ) { return new \WP_Error( 'adc_affiliate_link_destination', __( 'يجب أن تكون وجهة الرابط داخل موقعك.', 'auto-dealership-core' ), array( 'status'=>400 ) ); }
+		$starts_at = self::normalize_datetime( $starts_at );
+		$expires_at = self::normalize_datetime( $expires_at );
+		if ( false === $starts_at || false === $expires_at || ( $starts_at && $expires_at && $expires_at <= $starts_at ) ) { return new \WP_Error( 'adc_affiliate_link_dates', __( 'تواريخ رابط الإحالة غير صالحة.', 'auto-dealership-core' ), array( 'status'=>400 ) ); }
 		$token = bin2hex( random_bytes( 16 ) );
 		$now = current_time( 'mysql', true );
-		$ok = $wpdb->insert( Schema::table( 'affiliate_links' ), array( 'affiliate_user_id'=>$affiliate_user_id, 'token'=>$token, 'asset_type'=>$asset_type, 'asset_id'=>$asset_id, 'campaign'=>sanitize_text_field( $campaign ), 'destination_url'=>$destination_url, 'created_by'=>get_current_user_id(), 'created_at'=>$now, 'updated_at'=>$now ), array( '%d','%s','%s','%d','%s','%s','%d','%s','%s' ) );
+		$ok = $wpdb->insert( Schema::table( 'affiliate_links' ), array( 'affiliate_user_id'=>$affiliate_user_id, 'token'=>$token, 'asset_type'=>$asset_type, 'asset_id'=>$asset_id, 'campaign'=>sanitize_text_field( $campaign ), 'destination_url'=>$destination_url, 'starts_at'=>$starts_at ?: null, 'expires_at'=>$expires_at ?: null, 'created_by'=>get_current_user_id(), 'created_at'=>$now, 'updated_at'=>$now ), array( '%d','%s','%s','%d','%s','%s','%s','%s','%d','%s','%s' ) );
 		if ( 1 !== $ok ) { return new \WP_Error( 'adc_affiliate_link_failed', __( 'تعذر حفظ رابط الإحالة.', 'auto-dealership-core' ), array( 'status'=>500 ) ); }
 		return array( 'id'=>(int) $wpdb->insert_id, 'token'=>$token, 'url'=>add_query_arg( self::QUERY_KEY, $token, $destination_url ?: home_url( '/' ) ) );
+	}
+
+	private static function normalize_datetime( string $value ) {
+		$value = sanitize_text_field( $value );
+		if ( '' === $value ) { return ''; }
+		$date = \DateTimeImmutable::createFromFormat( '!Y-m-d\\TH:i', $value, new \DateTimeZone( wp_timezone_string() ) );
+		$errors = \DateTimeImmutable::getLastErrors();
+		if ( ! $date || ( is_array( $errors ) && ( $errors['warning_count'] || $errors['error_count'] ) ) ) { return false; }
+		return $date->setTimezone( new \DateTimeZone( 'UTC' ) )->format( 'Y-m-d H:i:s' );
+	}
+
+	public static function set_link_status( int $link_id, bool $active ) {
+		global $wpdb;
+		if ( ! self::can_manage() ) { return new \WP_Error( 'adc_affiliate_link_forbidden', __( 'لا تملك صلاحية تعديل روابط الإحالة.', 'auto-dealership-core' ), array( 'status'=>403 ) ); }
+		$link = $wpdb->get_row( $wpdb->prepare( 'SELECT id,affiliate_user_id FROM ' . Schema::table( 'affiliate_links' ) . ' WHERE id=%d LIMIT 1', $link_id ), ARRAY_A );
+		if ( ! $link || ( ! self::can_manage_all() && (int) $link['affiliate_user_id'] !== get_current_user_id() ) ) { return new \WP_Error( 'adc_affiliate_link_scope', __( 'رابط الإحالة غير متاح لحسابك.', 'auto-dealership-core' ), array( 'status'=>403 ) ); }
+		$changed = $wpdb->update( Schema::table( 'affiliate_links' ), array( 'active'=>$active ? 1 : 0, 'updated_at'=>current_time( 'mysql', true ) ), array( 'id'=>$link_id ), array( '%d','%s' ), array( '%d' ) );
+		return false === $changed ? new \WP_Error( 'adc_affiliate_link_failed', __( 'تعذر تحديث حالة رابط الإحالة.', 'auto-dealership-core' ), array( 'status'=>500 ) ) : array( 'id'=>$link_id, 'active'=>$active ? 1 : 0 );
 	}
 
 	public static function links_for_user( int $affiliate_user_id = 0 ): array {

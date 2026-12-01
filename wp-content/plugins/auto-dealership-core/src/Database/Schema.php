@@ -5,7 +5,7 @@ defined( 'ABSPATH' ) || exit;
 
 /** Installs versioned operational tables using WordPress dbDelta. */
 final class Schema {
-	public const VERSION = '1.48.0';
+	public const VERSION = '1.49.0';
 
 	public static function table( string $name ): string {
 		global $wpdb;
@@ -318,7 +318,13 @@ final class Schema {
 				platform varchar(80) NOT NULL DEFAULT '',
 				ad_url varchar(500) NOT NULL DEFAULT '',
 				intake_type varchar(32) NOT NULL DEFAULT 'contact',
+				opportunity_type varchar(24) NOT NULL DEFAULT 'general_inquiry',
 				requested_car_id bigint(20) unsigned NOT NULL DEFAULT 0,
+				final_vehicle_id bigint(20) unsigned NOT NULL DEFAULT 0,
+				vehicle_change_reason text NOT NULL,
+				vehicle_changed_by bigint(20) unsigned NOT NULL DEFAULT 0,
+				vehicle_changed_at datetime NULL,
+				revision bigint(20) unsigned NOT NULL DEFAULT 1,
 				external_id varchar(190) NOT NULL DEFAULT '',
 				utm_source varchar(120) NOT NULL DEFAULT '',
 				utm_medium varchar(120) NOT NULL DEFAULT '',
@@ -371,6 +377,9 @@ final class Schema {
 				KEY external_lookup (source,external_id),
 				KEY created_by (created_by),
 				KEY source (source),
+				KEY opportunity_type (opportunity_type),
+				KEY final_vehicle (final_vehicle_id),
+				KEY revision (revision),
 				KEY affiliate_lookup (affiliate_user_id,affiliate_link_id,created_at)
 			) $collate ENGINE=InnoDB",
 			"CREATE TABLE " . self::table( 'activities' ) . " (
@@ -403,6 +412,19 @@ final class Schema {
 				KEY branch_transition (branch_id,changed_at,to_stage),
 				KEY owner_transition (owner_user_id,changed_at,to_stage),
 				UNIQUE KEY audit_event_id (audit_event_id)
+			) $collate ENGINE=InnoDB",
+			"CREATE TABLE " . self::table( 'lead_vehicle_history' ) . " (
+				id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+				lead_id bigint(20) unsigned NOT NULL,
+				from_vehicle_id bigint(20) unsigned NOT NULL DEFAULT 0,
+				to_vehicle_id bigint(20) unsigned NOT NULL DEFAULT 0,
+				reason text NOT NULL,
+				actor_user_id bigint(20) unsigned NOT NULL DEFAULT 0,
+				stage varchar(32) NOT NULL DEFAULT '',
+				created_at datetime NOT NULL,
+				PRIMARY KEY (id),
+				KEY lead_created (lead_id,created_at,id),
+				KEY vehicle_created (to_vehicle_id,created_at)
 			) $collate ENGINE=InnoDB",
 			"CREATE TABLE " . self::table( 'reservations' ) . " (
 				id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
@@ -801,6 +823,17 @@ final class Schema {
 			}
 			if ( $wpdb->last_error ) {
 				update_option( 'adc_schema_issues', array( 'reservations:lead_link_repair_failed' ), false );
+				set_transient( 'adc_schema_retry_pending', 1, 300 );
+				delete_option( 'adc_db_version' );
+				return;
+			}
+			// Preserve historical data while normalizing the opportunity/vehicle model.
+			// Existing requested-car links remain untouched; only an empty final vehicle
+			// is backfilled from the latest active sale for the same opportunity.
+			$wpdb->query( "UPDATE `" . self::table( 'leads' ) . "` l INNER JOIN `" . self::table( 'sales' ) . "` s ON s.lead_id=l.id AND s.status NOT IN ('cancelled','rejected','void','returned','paid_sale_returned') LEFT JOIN `" . self::table( 'sales' ) . "` newer ON newer.lead_id=s.lead_id AND newer.status NOT IN ('cancelled','rejected','void','returned','paid_sale_returned') AND newer.id>s.id SET l.final_vehicle_id=s.vehicle_id WHERE l.final_vehicle_id=0 AND newer.id IS NULL" );
+			$wpdb->query( "UPDATE `" . self::table( 'leads' ) . "` SET opportunity_type=CASE WHEN requested_car_id>0 OR intake_type IN ('purchase','test_drive','booking','offer_request','price_request','marketing') THEN 'sales_opportunity' ELSE 'general_inquiry' END WHERE opportunity_type='' OR opportunity_type IS NULL OR (opportunity_type='general_inquiry' AND (requested_car_id>0 OR intake_type IN ('purchase','test_drive','booking','offer_request','price_request','marketing')))" );
+			if ( $wpdb->last_error ) {
+				update_option( 'adc_schema_issues', array( 'leads:vehicle_lifecycle_backfill_failed' ), false );
 				set_transient( 'adc_schema_retry_pending', 1, 300 );
 				delete_option( 'adc_db_version' );
 				return;

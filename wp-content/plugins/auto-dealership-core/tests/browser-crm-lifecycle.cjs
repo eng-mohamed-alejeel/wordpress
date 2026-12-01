@@ -131,6 +131,19 @@ async function main() {
 		await waitForStage(page, contactId, 'contacted');
 		check(true, 'first contact records and advances the lead');
 
+		await moveCard(page, contactId, 'qualified');
+		const qualificationDialog = page.locator('dialog.adc-crm-board-dialog[open]');
+		await qualificationDialog.waitFor({ state: 'visible' });
+		check(!(await qualificationDialog.textContent()).includes('ريال'), 'stage transition dialog uses the stage label, not the currency label');
+		check(await qualificationDialog.locator('select option[value="interested"]').count() === 1, 'qualification dialog exposes stage-specific quick choices');
+		await qualificationDialog.locator('select').selectOption('interested');
+		await qualificationDialog.locator('textarea').fill('Browser acceptance qualification choice.');
+		await qualificationDialog.locator('input[type="datetime-local"]').fill(localDateTime(90));
+		await qualificationDialog.locator('button[type="submit"]').click();
+		await qualificationDialog.waitFor({ state: 'detached' });
+		await waitForStage(page, contactId, 'qualified');
+		check(true, 'stage-specific qualification transition persists successfully');
+
 		await moveCard(page, duplicateId, 'lost');
 		await submitDialog(page, async (dialog) => {
 			await dialog.locator('select').selectOption('duplicate');

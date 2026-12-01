@@ -22,7 +22,8 @@ final class OperationsPages {
 		add_action( 'wp_ajax_adc_first_contact_ajax', array( self::class, 'first_contact_ajax' ) );
 		add_action( 'admin_post_adc_export_leads', array( self::class, 'export_leads' ) );
 		add_action( 'admin_post_adc_create_marketing_lead', array( self::class, 'create_marketing_lead' ) );
-		add_action( 'admin_enqueue_scripts', static function(): void { if ( 'adc-crm' === ( $_GET['page'] ?? '' ) ) { wp_enqueue_style( 'adc-crm-admin', plugins_url( 'assets/css/crm-admin.css', ADC_FILE ), array( 'adc-admin' ), ADC_VERSION . '.' . (int) @filemtime( dirname( ADC_FILE ) . '/assets/css/crm-admin.css' ) ); wp_enqueue_script( 'adc-crm-board', plugins_url( 'assets/js/crm-board.js', ADC_FILE ), array(), ADC_VERSION . '.' . (int) @filemtime( dirname( ADC_FILE ) . '/assets/js/crm-board.js' ), true ); wp_localize_script( 'adc-crm-board', 'adcCrmBoard', array( 'ajaxUrl'=>admin_url( 'admin-ajax.php' ), 'nonce'=>wp_create_nonce( 'adc_crm_board' ), 'currencyLabel'=>\AutoDealership\Core\CurrencySettings::display_unit(), 'cancelLabel'=>__( 'إلغاء', 'auto-dealership-core' ), 'keyboardStageLabel'=>__( 'اختر المرحلة المسموحة لنقل الفرصة', 'auto-dealership-core' ), 'keyboardContinueLabel'=>__( 'متابعة النقل', 'auto-dealership-core' ), 'transitionNoteLabel'=>__( 'أكد نقل الفرصة إلى «%s» وأضف ملاحظة عند الحاجة:', 'auto-dealership-core' ) ) ); } } );
+		add_action( 'admin_enqueue_scripts', static function(): void { if ( 'adc-crm' === ( $_GET['page'] ?? '' ) ) { wp_enqueue_style( 'adc-crm-admin', plugins_url( 'assets/css/crm-admin.css', ADC_FILE ), array( 'adc-admin' ), ADC_VERSION . '.' . (int) @filemtime( dirname( ADC_FILE ) . '/assets/css/crm-admin.css' ) ); wp_enqueue_script( 'adc-crm-board', plugins_url( 'assets/js/crm-board.js', ADC_FILE ), array(), ADC_VERSION . '.' . (int) @filemtime( dirname( ADC_FILE ) . '/assets/js/crm-board.js' ), true ); wp_localize_script( 'adc-crm-board', 'adcCrmBoard', array( 'ajaxUrl'=>admin_url( 'admin-ajax.php' ), 'nonce'=>wp_create_nonce( 'adc_crm_board' ), 'currencyLabel'=>\AutoDealership\Core\CurrencySettings::display_unit(), 'cancelLabel'=>__( 'إلغاء', 'auto-dealership-core' ), 'keyboardStageLabel'=>__( 'اختر المرحلة المسموحة لنقل الفرصة', 'auto-dealership-core' ), 'keyboardContinueLabel'=>__( 'متابعة النقل', 'auto-dealership-core' ), 'transitionNoteLabel'=>__( 'أكد نقل الفرصة إلى «%s» وأضف ملاحظة عند الحاجة:', 'auto-dealership-core' ), 'stageLabels'=>LeadService::stage_labels(), 'transitionForms'=>LeadService::transition_forms(), 'closureReasonOptions'=>LeadService::closure_reason_options(), 'policy'=>LeadService::transition_policy() ) ); } } );
+		add_action( 'admin_print_scripts', static function(): void { if ( 'adc-crm' !== ( $_GET['page'] ?? '' ) ) { return; } wp_add_inline_script( 'adc-crm-board', 'window.adcCrmBoard=Object.assign(window.adcCrmBoard||{},' . wp_json_encode( array( 'claimTitle'=>__( 'استلام الفرصة', 'auto-dealership-core' ), 'claimDescription'=>__( 'سيتم إسناد هذه الفرصة إلى حسابك ونقلها إلى مرحلة «مسندة». هل تريد المتابعة؟', 'auto-dealership-core' ), 'noAssignmentStaffLabel'=>__( 'لا يوجد موظف مبيعات نشط متاح لإسناد الفرصة حاليًا.', 'auto-dealership-core' ) ), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES ) . ');', 'before' ); } );
 		add_action('admin_post_adc_inventory_map',array(InventoryWorkspacePage::class,'submit_mapping'));
 		add_action( 'admin_post_adc_create_vehicle', array( self::class, 'create_vehicle' ) );
 		add_action( 'admin_post_adc_transition_vehicle', array( self::class, 'transition_vehicle' ) );
@@ -263,7 +264,7 @@ final class OperationsPages {
 								if ( $can_claim ) { $allowed_stages = array( 'assigned' ); }
 								$can_drag = $can_claim || ( $can_move_leads && (bool) $allowed_stages );
 								?>
-				<article class="adc-crm-board-card<?php echo $is_fresh ? ' is-fresh' : ''; ?><?php echo $is_overdue ? ' is-overdue' : ''; ?>" tabindex="0" aria-grabbed="false" aria-keyshortcuts="Enter Space" draggable="<?php echo $can_drag ? 'true' : 'false'; ?>" data-lead-card data-lead-id="<?php echo absint( $board_lead['id'] ); ?>" data-stage="<?php echo esc_attr( $board_lead['stage'] ); ?>" data-branch-id="<?php echo absint( $board_lead['branch_id'] ); ?>" data-requested-vehicle-id="<?php echo absint( $board_lead['requested_vehicle_id'] ?? 0 ); ?>" data-actual-vehicle-id="<?php echo absint( $board_lead['actual_vehicle_id'] ?? 0 ); ?>" data-vehicles="<?php echo esc_attr( wp_json_encode( LeadService::inventory_options( (int) $board_lead['branch_id'] ) ) ); ?>" data-priority="<?php echo esc_attr( $lead_priority ); ?>" data-needs-contact="<?php echo $needs_first_contact ? '1' : '0'; ?>"<?php echo $assign_staff ? ' data-assign-staff="' . esc_attr( wp_json_encode( $assign_staff ) ) . '"' : ''; ?> data-allowed="<?php echo esc_attr( wp_json_encode( $allowed_stages ) ); ?>">
+				<article class="adc-crm-board-card<?php echo $is_fresh ? ' is-fresh' : ''; ?><?php echo $is_overdue ? ' is-overdue' : ''; ?>" tabindex="0" aria-grabbed="false" aria-keyshortcuts="Enter Space" draggable="<?php echo $can_drag ? 'true' : 'false'; ?>" data-lead-card data-lead-id="<?php echo absint( $board_lead['id'] ); ?>" data-revision="<?php echo absint( $board_lead['revision'] ?? LeadService::revision( (int) $board_lead['id'] ) ); ?>" data-stage="<?php echo esc_attr( $board_lead['stage'] ); ?>" data-branch-id="<?php echo absint( $board_lead['branch_id'] ); ?>" data-requested-vehicle-id="<?php echo absint( $board_lead['requested_vehicle_id'] ?? 0 ); ?>" data-actual-vehicle-id="<?php echo absint( $board_lead['actual_vehicle_id'] ?? 0 ); ?>" data-vehicles="<?php echo esc_attr( wp_json_encode( LeadService::inventory_options( (int) $board_lead['branch_id'] ) ) ); ?>" data-priority="<?php echo esc_attr( $lead_priority ); ?>" data-needs-contact="<?php echo $needs_first_contact ? '1' : '0'; ?>"<?php echo $assign_staff ? ' data-assign-staff="' . esc_attr( wp_json_encode( $assign_staff ) ) . '"' : ''; ?> data-allowed="<?php echo esc_attr( wp_json_encode( $allowed_stages ) ); ?>">
 									<header class="adc-crm-card-head"><strong><?php echo esc_html( $board_lead['full_name'] ); ?></strong><span class="adc-crm-card-id">#<?php echo absint( $board_lead['id'] ); ?></span></header>
 									<div class="adc-crm-card-badges">
 										<?php if ( $is_fresh ) : ?><span class="adc-crm-badge adc-crm-badge-fresh"><?php esc_html_e( 'جديدة', 'auto-dealership-core' ); ?></span><?php endif; ?>
@@ -510,7 +511,7 @@ final class OperationsPages {
 		echo '<section class="card adc-crm-vehicle-link"><h2>' . esc_html__( 'السيارة المرتبطة بالفرصة', 'auto-dealership-core' ) . '</h2><p>' . esc_html( $lead['requested_vehicle_label'] ?? ( ! empty( $lead['requested_car_id'] ) ? '#' . (int) $lead['requested_car_id'] : '—' ) ) . ( ! empty( $lead['actual_vehicle_id'] ) ? ' — ' . esc_html( sprintf( __( 'السيارة المباعة #%d', 'auto-dealership-core' ), (int) $lead['actual_vehicle_id'] ) ) : '' ) . '</p></section>';
 		RequestPage::render( $lead_id );
 		if ( 'assigned' === $lead['stage'] && empty( $lead['first_contact_at'] ) && ( current_user_can( 'adc_manage_own_leads' ) || current_user_can( 'adc_manage_branch_leads' ) || current_user_can( 'manage_options' ) ) ) {
-			echo '<section class="card"><h2>' . esc_html__( 'تسجيل أول تواصل فعلي', 'auto-dealership-core' ) . '</h2><form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '"><input type="hidden" name="action" value="adc_record_first_contact"><input type="hidden" name="lead_id" value="' . absint( $lead_id ) . '">';
+			echo '<section class="card"><h2>' . esc_html__( 'تسجيل أول تواصل فعلي', 'auto-dealership-core' ) . '</h2><form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '"><input type="hidden" name="action" value="adc_record_first_contact"><input type="hidden" name="lead_id" value="' . absint( $lead_id ) . '"><input type="hidden" name="revision" value="' . absint( LeadService::revision( $lead_id ) ) . '">';
 			wp_nonce_field( 'adc_record_first_contact_' . $lead_id );
 			echo '<p><label>' . esc_html__( 'نوع التواصل', 'auto-dealership-core' ) . ' <select name="type" required><option value="call">' . esc_html__( 'اتصال هاتفي', 'auto-dealership-core' ) . '</option><option value="whatsapp">WhatsApp</option><option value="email">' . esc_html__( 'رسالة', 'auto-dealership-core' ) . '</option><option value="meeting">' . esc_html__( 'زيارة', 'auto-dealership-core' ) . '</option><option value="other">' . esc_html__( 'أخرى', 'auto-dealership-core' ) . '</option></select></label> ';
 			echo '<label>' . esc_html__( 'تاريخ ووقت التواصل', 'auto-dealership-core' ) . ' <input type="datetime-local" name="contacted_at" value="' . esc_attr( current_time( 'Y-m-d\TH:i' ) ) . '" required></label></p>';
@@ -602,7 +603,7 @@ final class OperationsPages {
 		if ( current_user_can( 'adc_view_marketing_leads' ) && ! current_user_can( 'adc_manage_own_leads' ) && ! current_user_can( 'adc_manage_branch_leads' ) && ! current_user_can( 'manage_options' ) ) { wp_die( esc_html__( 'لا تملك صلاحية تغيير مراحل الفرص.', 'auto-dealership-core' ), '', array( 'response' => 403 ) ); }
 		$stage = sanitize_key( wp_unslash( $_POST['stage'] ?? '' ) );
 		if ( in_array( $stage, array( 'won', 'lost' ), true ) ) { wp_die( esc_html__( 'يجب تنفيذ الإغلاق النهائي من لوحة تفاصيل الفرصة حتى تُسجّل بيانات البيع أو سبب الإغلاق المصنف.', 'auto-dealership-core' ), '', array( 'response' => 400 ) ); }
-		$result = LeadService::update_stage( $id, $stage, sanitize_textarea_field( wp_unslash( $_POST['reason'] ?? '' ) ), 0, 0, '', '', sanitize_text_field( wp_unslash( $_POST['next_action_at'] ?? '' ) ), sanitize_text_field( wp_unslash( $_POST['lost_competitor'] ?? '' ) ), absint( $_POST['lost_comparative_price'] ?? 0 ), sanitize_key( wp_unslash( $_POST['closure_reason_code'] ?? '' ) ) );
+		$result = LeadService::update_stage( $id, $stage, sanitize_textarea_field( wp_unslash( $_POST['reason'] ?? '' ) ), 0, 0, '', '', sanitize_text_field( wp_unslash( $_POST['next_action_at'] ?? '' ) ), sanitize_text_field( wp_unslash( $_POST['lost_competitor'] ?? '' ) ), absint( $_POST['lost_comparative_price'] ?? 0 ), sanitize_key( wp_unslash( $_POST['closure_reason_code'] ?? '' ) ), absint( $_POST['revision'] ?? 0 ), sanitize_key( wp_unslash( $_POST['transition_code'] ?? '' ) ) );
 		self::redirect( 'adc-crm', $result );
 	}
 
@@ -619,10 +620,11 @@ final class OperationsPages {
 		$lost_competitor = sanitize_text_field( wp_unslash( $_POST['lost_competitor'] ?? '' ) );
 		$lost_comparative_price = absint( $_POST['lost_comparative_price'] ?? 0 );
 		$closure_reason_code = sanitize_key( wp_unslash( $_POST['closure_reason_code'] ?? '' ) );
+		$transition_code = sanitize_key( wp_unslash( $_POST['transition_code'] ?? '' ) );
 		if ( 'won' === $stage && $sale_amount < 1 ) { wp_send_json_error( array( 'message' => __( 'أدخل مبلغ البيع لإغلاق الفرصة كناجحة.', 'auto-dealership-core' ) ), 400 ); }
-		$result = LeadService::update_stage( $lead_id, $stage, sanitize_textarea_field( wp_unslash( $_POST['reason'] ?? '' ) ), $sale_amount, $vehicle_id, $payment_method, $invoice_reference, $next_action_at, $lost_competitor, $lost_comparative_price, $closure_reason_code );
+		$result = LeadService::update_stage( $lead_id, $stage, sanitize_textarea_field( wp_unslash( $_POST['reason'] ?? '' ) ), $sale_amount, $vehicle_id, $payment_method, $invoice_reference, $next_action_at, $lost_competitor, $lost_comparative_price, $closure_reason_code, absint( $_POST['revision'] ?? 0 ), $transition_code );
 		if ( is_wp_error( $result ) ) { wp_send_json_error( array( 'message' => $result->get_error_message() ), (int) ( $result->get_error_data()['status'] ?? 400 ) ); }
-		wp_send_json_success( array( 'id'=>$lead_id, 'stage'=>$stage, 'allowed_stages'=>LeadService::allowed_stage_transitions( $stage ) ) );
+		wp_send_json_success( array( 'id'=>$lead_id, 'stage'=>$stage, 'revision'=>(int) ( $result['revision'] ?? LeadService::revision( $lead_id ) ), 'allowed_stages'=>LeadService::allowed_stage_transitions( $stage ) ) );
 	}
 
 	public static function assign_lead_ajax(): void {
@@ -637,9 +639,9 @@ final class OperationsPages {
 	public static function first_contact_ajax(): void {
 		check_ajax_referer( 'adc_crm_board', 'nonce' );
 		$lead_id = absint( $_POST['lead_id'] ?? 0 );
-		$result = LeadService::record_first_contact( $lead_id, sanitize_key( wp_unslash( $_POST['type'] ?? '' ) ), sanitize_text_field( wp_unslash( $_POST['contacted_at'] ?? '' ) ), sanitize_textarea_field( wp_unslash( $_POST['result'] ?? '' ) ), sanitize_textarea_field( wp_unslash( $_POST['notes'] ?? '' ) ), sanitize_text_field( wp_unslash( $_POST['next_action_at'] ?? '' ) ) );
+		$result = LeadService::record_first_contact( $lead_id, sanitize_key( wp_unslash( $_POST['type'] ?? '' ) ), sanitize_text_field( wp_unslash( $_POST['contacted_at'] ?? '' ) ), sanitize_textarea_field( wp_unslash( $_POST['result'] ?? '' ) ), sanitize_textarea_field( wp_unslash( $_POST['notes'] ?? '' ) ), sanitize_text_field( wp_unslash( $_POST['next_action_at'] ?? '' ) ), absint( $_POST['revision'] ?? 0 ) );
 		if ( is_wp_error( $result ) ) { wp_send_json_error( array( 'message' => $result->get_error_message() ), (int) ( $result->get_error_data()['status'] ?? 400 ) ); }
-		wp_send_json_success( array( 'id'=>$lead_id, 'stage'=>'contacted', 'allowed_stages'=>LeadService::allowed_stage_transitions( 'contacted' ) ) );
+		wp_send_json_success( array( 'id'=>$lead_id, 'stage'=>'contacted', 'revision'=>(int) ( $result['revision'] ?? LeadService::revision( $lead_id ) ), 'allowed_stages'=>LeadService::allowed_stage_transitions( 'contacted' ) ) );
 	}
 
 	public static function claim_lead_ajax(): void {
@@ -911,7 +913,8 @@ final class OperationsPages {
 			sanitize_text_field( wp_unslash( $_POST['contacted_at'] ?? '' ) ),
 			sanitize_textarea_field( wp_unslash( $_POST['result'] ?? '' ) ),
 			sanitize_textarea_field( wp_unslash( $_POST['notes'] ?? '' ) ),
-			self::follow_up_input()
+			self::follow_up_input(),
+			absint( $_POST['revision'] ?? 0 )
 		);
 		self::redirect( 'adc-crm', $result );
 	}
