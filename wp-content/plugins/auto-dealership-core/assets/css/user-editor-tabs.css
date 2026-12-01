@@ -1,0 +1,10 @@
+.adc-user-editor-tabs { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 18px 0 20px; padding: 8px; border: 1px solid var(--ab-control-border, #dcdcde); border-radius: 8px; background: var(--ab-surface, #fff); }
+.adc-user-editor-tabs-description { flex-basis: 100%; margin: 2px 8px 6px; }
+.adc-user-editor-tab { margin: 0; padding: 8px 14px; border: 1px solid transparent; border-radius: 5px; background: transparent; color: inherit; cursor: pointer; font-weight: 600; }
+.adc-user-editor-tab:hover, .adc-user-editor-tab:focus-visible { border-color: var(--ab-action, #2271b1); color: var(--ab-action, #2271b1); }
+.adc-user-editor-tab[aria-selected="true"] { border-color: var(--ab-action, #2271b1); background: var(--ab-action, #2271b1); color: #fff; }
+.adc-user-editor-tabs + [hidden], .adc-user-editor-tabs ~ [hidden] { display: none !important; }
+.adc-user-editor-access-panel { margin-block: 18px; }
+.adc-user-editor-access-panel[hidden] { display: none !important; }
+.adc-user-editor-access-panel .adc-user-permissions, .adc-user-editor-access-panel .adc-branch-assignment { margin-block: 0 24px; }
+@media (max-width: 782px) { .adc-user-editor-tabs { margin-inline-end: 12px; } .adc-user-editor-tab { flex: 1 1 180px; } }

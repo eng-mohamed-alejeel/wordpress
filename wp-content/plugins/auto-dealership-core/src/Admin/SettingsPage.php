@@ -17,6 +17,16 @@ final class SettingsPage {
 			if ( in_array( $hook, array( 'profile.php', 'user-edit.php' ), true ) && current_user_can( 'manage_options' ) ) {
 				$asset = dirname( __DIR__, 2 ) . '/assets/js/branch-assignment.js';
 				wp_enqueue_script( 'adc-branch-assignment', plugins_url( 'assets/js/branch-assignment.js', __DIR__ . '/../../auto-dealership-core.php' ), array(), (string) ( @filemtime( $asset ) ?: ADC_VERSION ), true );
+				$tabs_asset = dirname( __DIR__, 2 ) . '/assets/js/user-editor-tabs.js';
+				$tabs_style = dirname( __DIR__, 2 ) . '/assets/css/user-editor-tabs.css';
+				wp_enqueue_script( 'adc-user-editor-tabs', plugins_url( 'assets/js/user-editor-tabs.js', __DIR__ . '/../../auto-dealership-core.php' ), array(), (string) ( @filemtime( $tabs_asset ) ?: ADC_VERSION ), true );
+				wp_localize_script( 'adc-user-editor-tabs', 'adcUserEditorTabs', array(
+					'profile' => __( 'Basic profile', 'auto-dealership-core' ),
+					'access' => __( 'Access and branches', 'auto-dealership-core' ),
+					'profileDescription' => __( 'WordPress account details and personal information.', 'auto-dealership-core' ),
+					'accessDescription' => __( 'Roles, permissions and operational branch scope.', 'auto-dealership-core' ),
+				) );
+				wp_enqueue_style( 'adc-user-editor-tabs', plugins_url( 'assets/css/user-editor-tabs.css', __DIR__ . '/../../auto-dealership-core.php' ), array(), (string) ( @filemtime( $tabs_style ) ?: ADC_VERSION ) );
 			}
 		} );
 		add_action( 'admin_menu', array( self::class, 'menu' ) );
@@ -282,7 +292,7 @@ final class SettingsPage {
 			return;
 		}
 		if ( BranchScope::is_global( (int) $user->ID ) ) {
-			echo '<div class="notice notice-info inline"><p>' . esc_html__( 'هذا حساب إداري عام ولا يحتاج إلى إسناد فرع؛ نطاقه يشمل جميع الفروع النشطة تلقائيًا.', 'auto-dealership-core' ) . '</p></div>';
+			echo '<tr class="adc-user-editor-access-row"><td colspan="2"><div class="notice notice-info inline"><p>' . esc_html__( 'هذا حساب إداري عام ولا يحتاج إلى إسناد فرع؛ نطاقه يشمل جميع الفروع النشطة تلقائيًا.', 'auto-dealership-core' ) . '</p></div></td></tr>';
 			return;
 		}
 		$branches = BranchService::public_list();
@@ -290,11 +300,12 @@ final class SettingsPage {
 		$assigned = BranchScope::assigned_branches( (int) $user->ID );
 		$active_ids = array_map( 'absint', wp_list_pluck( $branches, 'id' ) );
 		$inactive_assigned = array_values( array_diff( $assigned, $active_ids ) );
-		if ( ! BranchScope::is_global( $user->ID ) && $user->has_cap( 'adc_view_workspace' ) && ! array_filter( $assigned, array( BranchScope::class, 'is_active' ) ) ) { echo '<div class="notice notice-warning inline"><p>' . esc_html__( 'No active branch assigned. Branch operations will be unavailable.', 'auto-dealership-core' ) . '</p></div>'; }
-		if ( $inactive_assigned ) { echo '<div class="notice notice-warning inline"><p>' . esc_html( sprintf( __( 'توجد فروع غير نشطة مرتبطة حاليًا بهذا الحساب (%s). اختر الفروع النشطة الجديدة قبل الحفظ.', 'auto-dealership-core' ), implode( ', ', array_map( 'absint', $inactive_assigned ) ) ) ) . '</p></div>'; }
+		if ( ! BranchScope::is_global( $user->ID ) && $user->has_cap( 'adc_view_workspace' ) && ! array_filter( $assigned, array( BranchScope::class, 'is_active' ) ) ) { echo '<tr class="adc-user-editor-access-row"><td colspan="2"><div class="notice notice-warning inline"><p>' . esc_html__( 'No active branch assigned. Branch operations will be unavailable.', 'auto-dealership-core' ) . '</p></div></td></tr>'; }
+		if ( $inactive_assigned ) { echo '<tr class="adc-user-editor-access-row"><td colspan="2"><div class="notice notice-warning inline"><p>' . esc_html( sprintf( __( 'توجد فروع غير نشطة مرتبطة حاليًا بهذا الحساب (%s). اختر الفروع النشطة الجديدة قبل الحفظ.', 'auto-dealership-core' ), implode( ', ', array_map( 'absint', $inactive_assigned ) ) ) ) . '</p></div></td></tr>'; }
+		echo '<tr class="adc-user-editor-hidden-row"><td colspan="2">';
 		wp_nonce_field( 'adc_assign_branch_' . (int) $user->ID, 'adc_branch_nonce' );
-		echo '<input type="hidden" name="adc_branch_scope_present" value="1">';
-		echo '<section class="adc-branch-assignment" data-branch-assignment><h2>' . esc_html__( 'نطاق فروع الموظف', 'auto-dealership-core' ) . '</h2><p class="description">' . esc_html__( 'اختر الفروع التي يعمل فيها الموظف. عند اختيار فرع واحد سيصبح أساسيًا تلقائيًا، ويمكن تحديد فرع أساسي مختلف عند اختيار عدة فروع.', 'auto-dealership-core' ) . '</p>';
+		echo '<input type="hidden" name="adc_branch_scope_present" value="1"></td></tr>';
+		echo '<tr class="adc-user-editor-access-row"><td colspan="2"><section class="adc-branch-assignment" data-branch-assignment><h2>' . esc_html__( 'نطاق فروع الموظف', 'auto-dealership-core' ) . '</h2><p class="description">' . esc_html__( 'اختر الفروع التي يعمل فيها الموظف. عند اختيار فرع واحد سيصبح أساسيًا تلقائيًا، ويمكن تحديد فرع أساسي مختلف عند اختيار عدة فروع.', 'auto-dealership-core' ) . '</p>';
 		echo '<div><label for="adc_branch_ids"><strong>' . esc_html__( 'فروع العمل المسموحة', 'auto-dealership-core' ) . '</strong></label><br><select name="adc_branch_ids[]" id="adc_branch_ids" data-branch-allowed multiple size="' . esc_attr( (string) min( 10, max( 3, count( $branches ) ) ) ) . '" aria-describedby="adc-branch-allowed-help">';
 		foreach ( $branches as $branch ) {
 			echo '<option value="' . absint( $branch['id'] ) . '" ' . selected( in_array( (int) $branch['id'], $assigned, true ), true, false ) . '>' . esc_html( \AutoDealership\Content\StoredTranslations::text( 'branches', (int) $branch['id'], 'name', (string) $branch['name'] ) . ' — ' . \AutoDealership\Content\StoredTranslations::text( 'branches', (int) $branch['id'], 'city', (string) $branch['city'] ) ) . '</option>';
@@ -304,7 +315,7 @@ final class SettingsPage {
 		<h2><?php esc_html_e( 'الفرع الأساسي', 'auto-dealership-core' ); ?></h2>
 		<table class="form-table"><tr><th><label for="adc_branch_id"><?php esc_html_e( 'الفرع الأساسي للموظف', 'auto-dealership-core' ); ?></label></th><td><select name="adc_branch_id" id="adc_branch_id" data-branch-primary aria-describedby="adc-branch-primary-help"><option value="0"><?php esc_html_e( 'بدون فرع', 'auto-dealership-core' ); ?></option><?php foreach ( $branches as $branch ) : ?><option value="<?php echo absint( $branch['id'] ); ?>" <?php selected( $current, (int) $branch['id'] ); ?>><?php echo esc_html( \AutoDealership\Content\StoredTranslations::text( 'branches', (int) $branch['id'], 'name', (string) $branch['name'] ) . ' — ' . \AutoDealership\Content\StoredTranslations::text( 'branches', (int) $branch['id'], 'city', (string) $branch['city'] ) ); ?></option><?php endforeach; ?></select><p id="adc-branch-primary-help" class="description"><?php esc_html_e( 'يظهر هذا الخيار عند اختيار أكثر من فرع، ويُستخدم كفرع الموظف الافتراضي في العمليات.', 'auto-dealership-core' ); ?></p></td></tr></table>
 		<?php
-		echo '<p><label>' . esc_html__( 'سبب تغيير الفروع', 'auto-dealership-core' ) . '<br><textarea name="adc_branch_reason" maxlength="2000" rows="2" class="large-text" aria-describedby="adc-branch-reason-help"></textarea></label><span id="adc-branch-reason-help" class="description">' . esc_html__( 'مطلوب عند تغيير الإسناد الحالي.', 'auto-dealership-core' ) . '</span></p></section>';
+		echo '<p><label>' . esc_html__( 'سبب تغيير الفروع', 'auto-dealership-core' ) . '<br><textarea name="adc_branch_reason" maxlength="2000" rows="2" class="large-text" aria-describedby="adc-branch-reason-help"></textarea></label><span id="adc-branch-reason-help" class="description">' . esc_html__( 'مطلوب عند تغيير الإسناد الحالي.', 'auto-dealership-core' ) . '</span></p></section></td></tr>';
 	}
 
 	public static function validate_branch( \WP_Error $errors, bool $update, $data ): void {

@@ -137,10 +137,10 @@ final class UserPermissions {
 
 	public static function render( \WP_User $user, bool $creating = false ): void {
 		if ( $creating ? ! self::can_create() : ! self::authorized( $user ) ) { return; }
-		if ( ! $creating ) { echo '<p><a class="button" href="' . esc_url( add_query_arg( array( 'page' => 'adc-access-review', 'user_id' => $user->ID ), admin_url( 'admin.php' ) ) ) . '">' . esc_html__( 'Effective permissions and account controls', 'auto-dealership-core' ) . '</a></p>'; }
-		echo '<section class="adc-user-permissions" data-creating="' . ( $creating ? '1' : '0' ) . '"><h2>' . esc_html__( 'User permissions', 'auto-dealership-core' ) . '</h2>';
+		if ( ! $creating ) { echo '<tr class="adc-user-editor-access-row"><td colspan="2"><p><a class="button" href="' . esc_url( add_query_arg( array( 'page' => 'adc-access-review', 'user_id' => $user->ID ), admin_url( 'admin.php' ) ) ) . '">' . esc_html__( 'Effective permissions and account controls', 'auto-dealership-core' ) . '</a></p></td></tr>'; }
+		echo ( $creating ? '<section class="adc-user-permissions" data-creating="1">' : '<tr class="adc-user-editor-access-row"><td colspan="2"><section class="adc-user-permissions" data-creating="0">' ) . '<h2>' . esc_html__( 'User permissions', 'auto-dealership-core' ) . '</h2>';
 		if ( self::protected_user( $user ) ) {
-			echo '<p>' . esc_html__( 'Administrator accounts are protected from individual permission changes.', 'auto-dealership-core' ) . '</p></section>';
+			echo '<p>' . esc_html__( 'Administrator accounts are protected from individual permission changes.', 'auto-dealership-core' ) . '</p></section>' . ( $creating ? '' : '</td></tr>' );
 			return;
 		}
 		wp_nonce_field( 'adc_user_permissions_' . $user->ID, 'adc_permissions_nonce' );
@@ -162,7 +162,7 @@ final class UserPermissions {
 			echo '</div></fieldset>';
 		}
 		echo '</section>';
-		echo '<p><label>' . esc_html__( 'Change reason', 'auto-dealership-core' ) . '<br><textarea name="adc_permissions_reason" maxlength="2000" rows="2" class="large-text"></textarea></label></p>';
+		echo '<p><label>' . esc_html__( 'Change reason', 'auto-dealership-core' ) . '<br><textarea name="adc_permissions_reason" maxlength="2000" rows="2" class="large-text"></textarea></label></p>' . ( $creating ? '' : '</td></tr>' );
 	}
 
 	/** Validate before WordPress writes the profile; commit only after successful save. */

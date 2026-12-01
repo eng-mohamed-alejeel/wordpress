@@ -2625,6 +2625,10 @@ PHP	PHP
 لا يمكن إتمام البيع؛ توجد عملية بيع فعالة مرتبطة بهذه الفرصة.	The sale cannot be completed; an active sale is already linked to this opportunity.
 الفرص غير المرتبطة بفرع مخصصة للإدارة العليا فقط حتى تُسند إلى فرع صحيح.	Opportunities without a branch are restricted to senior management until assigned to a valid branch.
 الحجز لا يتطابق مع العميل أو فرع الفرصة.	The reservation does not match the opportunity customer or branch.
+الملف الشخصي الأساسي	Basic profile
+الوصول والفروع	Access and branches
+تفاصيل حساب WordPress والمعلومات الشخصية.	WordPress account details and personal information.
+الأدوار والصلاحيات ونطاق الفروع التشغيلية.	Roles, permissions and operational branch scope.
 هذا حساب إداري عام ولا يحتاج إلى إسناد فرع؛ نطاقه يشمل جميع الفروع النشطة تلقائيًا.	This is a global administrator account; branch assignment is not required because its scope includes all active branches automatically.
 توجد فروع غير نشطة مرتبطة حاليًا بهذا الحساب (%s). اختر الفروع النشطة الجديدة قبل الحفظ.	This account currently has inactive branches assigned (%s). Choose the active branches before saving.
 نطاق فروع الموظف	Employee branch scope
