@@ -2580,3 +2580,69 @@ PHP	PHP
 اسحب البطاقة إلى مرحلة ظاهرة أو مرّر اللوحة أثناء السحب للوصول إلى المراحل البعيدة. ويمكن تحديد البطاقة والضغط على Space للنقل.	Drag the card to a visible stage or scroll the board while dragging to reach distant stages. Select a card and press Space to move it.
 اختر المرحلة المسموحة لنقل الفرصة	Select an allowed stage for this opportunity
 متابعة النقل	Continue move
+هامش ربح السيارات	Vehicle profit margin
+إدارة سياسة الهامش	Manage margin policy
+مهلة معالجة استرداد العربون (ساعات)	Deposit refund processing target (hours)
+تُحسب من الإلغاء أو الانتهاء؛ راجع الاتفاق المعتمد قبل النشر.	Measured from cancellation or expiry; review the approved agreement before publication.
+مخزون مجمع حسب الماركة والطراز	Grouped brand/model stock
+لا يُسمح لك باستعادة هذه النسخة التحريرية.	You are not allowed to restore this editorial version.
+سبب التحديث	Change reason
+سبب التحديث (اختياري)	Update reason (optional)
+التفاصيل والإغلاق	Details and closure
+المتابعة (بتوقيت الموقع)	Follow-up (site time)
+يجب تنفيذ الإغلاق النهائي من لوحة تفاصيل الفرصة حتى تُسجّل بيانات البيع أو سبب الإغلاق المصنف.	Final closure must be completed from the opportunity details panel so sale data or a classified close reason is recorded.
+فشل التحقق الأمني.	Security check failed.
+لم يعد إدخال النص متاحًا.	The text entry is no longer available.
+حقول ترجمة السيارة غير صالحة.	Invalid vehicle translation fields.
+لم يتم العثور على النسخة التحريرية.	The editorial version was not found.
+سجل إصدارات المحتوى التحريري	Editorial version history
+استعادة نسخة تحريرية سابقة دون تغيير بيانات المخزون أو التسعير.	Restore an earlier editorial version without changing inventory or pricing data.
+هل تريد استعادة هذه النسخة التحريرية؟	Restore this editorial version?
+استعادة	Restore
+الترجمة الإنجليزية	English translation
+تمت المراجعة والاعتماد	Reviewed and approved
+تحتاج إلى مراجعة	Needs review
+غير مضافة	Not added
+لا تُنشر الإنجليزية إلا بعد مراجعتها مقابل المصدر العربي الحالي.	English is published only after review against the current Arabic source.
+راجعت الترجمة الإنجليزية وأوافق عليها.	I reviewed and approve the English translation.
+راجعت الترجمة الإنجليزية وأوافق عليها	I reviewed and approve the English translation
+موقوف	Suspended
+يطبّق الملف على رسوم النقل الخصوصي والتجاري لهذه السيارة فقط. لا يغيّر بيانات أونكس.	Applies the profile to private and commercial transport fees for this vehicle only. It does not change Onyx data.
+السعر لدى منافس	Competitor price
+منتج أو عرض لدى منافس	Competitor product or offer
+رفض العميل المتابعة	Customer declined to continue
+رفض التمويل	Financing declined
+السيارة غير متاحة	Vehicle unavailable
+العميل غير جاد	Customer not serious
+تعذر الوصول إلى العميل	Customer unreachable
+فرصة مكررة	Duplicate opportunity
+بيانات أو طلب غير صالح	Invalid data or request
+مؤجلة لإعادة التواصل	Deferred for follow-up
+بانتظار رد العميل	Waiting for customer response
+سبب آخر	Other reason
+يجب تحديد موعد مستقبلي لإعادة التواصل عند تأجيل الفرصة أو انتظار رد العميل.	A future follow-up date is required when deferring the opportunity or waiting for customer response.
+يجب تسجيل أول تواصل قبل إغلاق الفرصة بهذا السبب. استخدم سببًا مناسبًا لمرحلة ما قبل التواصل إذا لم يتم الوصول إلى العميل.	First contact must be recorded before closing the opportunity for this reason. Use a suitable pre-contact reason if the customer was not reached.
+لا يمكن إتمام البيع؛ توجد عملية بيع فعالة مرتبطة بهذه الفرصة.	The sale cannot be completed; an active sale is already linked to this opportunity.
+الفرص غير المرتبطة بفرع مخصصة للإدارة العليا فقط حتى تُسند إلى فرع صحيح.	Opportunities without a branch are restricted to senior management until assigned to a valid branch.
+الحجز لا يتطابق مع العميل أو فرع الفرصة.	The reservation does not match the opportunity customer or branch.
+هذا حساب إداري عام ولا يحتاج إلى إسناد فرع؛ نطاقه يشمل جميع الفروع النشطة تلقائيًا.	This is a global administrator account; branch assignment is not required because its scope includes all active branches automatically.
+توجد فروع غير نشطة مرتبطة حاليًا بهذا الحساب (%s). اختر الفروع النشطة الجديدة قبل الحفظ.	This account currently has inactive branches assigned (%s). Choose the active branches before saving.
+نطاق فروع الموظف	Employee branch scope
+اختر الفروع التي يعمل فيها الموظف. عند اختيار فرع واحد سيصبح أساسيًا تلقائيًا، ويمكن تحديد فرع أساسي مختلف عند اختيار عدة فروع.	Choose the branches where this employee works. One selected branch becomes primary automatically; a different primary branch can be selected when multiple branches are chosen.
+فروع العمل المسموحة	Allowed work branches
+يجب اختيار الفرع الأساسي ضمن هذه القائمة. لا تمنح الفروع صلاحيات إضافية؛ الدور والصلاحيات هما اللذان يحددان ما يستطيع الموظف فعله.	The primary branch must be selected in this list. Branch selection does not grant permissions; the user's role and capabilities control what they can do.
+الفرع الأساسي للموظف	Employee primary branch
+يظهر هذا الخيار عند اختيار أكثر من فرع، ويُستخدم كفرع الموظف الافتراضي في العمليات.	This option appears when more than one branch is selected and is used as the employee's default branch for operations.
+مطلوب عند تغيير الإسناد الحالي.	Required when changing the current assignment.
+اختر فروعًا نشطة وصالحة.	Choose active and valid branches.
+الفرع الأساسي المحدد غير صالح.	The selected primary branch is invalid.
+قائمة الفروع المسموحة غير صالحة.	The allowed branch list is invalid.
+قيمة أحد الفروع غير صالحة.	One of the branch values is invalid.
+يجب اختيار فروع صحيحة.	Select valid branches.
+لا يمكن اختيار فرع غير نشط أو غير موجود.	An inactive or nonexistent branch cannot be selected.
+لا يمكن إسناد أكثر من 25 فرعًا.	No more than 25 branches can be assigned.
+اختر فرعًا أساسيًا أو أزل الفروع المسموحة.	Choose a primary branch or remove the allowed branches.
+يجب أن يكون الفرع الأساسي ضمن فروع العمل المسموحة.	The primary branch must be included in the allowed work branches.
+سبب تغيير الفروع غير صالح.	The branch change reason is invalid.
+اكتب سبب تغيير الفروع قبل الحفظ.	Enter a branch change reason before saving.
+الفرع الأساسي	Primary branch

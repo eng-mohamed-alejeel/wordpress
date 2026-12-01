@@ -12,8 +12,12 @@ defined( 'ABSPATH' ) || exit;
 final class SettingsPage {
 	private static array $pending_branches = array();
 	public static function boot(): void {
-		add_action( 'admin_enqueue_scripts', static function (): void {
+		add_action( 'admin_enqueue_scripts', static function ( string $hook ): void {
 			if ( 'adc-settings' === ( $_GET['page'] ?? '' ) ) { wp_enqueue_script( 'adc-currency-settings', plugins_url( 'assets/js/currency-settings.js', __DIR__ . '/../../auto-dealership-core.php' ), array(), '1.2.0', true ); wp_localize_script( 'adc-currency-settings', 'adcCurrencySettings', array( 'code'=>\AutoDealership\Core\CurrencySettings::base_code(), 'step'=>\AutoDealership\Core\CurrencySettings::input_step() ) ); }
+			if ( in_array( $hook, array( 'profile.php', 'user-edit.php' ), true ) && current_user_can( 'manage_options' ) ) {
+				$asset = dirname( __DIR__, 2 ) . '/assets/js/branch-assignment.js';
+				wp_enqueue_script( 'adc-branch-assignment', plugins_url( 'assets/js/branch-assignment.js', __DIR__ . '/../../auto-dealership-core.php' ), array(), (string) ( @filemtime( $asset ) ?: ADC_VERSION ), true );
+			}
 		} );
 		add_action( 'admin_menu', array( self::class, 'menu' ) );
 		add_action( 'admin_post_adc_save_settings', array( self::class, 'save' ) );
@@ -93,7 +97,7 @@ final class SettingsPage {
 				<?php wp_nonce_field( 'adc_save_settings' ); ?>
 				<table class="form-table"><tbody>
 					<?php if ( in_array( 'vat_rate_bps', $fields, true ) ) : ?>
-					<tr><th scope="row"><?php echo esc_html( \AutoDealership\Core\Localization::language()==='en'?'Vehicle profit margin':'هامش ربح السيارات' ); ?></th><td><a class="button" href="<?php echo esc_url(admin_url('admin.php?page=adc-profit-margin')); ?>"><?php echo esc_html( \AutoDealership\Core\Localization::language()==='en'?'Manage margin policy':'إدارة سياسة الهامش' ); ?></a></td></tr>
+					<tr><th scope="row"><?php esc_html_e( 'Vehicle profit margin', 'auto-dealership-core' ); ?></th><td><a class="button" href="<?php echo esc_url(admin_url('admin.php?page=adc-profit-margin')); ?>"><?php esc_html_e( 'Manage margin policy', 'auto-dealership-core' ); ?></a></td></tr>
 					<tr><th scope="row"><label for="adc_vat_rate_bps"><?php esc_html_e( 'نسبة الضريبة (%)', 'auto-dealership-core' ); ?></label></th><td><input id="adc_vat_rate_bps" name="vat_percent" type="number" min="0" max="100" step="0.01" value="<?php echo esc_attr( \AutoDealership\Pricing\Money::percent( $rate ) ); ?>"><p class="description"><?php echo esc_html__( 'أدخل النسبة مباشرة، مثل 15 لضريبة 15%. تضاف تلقائيًا إلى أسعار السيارات المنشورة.', 'auto-dealership-core' ); ?></p></td></tr>
 					<tr><th scope="row"><label for="adc_plate_private_fee_amount"><?php esc_html_e( 'رسوم اللوحات — نقل خصوصي', 'auto-dealership-core' ); ?></label></th><td><input step="<?php echo esc_attr( \AutoDealership\Core\CurrencySettings::input_step() ); ?>" id="adc_plate_private_fee_amount" name="plate_private_fee_amount" type="number" min="0" value="<?php echo esc_attr( \AutoDealership\Pricing\Money::decimal( $plate_private_fee ) ); ?>"><p class="description"><?php esc_html_e( 'الرسوم العامة البديلة عند عدم ربط ملف رسوم مخصص بالسيارة.', 'auto-dealership-core' ); ?></p></td></tr>
 					<tr><th scope="row"><label for="adc_plate_commercial_fee_amount"><?php esc_html_e( 'رسوم اللوحات — نقل تجاري', 'auto-dealership-core' ); ?></label></th><td><input step="<?php echo esc_attr( \AutoDealership\Core\CurrencySettings::input_step() ); ?>" id="adc_plate_commercial_fee_amount" name="plate_commercial_fee_amount" type="number" min="0" value="<?php echo esc_attr( \AutoDealership\Pricing\Money::decimal( $plate_commercial_fee ) ); ?>"><p class="description"><?php esc_html_e( 'الرسوم العامة البديلة عند عدم ربط ملف رسوم مخصص بالسيارة.', 'auto-dealership-core' ); ?></p></td></tr>
@@ -101,7 +105,7 @@ final class SettingsPage {
 					<?php endif; ?>
 					<?php if ( in_array( 'reservation_hours', $fields, true ) ) : ?>
 						<tr><th scope="row"><label for="adc_reservation_hours"><?php esc_html_e( 'مدة الحجز بالساعات', 'auto-dealership-core' ); ?></label></th><td><input id="adc_reservation_hours" name="reservation_hours" type="number" min="1" max="168" value="<?php echo esc_attr( $hours ); ?>"></td></tr>
-						<tr><th scope="row"><label for="adc_reservation_refund_hours"><?php echo esc_html( 'en' === \AutoDealership\Core\Localization::language() ? 'Deposit refund processing target (hours)' : 'مهلة معالجة استرداد العربون (ساعات)' ); ?></label></th><td><input id="adc_reservation_refund_hours" name="reservation_refund_hours" type="number" min="1" max="720" value="<?php echo esc_attr( get_option( 'adc_reservation_refund_hours', 72 ) ); ?>"><p><?php echo esc_html( 'en' === \AutoDealership\Core\Localization::language() ? 'Measured from cancellation or expiry; review the approved agreement before publication.' : 'تُحسب من الإلغاء أو الانتهاء؛ راجع الاتفاق المعتمد قبل النشر.' ); ?></p></td></tr>
+						<tr><th scope="row"><label for="adc_reservation_refund_hours"><?php esc_html_e( 'Deposit refund processing target (hours)', 'auto-dealership-core' ); ?></label></th><td><input id="adc_reservation_refund_hours" name="reservation_refund_hours" type="number" min="1" max="720" value="<?php echo esc_attr( get_option( 'adc_reservation_refund_hours', 72 ) ); ?>"><p><?php esc_html_e( 'Measured from cancellation or expiry; review the approved agreement before publication.', 'auto-dealership-core' ); ?></p></td></tr>
 					<?php endif; ?>
 					<?php if ( in_array( 'sales_manager_discount_limit', $fields, true ) ) : ?>
 					<tr><th scope="row"><label for="adc_discount_limit"><?php printf( esc_html__( 'أعلى خصم لمدير المبيعات (%s)', 'auto-dealership-core' ), esc_html( \AutoDealership\Core\CurrencySettings::ui_unit() ) ); ?></label></th><td><input step="<?php echo esc_attr( \AutoDealership\Core\CurrencySettings::input_step() ); ?>" id="adc_discount_limit" name="sales_manager_discount_limit" type="number" min="0" value="<?php echo esc_attr( \AutoDealership\Pricing\Money::decimal( $discount ) ); ?>"><p class="description"><?php echo esc_html__( 'أي خصم أعلى من الحد يتطلب صلاحية المدير العام. صفر يحول كل طلب خصم للمدير العام.', 'auto-dealership-core' ); ?></p></td></tr>
@@ -131,7 +135,7 @@ final class SettingsPage {
 					<tr><th scope="row"><label for="adc_privacy_retention_days"><?php esc_html_e( 'مدة الاحتفاظ ببيانات الهوية (يوم)', 'auto-dealership-core' ); ?></label></th><td><input id="adc_privacy_retention_days" name="privacy_retention_days" type="number" min="0" max="3650" value="<?php echo esc_attr( $retention_days ); ?>"><p class="description"><?php esc_html_e( '0 يعطل الإخفاء المجدول. أي قيمة مفعلة يجب أن تكون بين 30 و3650 يومًا وبعد اعتماد السياسة النظامية.', 'auto-dealership-core' ); ?></p></td></tr>
 					<?php endif; ?>
 					<?php if ( in_array( 'public_catalog_mode', $fields, true ) ) : ?>
-					<tr><th scope="row"><label for="adc_public_catalog_mode"><?php esc_html_e( 'مصدر الكتالوج العام', 'auto-dealership-core' ); ?></label></th><td><select id="adc_public_catalog_mode" name="public_catalog_mode"><option value="compatibility" <?php selected( $catalog_mode, PublicCatalog::MODE_COMPATIBILITY ); ?>><?php esc_html_e( 'توافق تدريجي مع بيانات القالب', 'auto-dealership-core' ); ?></option><option value="models" <?php selected( $catalog_mode, PublicCatalog::MODE_MODELS ); ?>><?php echo esc_html( \AutoDealership\Core\Localization::language() === 'en' ? 'Grouped brand/model stock' : 'مخزون مجمع حسب الماركة والطراز' ); ?></option><option value="authoritative" <?php selected( $catalog_mode, PublicCatalog::MODE_AUTHORITATIVE ); ?> <?php disabled( ! $catalog_readiness['ready'] && PublicCatalog::MODE_AUTHORITATIVE !== $catalog_mode ); ?>><?php esc_html_e( 'المخزون التشغيلي المعتمد', 'auto-dealership-core' ); ?></option></select><p class="description"><?php esc_html_e( 'فعّل المصدر التشغيلي بعد ربط السيارات المنشورة والتحقق من الترحيل. في هذا الوضع لا تظهر أي سيارة غير مرتبطة أو غير متاحة أو تابعة لفرع غير نشط.', 'auto-dealership-core' ); ?></p><p class="description"><?php printf( esc_html__( 'جاهزية التحويل: سيارات تشغيلية %1$d، مؤهلة للنشر %2$d، منشورات سيارات %3$d، منشورات غير مرتبطة %4$d، خرائط مكررة %5$d، روابط غير صالحة %6$d.', 'auto-dealership-core' ), absint( $catalog_readiness['operational'] ), absint( $catalog_readiness['eligible'] ), absint( $catalog_readiness['published_posts'] ), absint( $catalog_readiness['unmapped_published_posts'] ), absint( $catalog_readiness['duplicate_mappings'] ), absint( $catalog_readiness['invalid_mappings'] ) ); ?></p><p><a href="<?php echo esc_url( admin_url( 'admin.php?page=adc-catalog-cutover' ) ); ?>"><?php esc_html_e( 'فتح مساحة مطابقة الكتالوج', 'auto-dealership-core' ); ?></a></p></td></tr>
+					<tr><th scope="row"><label for="adc_public_catalog_mode"><?php esc_html_e( 'مصدر الكتالوج العام', 'auto-dealership-core' ); ?></label></th><td><select id="adc_public_catalog_mode" name="public_catalog_mode"><option value="compatibility" <?php selected( $catalog_mode, PublicCatalog::MODE_COMPATIBILITY ); ?>><?php esc_html_e( 'توافق تدريجي مع بيانات القالب', 'auto-dealership-core' ); ?></option><option value="models" <?php selected( $catalog_mode, PublicCatalog::MODE_MODELS ); ?>><?php esc_html_e( 'Grouped brand/model stock', 'auto-dealership-core' ); ?></option><option value="authoritative" <?php selected( $catalog_mode, PublicCatalog::MODE_AUTHORITATIVE ); ?> <?php disabled( ! $catalog_readiness['ready'] && PublicCatalog::MODE_AUTHORITATIVE !== $catalog_mode ); ?>><?php esc_html_e( 'المخزون التشغيلي المعتمد', 'auto-dealership-core' ); ?></option></select><p class="description"><?php esc_html_e( 'فعّل المصدر التشغيلي بعد ربط السيارات المنشورة والتحقق من الترحيل. في هذا الوضع لا تظهر أي سيارة غير مرتبطة أو غير متاحة أو تابعة لفرع غير نشط.', 'auto-dealership-core' ); ?></p><p class="description"><?php printf( esc_html__( 'جاهزية التحويل: سيارات تشغيلية %1$d، مؤهلة للنشر %2$d، منشورات سيارات %3$d، منشورات غير مرتبطة %4$d، خرائط مكررة %5$d، روابط غير صالحة %6$d.', 'auto-dealership-core' ), absint( $catalog_readiness['operational'] ), absint( $catalog_readiness['eligible'] ), absint( $catalog_readiness['published_posts'] ), absint( $catalog_readiness['unmapped_published_posts'] ), absint( $catalog_readiness['duplicate_mappings'] ), absint( $catalog_readiness['invalid_mappings'] ) ); ?></p><p><a href="<?php echo esc_url( admin_url( 'admin.php?page=adc-catalog-cutover' ) ); ?>"><?php esc_html_e( 'فتح مساحة مطابقة الكتالوج', 'auto-dealership-core' ); ?></a></p></td></tr>
 					<?php endif; ?>
 
 					<?php if ( in_array( 'general_manager_discount_limit', $fields, true ) ) : ?>
@@ -277,29 +281,37 @@ final class SettingsPage {
 		if ( ! current_user_can( 'manage_options' ) ) {
 			return;
 		}
+		if ( BranchScope::is_global( (int) $user->ID ) ) {
+			echo '<div class="notice notice-info inline"><p>' . esc_html__( 'هذا حساب إداري عام ولا يحتاج إلى إسناد فرع؛ نطاقه يشمل جميع الفروع النشطة تلقائيًا.', 'auto-dealership-core' ) . '</p></div>';
+			return;
+		}
 		$branches = BranchService::public_list();
 		$current = BranchScope::assigned_branch( (int) $user->ID );
 		$assigned = BranchScope::assigned_branches( (int) $user->ID );
+		$active_ids = array_map( 'absint', wp_list_pluck( $branches, 'id' ) );
+		$inactive_assigned = array_values( array_diff( $assigned, $active_ids ) );
 		if ( ! BranchScope::is_global( $user->ID ) && $user->has_cap( 'adc_view_workspace' ) && ! array_filter( $assigned, array( BranchScope::class, 'is_active' ) ) ) { echo '<div class="notice notice-warning inline"><p>' . esc_html__( 'No active branch assigned. Branch operations will be unavailable.', 'auto-dealership-core' ) . '</p></div>'; }
+		if ( $inactive_assigned ) { echo '<div class="notice notice-warning inline"><p>' . esc_html( sprintf( __( 'توجد فروع غير نشطة مرتبطة حاليًا بهذا الحساب (%s). اختر الفروع النشطة الجديدة قبل الحفظ.', 'auto-dealership-core' ), implode( ', ', array_map( 'absint', $inactive_assigned ) ) ) ) . '</p></div>'; }
 		wp_nonce_field( 'adc_assign_branch_' . (int) $user->ID, 'adc_branch_nonce' );
 		echo '<input type="hidden" name="adc_branch_scope_present" value="1">';
-		echo '<div><label for="adc_branch_ids"><strong>' . esc_html__( 'Allowed branches', 'auto-dealership-core' ) . '</strong></label><br><select name="adc_branch_ids[]" id="adc_branch_ids" multiple size="' . esc_attr( (string) min( 10, max( 3, count( $branches ) ) ) ) . '">';
+		echo '<section class="adc-branch-assignment" data-branch-assignment><h2>' . esc_html__( 'نطاق فروع الموظف', 'auto-dealership-core' ) . '</h2><p class="description">' . esc_html__( 'اختر الفروع التي يعمل فيها الموظف. عند اختيار فرع واحد سيصبح أساسيًا تلقائيًا، ويمكن تحديد فرع أساسي مختلف عند اختيار عدة فروع.', 'auto-dealership-core' ) . '</p>';
+		echo '<div><label for="adc_branch_ids"><strong>' . esc_html__( 'فروع العمل المسموحة', 'auto-dealership-core' ) . '</strong></label><br><select name="adc_branch_ids[]" id="adc_branch_ids" data-branch-allowed multiple size="' . esc_attr( (string) min( 10, max( 3, count( $branches ) ) ) ) . '" aria-describedby="adc-branch-allowed-help">';
 		foreach ( $branches as $branch ) {
 			echo '<option value="' . absint( $branch['id'] ) . '" ' . selected( in_array( (int) $branch['id'], $assigned, true ), true, false ) . '>' . esc_html( \AutoDealership\Content\StoredTranslations::text( 'branches', (int) $branch['id'], 'name', (string) $branch['name'] ) . ' — ' . \AutoDealership\Content\StoredTranslations::text( 'branches', (int) $branch['id'], 'city', (string) $branch['city'] ) ) . '</option>';
 		}
-		echo '</select><p class="description">' . esc_html__( 'Select every allowed active branch. The assigned branch below is the primary branch and must be selected here too. Role capabilities still control permitted actions.', 'auto-dealership-core' ) . '</p></div>';
+		echo '</select><p id="adc-branch-allowed-help" class="description">' . esc_html__( 'يجب اختيار الفرع الأساسي ضمن هذه القائمة. لا تمنح الفروع صلاحيات إضافية؛ الدور والصلاحيات هما اللذان يحددان ما يستطيع الموظف فعله.', 'auto-dealership-core' ) . '</p></div>';
 		?>
-		<h2><?php esc_html_e( 'Dealership access', 'auto-dealership-core' ); ?></h2>
-		<table class="form-table"><tr><th><label for="adc_branch_id"><?php esc_html_e( 'Assigned branch', 'auto-dealership-core' ); ?></label></th><td><select name="adc_branch_id" id="adc_branch_id"><option value="0"><?php esc_html_e( 'No branch', 'auto-dealership-core' ); ?></option><?php foreach ( $branches as $branch ) : ?><option value="<?php echo absint( $branch['id'] ); ?>" <?php selected( $current, (int) $branch['id'] ); ?>><?php echo esc_html( \AutoDealership\Content\StoredTranslations::text( 'branches', (int) $branch['id'], 'name', (string) $branch['name'] ) . ' — ' . \AutoDealership\Content\StoredTranslations::text( 'branches', (int) $branch['id'], 'city', (string) $branch['city'] ) ); ?></option><?php endforeach; ?></select><p class="description"><?php esc_html_e( 'Only administrators can assign staff branch scope.', 'auto-dealership-core' ); ?></p></td></tr></table>
+		<h2><?php esc_html_e( 'الفرع الأساسي', 'auto-dealership-core' ); ?></h2>
+		<table class="form-table"><tr><th><label for="adc_branch_id"><?php esc_html_e( 'الفرع الأساسي للموظف', 'auto-dealership-core' ); ?></label></th><td><select name="adc_branch_id" id="adc_branch_id" data-branch-primary aria-describedby="adc-branch-primary-help"><option value="0"><?php esc_html_e( 'بدون فرع', 'auto-dealership-core' ); ?></option><?php foreach ( $branches as $branch ) : ?><option value="<?php echo absint( $branch['id'] ); ?>" <?php selected( $current, (int) $branch['id'] ); ?>><?php echo esc_html( \AutoDealership\Content\StoredTranslations::text( 'branches', (int) $branch['id'], 'name', (string) $branch['name'] ) . ' — ' . \AutoDealership\Content\StoredTranslations::text( 'branches', (int) $branch['id'], 'city', (string) $branch['city'] ) ); ?></option><?php endforeach; ?></select><p id="adc-branch-primary-help" class="description"><?php esc_html_e( 'يظهر هذا الخيار عند اختيار أكثر من فرع، ويُستخدم كفرع الموظف الافتراضي في العمليات.', 'auto-dealership-core' ); ?></p></td></tr></table>
 		<?php
-		echo '<p><label>' . esc_html__( 'Branch change reason', 'auto-dealership-core' ) . '<br><textarea name="adc_branch_reason" maxlength="2000" rows="2" class="large-text"></textarea></label></p>';
+		echo '<p><label>' . esc_html__( 'سبب تغيير الفروع', 'auto-dealership-core' ) . '<br><textarea name="adc_branch_reason" maxlength="2000" rows="2" class="large-text" aria-describedby="adc-branch-reason-help"></textarea></label><span id="adc-branch-reason-help" class="description">' . esc_html__( 'مطلوب عند تغيير الإسناد الحالي.', 'auto-dealership-core' ) . '</span></p></section>';
 	}
 
 	public static function validate_branch( \WP_Error $errors, bool $update, $data ): void {
 		$user_id = (int) ( $data->ID ?? 0 );
 		unset( self::$pending_branches[$user_id] );
 		if ( ! isset( $_POST['adc_branch_scope_present'] ) ) { return; }
-		$invalid = static function () use ( $errors ): void { $errors->add( 'adc_invalid_branch', __( 'Every assigned branch must be active and valid.', 'auto-dealership-core' ) ); };
+		$invalid = static function ( string $message = 'اختر فروعًا نشطة وصالحة.' ) use ( $errors ): void { $errors->add( 'adc_invalid_branch', __( $message, 'auto-dealership-core' ) ); };
 		if ( ! current_user_can( 'manage_options' ) || ! current_user_can( 'edit_user', $user_id ) || ! isset( $_POST['adc_branch_id'], $_POST['adc_branch_scope_present'] ) ) {
 			$invalid(); return;
 		}
@@ -308,22 +320,25 @@ final class SettingsPage {
 		}
 		$branch_id = filter_var( wp_unslash( $_POST['adc_branch_id'] ), FILTER_VALIDATE_INT, array( 'options' => array( 'min_range' => 0 ) ) );
 		if ( false === $branch_id ) {
-			$invalid(); return;
+			$invalid( 'الفرع الأساسي المحدد غير صالح.' ); return;
 		}
 		$raw_branches = $_POST['adc_branch_ids'] ?? array();
-		if ( ! is_array( $raw_branches ) ) { $invalid(); return; }
+		if ( ! is_array( $raw_branches ) ) { $invalid( 'قائمة الفروع المسموحة غير صالحة.' ); return; }
 		$branch_ids = array();
 		foreach ( wp_unslash( $raw_branches ) as $value ) {
-			if ( ! is_string( $value ) ) { $invalid(); return; }
+			if ( ! is_string( $value ) ) { $invalid( 'قيمة أحد الفروع غير صالحة.' ); return; }
 			$valid = filter_var( $value, FILTER_VALIDATE_INT, array( 'options' => array( 'min_range' => 1 ) ) );
-			if ( false === $valid || ! \AutoDealership\Inventory\VehicleService::branch_exists( (int) $valid ) ) { $invalid(); return; }
+			if ( false === $valid ) { $invalid( 'يجب اختيار فروع صحيحة.' ); return; }
+			if ( ! \AutoDealership\Inventory\VehicleService::branch_exists( (int) $valid ) ) { $invalid( 'لا يمكن اختيار فرع غير نشط أو غير موجود.' ); return; }
 			$branch_ids[] = (int) $valid;
 		}
-		if ( count( $branch_ids ) > 25 || ( 0 === $branch_id && $branch_ids ) || ( $branch_id > 0 && ! in_array( $branch_id, $branch_ids, true ) ) ) { $invalid(); return; }
+		if ( count( $branch_ids ) > 25 ) { $invalid( 'لا يمكن إسناد أكثر من 25 فرعًا.' ); return; }
+		if ( 0 === $branch_id && $branch_ids ) { $invalid( 'اختر فرعًا أساسيًا أو أزل الفروع المسموحة.' ); return; }
+		if ( $branch_id > 0 && ! in_array( $branch_id, $branch_ids, true ) ) { $invalid( 'يجب أن يكون الفرع الأساسي ضمن فروع العمل المسموحة.' ); return; }
 		$reason = $_POST['adc_branch_reason'] ?? '';
-		if ( ! is_string( $reason ) || mb_strlen( $reason ) > 2000 ) { $errors->add( 'adc_branch_reason', __( 'A change reason is required.', 'auto-dealership-core' ) ); return; }
+		if ( ! is_string( $reason ) || mb_strlen( $reason ) > 2000 ) { $errors->add( 'adc_branch_reason', __( 'سبب تغيير الفروع غير صالح.', 'auto-dealership-core' ) ); return; }
 		$normalized = $branch_id ? array_merge( array( $branch_id ), array_values( array_diff( array_unique( $branch_ids ), array( $branch_id ) ) ) ) : array();
-		if ( ( $branch_id !== BranchScope::assigned_branch( $user_id ) || $normalized !== BranchScope::assigned_branches( $user_id ) ) && '' === trim( sanitize_textarea_field( wp_unslash( $reason ) ) ) ) { $errors->add( 'adc_branch_reason', __( 'A change reason is required.', 'auto-dealership-core' ) ); return; }
+		if ( ( $branch_id !== BranchScope::assigned_branch( $user_id ) || $normalized !== BranchScope::assigned_branches( $user_id ) ) && '' === trim( sanitize_textarea_field( wp_unslash( $reason ) ) ) ) { $errors->add( 'adc_branch_reason', __( 'اكتب سبب تغيير الفروع قبل الحفظ.', 'auto-dealership-core' ) ); return; }
 		if ( ! $errors->has_errors() ) { self::$pending_branches[$user_id] = array( $branch_id, $branch_ids, sanitize_textarea_field( wp_unslash( $reason ) ) ); }
 	}
 
