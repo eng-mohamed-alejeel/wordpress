@@ -7,7 +7,7 @@
 	 * Copyright: Copyright (c) 2026 Mohamed Alejeel
 	 * License: GPL-2.0-or-later
 	 * License URI: https://www.gnu.org/licenses/gpl-2.0.html
-	 * Version: 1.76.0
+	 * Version: 1.77.0
  * Requires at least: 6.7
  * Requires PHP: 8.0
  * Text Domain: auto-dealership-core
@@ -15,7 +15,7 @@
 
 defined( 'ABSPATH' ) || exit;
 
-define( 'ADC_VERSION', '1.76.0' );
+define( 'ADC_VERSION', '1.77.0' );
 define( 'ADC_FILE', __FILE__ );
 define( 'ADC_PATH', plugin_dir_path( __FILE__ ) );
 
@@ -212,6 +212,8 @@ require_once ADC_PATH . 'src/Tools/PublicTools.php';
 require_once ADC_PATH . 'src/Sales/SalesService.php';
 require_once ADC_PATH . 'src/Marketing/AffiliateCommissionService.php';
 \AutoDealership\Marketing\AffiliateCommissionService::boot();
+require_once ADC_PATH . 'src/Marketing/AffiliateReferralService.php';
+\AutoDealership\Marketing\AffiliateReferralService::boot();
 require_once ADC_PATH . 'src/Marketing/AffiliateCommissionMigration.php';
 require_once ADC_PATH . 'src/Marketing/AffiliateCommissionReconciliation.php';
 require_once ADC_PATH . 'src/Marketing/AffiliateCommissionHealth.php';
@@ -251,6 +253,8 @@ require_once ADC_PATH . 'src/Admin/OutboxPage.php';
 require_once ADC_PATH . 'src/Admin/IntegrationPage.php';
 require_once ADC_PATH . 'src/Admin/SecurityPage.php';
 require_once ADC_PATH . 'src/Admin/Navigation.php';
+require_once ADC_PATH . 'src/Admin/AffiliateLinksPage.php';
+\AutoDealership\Admin\AffiliateLinksPage::boot();
 require_once ADC_PATH . 'src/Admin/SeoSettingsPage.php';
 require_once ADC_PATH . 'src/Admin/AdminStructure.php';
 require_once ADC_PATH . 'src/Admin/WorkspacePage.php';
@@ -514,6 +518,7 @@ add_action( 'plugins_loaded', static function (): void {
 	\AutoDealership\Core\Capabilities::migrate_marketing_permissions();
 	\AutoDealership\Core\Capabilities::migrate_marketing_team_permissions();
 	\AutoDealership\Core\Capabilities::migrate_affiliate_commission_permissions();
+	\AutoDealership\Core\Capabilities::migrate_affiliate_link_permissions();
 	\AutoDealership\Portal\PortalAccess::migrate_permissions();
 	if ( ! wp_next_scheduled( 'adc_release_stale_lead_claims' ) ) { wp_schedule_event( time() + 10 * MINUTE_IN_SECONDS, 'adc_fifteen_minutes', 'adc_release_stale_lead_claims' ); }
 	if ( get_option( 'adc_roles_version' ) !== ADC_VERSION ) {

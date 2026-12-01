@@ -8,6 +8,9 @@ final class ExtensionSchema {
 		$documents = Schema::table( 'document_archive' );
 		$evidence = Schema::table( 'release_evidence' );
 		$affiliate_commissions = Schema::table( 'affiliate_commissions' );
+		$affiliate_links = Schema::table( 'affiliate_links' );
+		$affiliate_clicks = Schema::table( 'affiliate_clicks' );
+		$lead_attributions = Schema::table( 'lead_attributions' );
 		return array(
 			"CREATE TABLE $orders (
 				id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
@@ -64,6 +67,59 @@ final class ExtensionSchema {
 				reviewed_at datetime NULL,
 				PRIMARY KEY  (id),
 				KEY gate_environment (gate_key,status,valid_until)
+			) $collate ENGINE=InnoDB;",
+			"CREATE TABLE $affiliate_links (
+				id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+				affiliate_user_id bigint(20) unsigned NOT NULL,
+				token char(32) NOT NULL,
+				asset_type varchar(24) NOT NULL,
+				asset_id bigint(20) unsigned NOT NULL DEFAULT 0,
+				campaign varchar(190) NOT NULL DEFAULT '',
+				destination_url varchar(500) NOT NULL DEFAULT '',
+				active tinyint(1) NOT NULL DEFAULT 1,
+				starts_at datetime NULL,
+				expires_at datetime NULL,
+				created_by bigint(20) unsigned NOT NULL DEFAULT 0,
+				created_at datetime NOT NULL,
+				updated_at datetime NOT NULL,
+				PRIMARY KEY (id),
+				UNIQUE KEY token (token),
+				KEY affiliate_active (affiliate_user_id,active),
+				KEY asset (asset_type,asset_id)
+			) $collate ENGINE=InnoDB;",
+			"CREATE TABLE $affiliate_clicks (
+				id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+				link_id bigint(20) unsigned NOT NULL,
+				session_key char(64) NOT NULL,
+				ip_hash char(64) NOT NULL DEFAULT '',
+				user_agent_hash char(64) NOT NULL DEFAULT '',
+				landing_url varchar(500) NOT NULL DEFAULT '',
+				utm_source varchar(120) NOT NULL DEFAULT '',
+				utm_medium varchar(120) NOT NULL DEFAULT '',
+				utm_content varchar(190) NOT NULL DEFAULT '',
+				created_at datetime NOT NULL,
+				PRIMARY KEY (id),
+				UNIQUE KEY link_session (link_id,session_key),
+				KEY created (created_at),
+				KEY link_created (link_id,created_at)
+			) $collate ENGINE=InnoDB;",
+			"CREATE TABLE $lead_attributions (
+				id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+				lead_id bigint(20) unsigned NOT NULL,
+				link_id bigint(20) unsigned NOT NULL,
+				click_id bigint(20) unsigned NOT NULL DEFAULT 0,
+				affiliate_user_id bigint(20) unsigned NOT NULL,
+				asset_type varchar(24) NOT NULL,
+				asset_id bigint(20) unsigned NOT NULL DEFAULT 0,
+				campaign varchar(190) NOT NULL DEFAULT '',
+				utm_source varchar(120) NOT NULL DEFAULT '',
+				utm_medium varchar(120) NOT NULL DEFAULT '',
+				utm_content varchar(190) NOT NULL DEFAULT '',
+				created_at datetime NOT NULL,
+				PRIMARY KEY (id),
+				UNIQUE KEY lead_id (lead_id),
+				KEY affiliate_created (affiliate_user_id,created_at),
+				KEY link_created (link_id,created_at)
 			) $collate ENGINE=InnoDB;",
 			"CREATE TABLE $affiliate_commissions (
 				id bigint(20) unsigned NOT NULL AUTO_INCREMENT,

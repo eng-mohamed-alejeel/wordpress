@@ -41,18 +41,19 @@ final class SalesService {
 		$affiliate_user_id = 0;
 		$affiliate_commission_amount = 0;
 		if ( $marketing_lead_id > 0 ) {
-			$lead = $wpdb->get_row( $wpdb->prepare( 'SELECT customer_id,branch_id,created_by,consent_marketing FROM ' . Schema::table( 'leads' ) . ' WHERE id=%d FOR UPDATE', $marketing_lead_id ), ARRAY_A );
+			$lead = $wpdb->get_row( $wpdb->prepare( 'SELECT customer_id,branch_id,created_by,affiliate_user_id,consent_marketing FROM ' . Schema::table( 'leads' ) . ' WHERE id=%d FOR UPDATE', $marketing_lead_id ), ARRAY_A );
 			if ( $wpdb->last_error ) {
 				$wpdb->query( 'ROLLBACK' );
 				return new \WP_Error( 'adc_affiliate_referral_unavailable', __( 'تعذر التحقق من الإحالة؛ أعد المحاولة.', 'auto-dealership-core' ), array( 'status'=>503 ) );
 			}
-			$affiliate = $lead ? get_userdata( (int) $lead['created_by'] ) : false;
+			$affiliate_id = $lead && ! empty( $lead['affiliate_user_id'] ) ? (int) $lead['affiliate_user_id'] : (int) ( $lead['created_by'] ?? 0 );
+			$affiliate = $lead ? get_userdata( $affiliate_id ) : false;
 			$affiliate_commission_amount = Money::parse( get_option( 'adc_affiliate_commission_amount', 0 ) ) ?? 0;
-			if ( ! $lead || ! $affiliate || ! in_array( 'dealership_marketing_affiliate', (array) $affiliate->roles, true ) || (int) $lead['created_by'] === get_current_user_id() || 1 !== (int) $lead['consent_marketing'] || $customer_id !== (int) $lead['customer_id'] || (int) $vehicle['branch_id'] !== (int) $lead['branch_id'] || $affiliate_commission_amount < 1 ) {
+			if ( ! $lead || ! $affiliate || ! in_array( 'dealership_marketing_affiliate', (array) $affiliate->roles, true ) || $affiliate_id === get_current_user_id() || 1 !== (int) $lead['consent_marketing'] || $customer_id !== (int) $lead['customer_id'] || (int) $vehicle['branch_id'] !== (int) $lead['branch_id'] || $affiliate_commission_amount < 1 ) {
 				$wpdb->query( 'ROLLBACK' );
 				return new \WP_Error( 'adc_invalid_affiliate_referral', __( 'الإحالة غير صالحة أو لم تُضبط قيمة العمولة بعد.', 'auto-dealership-core' ), array( 'status'=>409 ) );
 			}
-			$affiliate_user_id = (int) $lead['created_by'];
+			$affiliate_user_id = $affiliate_id;
 		}
 		$source=\AutoDealership\Inventory\OnyxOperationalPolicy::current($vehicle_id,true);if(is_wp_error($source)){$wpdb->query('ROLLBACK');return $source;}if($source){$vehicle['retail_price']=$source['listed_price'];}
 		$base = Money::parse( $vehicle['retail_price'] );

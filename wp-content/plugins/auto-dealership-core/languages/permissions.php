@@ -25,6 +25,7 @@ return array(
 	'adc_view_marketing_leads' => array( 'Marketing', 'View marketing leads' ),
 	'adc_view_marketing_team_leads' => array( 'Marketing', 'View marketing team leads within assigned branches' ),
 	'adc_manage_affiliate_commissions' => array( 'Marketing', 'Configure and review affiliate commissions' ),
+	'adc_manage_affiliate_links' => array( 'Marketing', 'Create and manage affiliate referral links' ),
 	'adc_view_own_affiliate_commissions' => array( 'Marketing', 'View own affiliate sales and commissions' ),
 	'adc_edit_marketing_lead_identity' => array( 'Marketing', 'Edit marketing lead identity' ),
 	'adc_view_campaign_metrics' => array( 'Marketing', 'View campaign metrics' ),

@@ -5,7 +5,7 @@ defined( 'ABSPATH' ) || exit;
 
 /** Installs versioned operational tables using WordPress dbDelta. */
 final class Schema {
-	public const VERSION = '1.47.0';
+	public const VERSION = '1.48.0';
 
 	public static function table( string $name ): string {
 		global $wpdb;
@@ -328,6 +328,11 @@ final class Schema {
 				consent_marketing tinyint(1) NOT NULL DEFAULT 0,
 				created_by bigint(20) unsigned NOT NULL DEFAULT 0,
 				referred_at datetime NULL,
+				affiliate_link_id bigint(20) unsigned NOT NULL DEFAULT 0,
+				affiliate_click_id bigint(20) unsigned NOT NULL DEFAULT 0,
+				affiliate_user_id bigint(20) unsigned NOT NULL DEFAULT 0,
+				affiliate_asset_type varchar(24) NOT NULL DEFAULT '',
+				affiliate_asset_id bigint(20) unsigned NOT NULL DEFAULT 0,
 				stage varchar(32) NOT NULL DEFAULT 'new',
 				outcome varchar(24) NOT NULL DEFAULT 'open',
 				closure_reason_code varchar(32) NOT NULL DEFAULT '',
@@ -365,7 +370,8 @@ final class Schema {
 				KEY duplicate_intake (customer_id,intake_type,requested_car_id,stage),
 				KEY external_lookup (source,external_id),
 				KEY created_by (created_by),
-				KEY source (source)
+				KEY source (source),
+				KEY affiliate_lookup (affiliate_user_id,affiliate_link_id,created_at)
 			) $collate ENGINE=InnoDB",
 			"CREATE TABLE " . self::table( 'activities' ) . " (
 				id bigint(20) unsigned NOT NULL AUTO_INCREMENT,

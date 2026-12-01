@@ -247,7 +247,7 @@ final class Routes {
 			array( 'methods' => 'GET', 'callback' => array( self::class, 'list_leads' ), 'permission_callback' => static fn() => current_user_can( 'adc_view_own_leads' ) || current_user_can( 'adc_view_branch_leads' ) || current_user_can( 'adc_view_marketing_leads' ) || current_user_can( 'manage_options' ), 'args' => array( 'page' => array( 'type' => 'integer', 'minimum' => 1 ), 'per_page' => array( 'type' => 'integer', 'minimum' => 1, 'maximum' => 100 ) ) ),
 		) );
 		self::route( '/leads/(?P<id>\d+)/stage', array(
-			'methods' => 'POST', 'callback' => array( self::class, 'update_lead_stage' ), 'permission_callback' => static fn() => current_user_can( 'adc_manage_own_leads' ) || current_user_can( 'adc_manage_branch_leads' ) || current_user_can( 'manage_options' ), 'args' => array( 'id' => array( 'type' => 'integer', 'required' => true ), 'stage' => array( 'type' => 'string', 'required' => true ), 'reason' => array( 'type' => 'string' ) ),
+			'methods' => 'POST', 'callback' => array( self::class, 'update_lead_stage' ), 'permission_callback' => static fn() => current_user_can( 'adc_manage_own_leads' ) || current_user_can( 'adc_manage_branch_leads' ) || current_user_can( 'manage_options' ), 'args' => array( 'id' => array( 'type' => 'integer', 'required' => true ), 'stage' => array( 'type' => 'string', 'required' => true ), 'reason' => array( 'type' => 'string' ), 'sale_amount' => array( 'type' => 'integer', 'minimum' => 0 ), 'vehicle_id' => array( 'type' => 'integer', 'minimum' => 0 ), 'payment_method' => array( 'type' => 'string', 'maxLength' => 40 ), 'invoice_reference' => array( 'type' => 'string', 'maxLength' => 190 ), 'next_action_at' => array( 'type' => 'string', 'maxLength' => 32 ), 'lost_competitor' => array( 'type' => 'string', 'maxLength' => 190 ), 'lost_comparative_price' => array( 'type' => 'integer', 'minimum' => 0 ), 'closure_reason_code' => array( 'type' => 'string', 'maxLength' => 64 ) ),
 		) );
 		self::route( '/leads/(?P<id>\d+)/first-contact', array(
 			'methods'=>'POST',
@@ -382,7 +382,19 @@ final class Routes {
 	}
 
 	public static function update_lead_stage( \WP_REST_Request $request ) {
-		return rest_ensure_response( LeadService::update_stage( absint( $request['id'] ), (string) $request['stage'], (string) $request->get_param( 'reason' ) ) );
+		return rest_ensure_response( LeadService::update_stage(
+			absint( $request['id'] ),
+			(string) $request['stage'],
+			(string) $request->get_param( 'reason' ),
+			absint( $request->get_param( 'sale_amount' ) ),
+			absint( $request->get_param( 'vehicle_id' ) ),
+			sanitize_key( (string) $request->get_param( 'payment_method' ) ),
+			sanitize_text_field( (string) $request->get_param( 'invoice_reference' ) ),
+			sanitize_text_field( (string) $request->get_param( 'next_action_at' ) ),
+			sanitize_text_field( (string) $request->get_param( 'lost_competitor' ) ),
+			absint( $request->get_param( 'lost_comparative_price' ) ),
+			sanitize_key( (string) $request->get_param( 'closure_reason_code' ) )
+		) );
 	}
 
 	public static function assign_lead( \WP_REST_Request $request ) {

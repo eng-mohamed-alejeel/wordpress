@@ -195,10 +195,11 @@
 		});
 	}
 
-	function askReason(message) {
+	function askReason(message, required) {
+		required = required !== false;
 		return new Promise(function (resolve) {
 			if (typeof HTMLDialogElement === 'undefined') {
-				resolve(window.prompt(message) || '');
+				resolve(window.prompt(required ? message : message + ' (optional)') || '');
 				return;
 			}
 			var dialog = document.createElement('dialog');
@@ -209,7 +210,7 @@
 			label.textContent = message;
 			label.style.fontWeight = '600';
 			var area = document.createElement('textarea');
-			area.required = true;
+			area.required = required;
 			area.maxLength = 500;
 			var menu = document.createElement('menu');
 			var cancel = document.createElement('button');
@@ -239,7 +240,7 @@
 		});
 	}
 
-	function askClose(won, vehicles) {
+	function askClose(won, vehicles, requestedVehicleId) {
 		return new Promise(function (resolve) {
 			var dialog = document.createElement('dialog');
 			dialog.className = 'adc-crm-board-dialog';
@@ -268,6 +269,7 @@
 			var comparativePrice = document.createElement('input');
 			if (won) {
 				(vehicles || []).forEach(function (item) { var option = document.createElement('option'); option.value = item.id; option.textContent = item.stock_number + ' — ' + (item.brand || '') + ' ' + (item.model || '') + ' (' + item.status + ')'; vehicle.appendChild(option); });
+				if (requestedVehicleId) { vehicle.value = String(requestedVehicleId); }
 				vehicle.required = true;
 				field('السيارة المباعة', vehicle);
 				amount.type = 'number';
@@ -350,7 +352,7 @@
 			return;
 		}
 		if (targetStage === 'won' || targetStage === 'lost') {
-			askClose(targetStage === 'won', JSON.parse(card.dataset.vehicles || '[]')).then(function (data) {
+			askClose(targetStage === 'won', JSON.parse(card.dataset.vehicles || '[]'), card.dataset.requestedVehicleId || '').then(function (data) {
 				if (data) {
 					sendMove(card, targetStage, data.reason, null, data.sale_amount, data.vehicle_id, data.payment_method, data.invoice_reference, data.next_action_at, data.lost_competitor, data.lost_comparative_price, data.closure_reason_code);
 				}
@@ -365,7 +367,8 @@
 		} else if (needsReason) {
 			inputPromise = askReason(targetStage === 'lost' ? 'أدخل سبب فقدان الفرصة:' : 'أدخل سبب إعادة فتح الفرصة:');
 		} else {
-			inputPromise = Promise.resolve('');
+			var transitionMessage = (cfg.transitionNoteLabel || 'Confirm the move to "%s" and add a note if needed:').replace('%s', stageName(targetStage));
+			inputPromise = askReason(transitionMessage, false);
 		}
 		inputPromise.then(function (reason) {
 			if ((needsReason || (isAssign && card.dataset.assignStaff)) && !reason) {

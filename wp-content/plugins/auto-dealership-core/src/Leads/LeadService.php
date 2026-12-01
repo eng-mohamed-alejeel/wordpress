@@ -111,6 +111,15 @@ final class LeadService {
 		if ( empty( $input['consent_marketing'] ) ) {
 			return new \WP_Error( 'adc_consent_required', __( 'موافقة التواصل مطلوبة.', 'auto-dealership-core' ), array( 'status'=>400 ) );
 		}
+		$vehicle_id = absint( $input['vehicle_id'] ?? 0 );
+		if ( $vehicle_id ) {
+			global $wpdb;
+			$vehicle = $wpdb->get_row( $wpdb->prepare( 'SELECT id,branch_id,status,public_post_id FROM ' . Schema::table( 'vehicles' ) . ' WHERE id=%d LIMIT 1', $vehicle_id ), ARRAY_A );
+			if ( ! $vehicle || empty( $vehicle['public_post_id'] ) || ! in_array( (string) $vehicle['status'], array( 'available', 'reserved' ), true ) || ( ! empty( $input['branch_id'] ) && (int) $input['branch_id'] !== (int) $vehicle['branch_id'] ) ) {
+				return new \WP_Error( 'adc_invalid_marketing_vehicle', 'يجب اختيار سيارة منشورة ومتاحة من نفس الفرع.', array( 'status'=>400 ) );
+			}
+			$input['car_id'] = (int) $vehicle['public_post_id'];
+		}
 		$campaign = array(
 			'source'=>sanitize_key( (string) ( $campaign['source'] ?? '' ) ),
 			'campaign'=>sanitize_text_field( (string) ( $campaign['campaign'] ?? '' ) ),
@@ -360,6 +369,13 @@ final class LeadService {
 		$intake_type = sanitize_key( (string) ( $input['request_kind'] ?? ( $compatibility_type ?: 'contact' ) ) );
 		$intake_type = '' !== $intake_type ? substr( $intake_type, 0, 32 ) : 'contact';
 		$requested_car_id = absint( $input['car_id'] ?? 0 );
+		$referral_context = class_exists( 'AutoDealership\\Marketing\\AffiliateReferralService' ) ? \AutoDealership\Marketing\AffiliateReferralService::context() : null;
+		if ( ! $requested_car_id && $referral_context && ! empty( $referral_context['link']['asset_type'] ) && 'car' === $referral_context['link']['asset_type'] ) {
+			$requested_car_id = absint( $referral_context['link']['asset_id'] );
+		}
+		if ( ! $branch_id && $requested_car_id ) {
+			$branch_id = (int) $wpdb->get_var( $wpdb->prepare( 'SELECT branch_id FROM ' . Schema::table( 'vehicles' ) . ' WHERE public_post_id=%d ORDER BY id ASC LIMIT 1', $requested_car_id ) );
+		}
 		$external_id = sanitize_text_field( (string) ( $input['external_id'] ?? '' ) );
 		$utm_source = sanitize_text_field( (string) ( $input['utm_source'] ?? '' ) );
 		$utm_medium = sanitize_text_field( (string) ( $input['utm_medium'] ?? '' ) );
@@ -508,6 +524,10 @@ final class LeadService {
 			return new \WP_Error( 'adc_lead_failed', __( 'تعذر حفظ الطلب. حاول لاحقًا.', 'auto-dealership-core' ), array( 'status' => 500 ) );
 		}
 		$lead_id = (int) $wpdb->insert_id;
+		if ( $referral_context && class_exists( 'AutoDealership\\Marketing\\AffiliateReferralService' ) && ! \AutoDealership\Marketing\AffiliateReferralService::attach_lead( $lead_id, $requested_car_id ) ) {
+			$wpdb->query( 'ROLLBACK' );
+			return new \WP_Error( 'adc_lead_referral_failed', __( 'تعذر حفظ مصدر الإحالة للفرصة.', 'auto-dealership-core' ), array( 'status'=>500 ) );
+		}
 		$history = self::record_stage_transition( $lead_id, (int) $branch_id, 0, 0, '', 'new', $now );
 		if ( $history && 'assigned' === $assignment['stage'] ) {
 			$history = self::record_stage_transition( $lead_id, (int) $branch_id, (int) $assignment['owner_user_id'], 0, 'new', 'assigned', $now );
@@ -699,7 +719,7 @@ final class LeadService {
 		}
 		$args[] = $per_page;
 		$args[] = ( $page - 1 ) * $per_page;
-		$sql = 'SELECT l.id,l.customer_id,l.branch_id,l.owner_user_id,l.source,CASE WHEN l.owner_user_id=0 AND l.stage="new" THEN "" ELSE l.intake_type END intake_type,CASE WHEN l.owner_user_id=0 AND l.stage="new" THEN "" ELSE l.campaign END campaign,CASE WHEN l.owner_user_id=0 AND l.stage="new" THEN "" ELSE l.platform END platform,CASE WHEN l.owner_user_id=0 AND l.stage="new" THEN 0 ELSE l.created_by END created_by,l.referred_at,l.stage,l.outcome,l.closure_reason_code,l.closed_stage,l.reopen_count,l.next_action_at,l.claimed_at,l.first_contact_at,l.priority,l.created_at,c.full_name,c.mobile,CASE WHEN l.owner_user_id=0 AND l.stage="new" THEN "" ELSE c.email END email,CASE WHEN l.owner_user_id=0 AND l.stage="new" THEN "" ELSE c.city END city FROM ' . $lead_table . ' l INNER JOIN ' . $customer_table . ' c ON c.id=l.customer_id' . $where . ' ORDER BY FIELD(l.priority,"urgent","high","normal","low"),l.created_at ASC LIMIT %d OFFSET %d';
+		$sql = 'SELECT l.id,l.customer_id,l.branch_id,l.owner_user_id,l.source,CASE WHEN l.owner_user_id=0 AND l.stage="new" THEN "" ELSE l.intake_type END intake_type,CASE WHEN l.owner_user_id=0 AND l.stage="new" THEN "" ELSE l.campaign END campaign,CASE WHEN l.owner_user_id=0 AND l.stage="new" THEN "" ELSE l.platform END platform,CASE WHEN l.owner_user_id=0 AND l.stage="new" THEN 0 ELSE l.created_by END created_by,l.referred_at,l.requested_car_id,COALESCE((SELECT rv.id FROM ' . Schema::table( 'vehicles' ) . ' rv WHERE rv.public_post_id=l.requested_car_id ORDER BY rv.id ASC LIMIT 1),0) requested_vehicle_id,COALESCE((SELECT CONCAT(rv.stock_number," — ",rv.brand," ",rv.model," ",rv.model_year) FROM ' . Schema::table( 'vehicles' ) . ' rv WHERE rv.public_post_id=l.requested_car_id ORDER BY rv.id ASC LIMIT 1),"") requested_vehicle_label,COALESCE((SELECT s.vehicle_id FROM ' . Schema::table( 'sales' ) . ' s WHERE s.lead_id=l.id AND s.status NOT IN ("cancelled","rejected","void","returned","paid_sale_returned") ORDER BY s.id DESC LIMIT 1),0) actual_vehicle_id,l.stage,l.outcome,l.closure_reason_code,l.closed_stage,l.reopen_count,l.next_action_at,l.claimed_at,l.first_contact_at,l.priority,l.created_at,c.full_name,c.mobile,CASE WHEN l.owner_user_id=0 AND l.stage="new" THEN "" ELSE c.email END email,CASE WHEN l.owner_user_id=0 AND l.stage="new" THEN "" ELSE c.city END city FROM ' . $lead_table . ' l INNER JOIN ' . $customer_table . ' c ON c.id=l.customer_id' . $where . ' ORDER BY FIELD(l.priority,"urgent","high","normal","low"),l.created_at ASC LIMIT %d OFFSET %d';
 		return $wpdb->get_results( $wpdb->prepare( $sql, $args ), ARRAY_A ) ?: array();
 	}
 
@@ -794,7 +814,7 @@ final class LeadService {
 		self::append_marketing_visibility_scope( $scope, $args );
 		if ( ! current_user_can( 'adc_view_marketing_leads' ) && ! current_user_can( 'manage_options' ) && ! current_user_can( 'adc_view_branch_leads' ) ) { $scope .= " AND (l.owner_user_id=%d OR (l.owner_user_id=0 AND l.stage='new'))"; $args[] = get_current_user_id(); }
 		$args[] = $lead_id;
-				$row = $wpdb->get_row( $wpdb->prepare( 'SELECT l.id,l.customer_id,l.branch_id,l.owner_user_id,l.source,CASE WHEN l.owner_user_id=0 AND l.stage="new" THEN "" ELSE l.intake_type END intake_type,CASE WHEN l.owner_user_id=0 AND l.stage="new" THEN "" ELSE l.external_id END external_id,CASE WHEN l.owner_user_id=0 AND l.stage="new" THEN "" ELSE l.utm_source END utm_source,CASE WHEN l.owner_user_id=0 AND l.stage="new" THEN "" ELSE l.utm_medium END utm_medium,CASE WHEN l.owner_user_id=0 AND l.stage="new" THEN "" ELSE l.utm_content END utm_content,CASE WHEN l.owner_user_id=0 AND l.stage="new" THEN "" ELSE l.landing_page END landing_page,CASE WHEN l.owner_user_id=0 AND l.stage="new" THEN "" ELSE l.referrer_url END referrer_url,CASE WHEN l.owner_user_id=0 AND l.stage="new" THEN "" ELSE l.campaign END campaign,CASE WHEN l.owner_user_id=0 AND l.stage="new" THEN "" ELSE l.platform END platform,CASE WHEN l.owner_user_id=0 AND l.stage="new" THEN 0 ELSE l.created_by END created_by,l.referred_at,l.stage,l.next_action_at,l.claimed_at,l.first_contact_at,l.priority,l.created_at,l.updated_at,c.full_name,c.mobile,CASE WHEN l.owner_user_id=0 AND l.stage="new" THEN "" ELSE c.email END email,CASE WHEN l.owner_user_id=0 AND l.stage="new" THEN "" ELSE c.city END city FROM ' . Schema::table( 'leads' ) . ' l INNER JOIN ' . Schema::table( 'customers' ) . ' c ON c.id=l.customer_id WHERE ' . $scope . ' AND l.id=%d', $args ), ARRAY_A );
+				$row = $wpdb->get_row( $wpdb->prepare( 'SELECT l.id,l.customer_id,l.branch_id,l.owner_user_id,l.source,CASE WHEN l.owner_user_id=0 AND l.stage="new" THEN "" ELSE l.intake_type END intake_type,CASE WHEN l.owner_user_id=0 AND l.stage="new" THEN "" ELSE l.external_id END external_id,CASE WHEN l.owner_user_id=0 AND l.stage="new" THEN "" ELSE l.utm_source END utm_source,CASE WHEN l.owner_user_id=0 AND l.stage="new" THEN "" ELSE l.utm_medium END utm_medium,CASE WHEN l.owner_user_id=0 AND l.stage="new" THEN "" ELSE l.utm_content END utm_content,CASE WHEN l.owner_user_id=0 AND l.stage="new" THEN "" ELSE l.landing_page END landing_page,CASE WHEN l.owner_user_id=0 AND l.stage="new" THEN "" ELSE l.referrer_url END referrer_url,CASE WHEN l.owner_user_id=0 AND l.stage="new" THEN "" ELSE l.campaign END campaign,CASE WHEN l.owner_user_id=0 AND l.stage="new" THEN "" ELSE l.platform END platform,CASE WHEN l.owner_user_id=0 AND l.stage="new" THEN 0 ELSE l.created_by END created_by,l.referred_at,l.requested_car_id,COALESCE((SELECT rv.id FROM ' . Schema::table( 'vehicles' ) . ' rv WHERE rv.public_post_id=l.requested_car_id ORDER BY rv.id ASC LIMIT 1),0) requested_vehicle_id,COALESCE((SELECT CONCAT(rv.stock_number," — ",rv.brand," ",rv.model," ",rv.model_year) FROM ' . Schema::table( 'vehicles' ) . ' rv WHERE rv.public_post_id=l.requested_car_id ORDER BY rv.id ASC LIMIT 1),"") requested_vehicle_label,COALESCE((SELECT s.vehicle_id FROM ' . Schema::table( 'sales' ) . ' s WHERE s.lead_id=l.id AND s.status NOT IN ("cancelled","rejected","void","returned","paid_sale_returned") ORDER BY s.id DESC LIMIT 1),0) actual_vehicle_id,l.stage,l.next_action_at,l.claimed_at,l.first_contact_at,l.priority,l.created_at,l.updated_at,c.full_name,c.mobile,CASE WHEN l.owner_user_id=0 AND l.stage="new" THEN "" ELSE c.email END email,CASE WHEN l.owner_user_id=0 AND l.stage="new" THEN "" ELSE c.city END city FROM ' . Schema::table( 'leads' ) . ' l INNER JOIN ' . Schema::table( 'customers' ) . ' c ON c.id=l.customer_id WHERE ' . $scope . ' AND l.id=%d', $args ), ARRAY_A );
 		return $row ?: new \WP_Error( 'adc_lead_not_found', __( 'الفرصة غير موجودة أو لا تملك صلاحية الوصول إليها.', 'auto-dealership-core' ), array( 'status'=>404 ) );
 	}
 
@@ -899,7 +919,7 @@ final class LeadService {
 			return new \WP_Error( 'adc_transaction_failed', __( 'تعذر بدء العملية.', 'auto-dealership-core' ), array( 'status' => 500 ) );
 		}
 		$table = Schema::table( 'leads' );
-		$lead = $wpdb->get_row( $wpdb->prepare( "SELECT id,customer_id,branch_id,owner_user_id,stage,outcome,closure_reason_code,closed_stage,reopen_count,first_contact_at,lost_reason,legacy_request_type,legacy_request_id FROM $table WHERE id = %d FOR UPDATE", $lead_id ), ARRAY_A );
+		$lead = $wpdb->get_row( $wpdb->prepare( "SELECT id,customer_id,branch_id,owner_user_id,stage,outcome,closure_reason_code,closed_stage,reopen_count,first_contact_at,lost_reason,legacy_request_type,legacy_request_id,requested_car_id FROM $table WHERE id = %d FOR UPDATE", $lead_id ), ARRAY_A );
 		if ( ! $lead || ! BranchScope::can_manage_lead( $lead ) ) {
 			$wpdb->query( 'ROLLBACK' );
 			return new \WP_Error( 'adc_lead_not_found', __( 'الفرصة غير موجودة أو لا تملك صلاحية الوصول إليها.', 'auto-dealership-core' ), array( 'status' => 404 ) );
@@ -952,10 +972,16 @@ final class LeadService {
 				$wpdb->query( 'ROLLBACK' );
 				return new \WP_Error( 'adc_lead_sale_exists', __( 'لا يمكن إتمام البيع؛ توجد عملية بيع فعالة مرتبطة بهذه الفرصة.', 'auto-dealership-core' ), array( 'status' => 409 ) );
 			}
+			// Public forms store the WordPress car page ID; sales store the operational vehicle ID.
+			// Resolve the former before validating availability so a successful opportunity never
+			// becomes visually detached from the vehicle that generated it.
+			if ( ! $vehicle_id && ! empty( $lead['requested_car_id'] ) ) {
+				$vehicle_id = (int) $wpdb->get_var( $wpdb->prepare( 'SELECT id FROM ' . Schema::table( 'vehicles' ) . ' WHERE public_post_id=%d ORDER BY id ASC LIMIT 1', (int) $lead['requested_car_id'] ) );
+			}
 			$legacy_table = $wpdb->prefix . 'car_dealer_' . ( 'booking' === (string) $lead['legacy_request_type'] ? 'bookings' : 'messages' );
 			$legacy_vehicle = ( $lead['legacy_request_id'] && in_array( (string) $lead['legacy_request_type'], array( 'booking', 'message' ), true ) ) ? (int) $wpdb->get_var( $wpdb->prepare( "SELECT car_id FROM $legacy_table WHERE id=%d", (int) $lead['legacy_request_id'] ) ) : 0;
 			if ( ! $vehicle_id && $legacy_vehicle ) { $vehicle_id = (int) $wpdb->get_var( $wpdb->prepare( 'SELECT id FROM ' . Schema::table( 'vehicles' ) . ' WHERE public_post_id=%d', $legacy_vehicle ) ); }
-			$vehicle = $wpdb->get_row( $wpdb->prepare( 'SELECT id,branch_id,status FROM ' . Schema::table( 'vehicles' ) . ' WHERE id=%d FOR UPDATE', $vehicle_id ), ARRAY_A );
+			$vehicle = $wpdb->get_row( $wpdb->prepare( 'SELECT id,branch_id,status,public_post_id FROM ' . Schema::table( 'vehicles' ) . ' WHERE id=%d FOR UPDATE', $vehicle_id ), ARRAY_A );
 			if ( ! $vehicle || (int) $vehicle['branch_id'] !== (int) $lead['branch_id'] || ! in_array( $vehicle['status'], array( 'available', 'reserved' ), true ) ) {
 				$wpdb->query( 'ROLLBACK' );
 				return new \WP_Error( 'adc_sale_vehicle_required', __( 'اختر مركبة متاحة من مخزون فرع الفرصة.', 'auto-dealership-core' ), array( 'status' => 409 ) );
@@ -983,6 +1009,7 @@ final class LeadService {
 		$formats = array( '%s', '%s' );
 		if ( 'lost' === $to ) { $changes['outcome'] = $closure_reason_code; $formats[] = '%s'; $changes['closure_reason_code'] = $closure_reason_code; $formats[] = '%s'; $changes['closed_stage'] = $from; $formats[] = '%s'; $changes['lost_reason'] = $reason; $formats[] = '%s'; $changes['lost_competitor'] = $lost_competitor; $formats[] = '%s'; $changes['lost_comparative_price'] = $lost_comparative_price; $formats[] = '%d'; $changes['next_action_at'] = $recontact_at; $formats[] = '%s'; }
 		if ( 'won' === $to ) { $changes['outcome'] = 'won'; $formats[] = '%s'; $changes['closure_reason_code'] = 'won'; $formats[] = '%s'; $changes['closed_stage'] = $from; $formats[] = '%s'; }
+		if ( 'won' === $to && empty( $lead['requested_car_id'] ) && ! empty( $vehicle['public_post_id'] ) ) { $changes['requested_car_id'] = (int) $vehicle['public_post_id']; $formats[] = '%d'; }
 		if ( in_array( $to, array( 'won', 'lost' ), true ) ) { $changes['closed_at'] = $now; $formats[] = '%s'; }
 		if ( 'won' === $to ) { $changes['next_action_at'] = null; $formats[] = '%s'; }
 		if ( 'won' === $to ) { $changes['sale_amount'] = max( 0, $sale_amount ); $formats[] = '%d'; }
