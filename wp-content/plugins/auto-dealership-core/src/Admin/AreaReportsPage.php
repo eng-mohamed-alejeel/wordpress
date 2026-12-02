@@ -11,11 +11,13 @@ defined( 'ABSPATH' ) || exit;
 final class AreaReportsPage {
 	public static function boot(): void { add_action( 'admin_post_adc_export_area_report', array( self::class, 'export_request' ) ); }
 	private static function amount( $minor ): string { return \AutoDealership\Pricing\Money::decimal( (int) $minor ) . ' ' . \AutoDealership\Core\CurrencySettings::display_unit(); }
+	private static function can_view_employee_breakdown(): bool { return current_user_can( 'manage_options' ) || current_user_can( 'adc_view_branch_leads' ) || current_user_can( 'adc_view_marketing_team_leads' ); }
 
 	public static function export_request(): void {
 		if ( ! current_user_can( 'adc_view_reports' ) && ! current_user_can( 'manage_options' ) ) { wp_die( esc_html__( 'لا تملك صلاحية تصدير التقارير.', 'auto-dealership-core' ), '', array( 'response'=>403 ) ); }
 		check_admin_referer( 'adc_export_area_report' );
 		$from = sanitize_text_field( wp_unslash( $_POST['from'] ?? '' ) ); $to = sanitize_text_field( wp_unslash( $_POST['to'] ?? '' ) ); $branch_id = absint( $_POST['branch_id'] ?? 0 ); $owner_id = absint( $_POST['owner_id'] ?? 0 ); $source = sanitize_key( (string) ( $_POST['source'] ?? '' ) ); $commission_status = sanitize_key( (string) ( $_POST['commission_status'] ?? '' ) ); $report_type = sanitize_key( (string) ( $_POST['report_type'] ?? 'employees' ) );
+		if ( ! self::can_view_employee_breakdown() ) { $owner_id = 0; if ( 'employees' === $report_type ) { $report_type = 'branches'; } }
 		$report = self::query( $from, $to, $branch_id, $owner_id, $source, $commission_status );
 		if ( is_wp_error( $report ) ) { wp_die( esc_html( $report->get_error_message() ), '', array( 'response'=>400 ) ); }
 		self::export_csv( $report, $from, $to, $report_type );
@@ -27,18 +29,25 @@ final class AreaReportsPage {
 		$from = isset( $_GET['from'] ) && is_scalar( $_GET['from'] ) ? sanitize_text_field( wp_unslash( $_GET['from'] ) ) : gmdate( 'Y-m-d', strtotime( $today . ' -29 days' ) );
 		$to = isset( $_GET['to'] ) && is_scalar( $_GET['to'] ) ? sanitize_text_field( wp_unslash( $_GET['to'] ) ) : $today;
 		$branch_id = absint( $_GET['branch_id'] ?? 0 ); $owner_id = absint( $_GET['owner_id'] ?? 0 ); $source = sanitize_key( (string) ( $_GET['source'] ?? '' ) ); $commission_status = sanitize_key( (string) ( $_GET['commission_status'] ?? '' ) );
+		$can_view_employee_breakdown = self::can_view_employee_breakdown();
+		if ( ! $can_view_employee_breakdown ) { $owner_id = 0; }
 		$report = self::query( $from, $to, $branch_id, $owner_id, $source, $commission_status );
 		$branches = array_values( array_filter( BranchService::public_list(), static fn( $branch ) => BranchScope::allows( (int) $branch['id'] ) ) );
-		$staff = get_users( array( 'role'=>'dealership_sales', 'number'=>100, 'orderby'=>'display_name' ) );
+		$staff = $can_view_employee_breakdown ? get_users( array( 'role'=>'dealership_sales', 'number'=>100, 'orderby'=>'display_name' ) ) : array();
 		$sources = array( 'website'=>'الموقع', 'whatsapp'=>'واتساب', 'phone'=>'هاتف', 'walk_in'=>'زيارة مباشرة', 'instagram'=>'إنستغرام', 'tiktok'=>'تيك توك', 'snapchat'=>'سناب شات', 'google'=>'جوجل', 'referral'=>'إحالة', 'campaign'=>'حملة', 'other'=>'أخرى' );
 		$dir = 'en' === \AutoDealership\Core\Localization::language() ? 'ltr' : 'rtl';
 		echo '<div class="wrap" dir="' . esc_attr( $dir ) . '"><h1>' . esc_html__( 'تقارير CRM التفصيلية', 'auto-dealership-core' ) . '</h1><p>' . esc_html__( 'تحليل أداء الفرص حسب الموظف والفرع والمصدر وأسباب الخسارة.', 'auto-dealership-core' ) . '</p>';
+		if ( ! $can_view_employee_breakdown ) { echo '<div class="notice notice-info"><p>' . esc_html__( 'تظهر لك المؤشرات المجمعة فقط. تفاصيل الموظفين وبيانات العملاء محجوبة عن هذا الدور.', 'auto-dealership-core' ) . '</p></div>'; }
 		ReportView::print_button();
 		echo '<form method="get" class="adc-marketing-filters"><input type="hidden" name="page" value="adc-crm-reports"><label>' . esc_html__( 'من تاريخ', 'auto-dealership-core' ) . ' <input type="date" name="from" value="' . esc_attr( $from ) . '" required></label> <label>' . esc_html__( 'إلى تاريخ', 'auto-dealership-core' ) . ' <input type="date" name="to" value="' . esc_attr( $to ) . '" required></label> <label>' . esc_html__( 'الفرع', 'auto-dealership-core' ) . ' <select name="branch_id"><option value="0">' . esc_html__( 'كل الفروع', 'auto-dealership-core' ) . '</option>';
 		foreach ( $branches as $branch ) { echo '<option value="' . absint( $branch['id'] ) . '" ' . selected( $branch_id, (int) $branch['id'], false ) . '>' . esc_html( $branch['name'] ) . '</option>'; }
-		echo '</select></label> <label>' . esc_html__( 'الموظف', 'auto-dealership-core' ) . ' <select name="owner_id"><option value="0">' . esc_html__( 'كل الموظفين', 'auto-dealership-core' ) . '</option>';
-		foreach ( $staff as $user ) { echo '<option value="' . absint( $user->ID ) . '" ' . selected( $owner_id, (int) $user->ID, false ) . '>' . esc_html( $user->display_name ) . '</option>'; }
-		echo '</select></label> <label>' . esc_html__( 'المصدر', 'auto-dealership-core' ) . ' <select name="source"><option value="">' . esc_html__( 'كل المصادر', 'auto-dealership-core' ) . '</option>';
+		echo '</select></label>';
+		if ( $can_view_employee_breakdown ) {
+			echo ' <label>' . esc_html__( 'الموظف', 'auto-dealership-core' ) . ' <select name="owner_id"><option value="0">' . esc_html__( 'كل الموظفين', 'auto-dealership-core' ) . '</option>';
+			foreach ( $staff as $user ) { echo '<option value="' . absint( $user->ID ) . '" ' . selected( $owner_id, (int) $user->ID, false ) . '>' . esc_html( $user->display_name ) . '</option>'; }
+			echo '</select></label>';
+		}
+		echo ' <label>' . esc_html__( 'المصدر', 'auto-dealership-core' ) . ' <select name="source"><option value="">' . esc_html__( 'كل المصادر', 'auto-dealership-core' ) . '</option>';
 		foreach ( $sources as $key => $label ) { echo '<option value="' . esc_attr( $key ) . '" ' . selected( $source, $key, false ) . '>' . esc_html( $label ) . '</option>'; }
 		echo '</select></label> <label>' . esc_html__( 'حالة العمولة', 'auto-dealership-core' ) . ' <select name="commission_status"><option value="">' . esc_html__( 'كل الحالات', 'auto-dealership-core' ) . '</option><option value="pending_review" ' . selected( $commission_status, 'pending_review', false ) . '>' . esc_html__( 'بانتظار المراجعة', 'auto-dealership-core' ) . '</option><option value="approved" ' . selected( $commission_status, 'approved', false ) . '>' . esc_html__( 'معتمدة', 'auto-dealership-core' ) . '</option><option value="paid" ' . selected( $commission_status, 'paid', false ) . '>' . esc_html__( 'مصروفة', 'auto-dealership-core' ) . '</option><option value="void" ' . selected( $commission_status, 'void', false ) . '>' . esc_html__( 'ملغاة', 'auto-dealership-core' ) . '</option></select></label> <button class="button button-primary">' . esc_html__( 'تطبيق التقرير', 'auto-dealership-core' ) . '</button></form><form class="adc-inline-action-form adc-export-actions" method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '"><input type="hidden" name="action" value="adc_export_area_report"><input type="hidden" name="from" value="' . esc_attr( $from ) . '"><input type="hidden" name="to" value="' . esc_attr( $to ) . '"><input type="hidden" name="branch_id" value="' . absint( $branch_id ) . '"><input type="hidden" name="owner_id" value="' . absint( $owner_id ) . '"><input type="hidden" name="source" value="' . esc_attr( $source ) . '"><input type="hidden" name="commission_status" value="' . esc_attr( $commission_status ) . '">' . wp_nonce_field( 'adc_export_area_report', '_wpnonce', true, false ) . '<button class="button" name="report_type" value="employees">' . esc_html__( 'تصدير الموظفين CSV', 'auto-dealership-core' ) . '</button><button class="button" name="report_type" value="branches">' . esc_html__( 'تصدير الفروع CSV', 'auto-dealership-core' ) . '</button><button class="button" name="report_type" value="sources">' . esc_html__( 'تصدير المصادر CSV', 'auto-dealership-core' ) . '</button><button class="button" name="report_type" value="campaigns">' . esc_html__( 'تصدير الحملات CSV', 'auto-dealership-core' ) . '</button><button class="button" name="report_type" value="losses">' . esc_html__( 'تصدير أسباب الخسارة CSV', 'auto-dealership-core' ) . '</button></form>';
 		echo '<form class="adc-inline-action-form adc-export-actions" method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '"><input type="hidden" name="action" value="adc_export_area_report"><input type="hidden" name="report_type" value="duplicates"><input type="hidden" name="from" value="' . esc_attr( $from ) . '"><input type="hidden" name="to" value="' . esc_attr( $to ) . '"><input type="hidden" name="branch_id" value="' . absint( $branch_id ) . '"><input type="hidden" name="owner_id" value="' . absint( $owner_id ) . '"><input type="hidden" name="source" value="' . esc_attr( $source ) . '"><input type="hidden" name="commission_status" value="' . esc_attr( $commission_status ) . '">' . wp_nonce_field( 'adc_export_area_report', '_wpnonce', true, false ) . '<button class="button" type="submit">' . esc_html__( 'تصدير التكرارات CSV', 'auto-dealership-core' ) . '</button></form>';
@@ -50,8 +59,14 @@ final class AreaReportsPage {
 		foreach ( array( 'total'=>'إجمالي الفرص', 'won'=>'ناجحة', 'lost'=>'خاسرة', 'sales_amount'=>'قيمة المبيعات', 'commission_amount'=>'إجمالي العمولات', 'avg_close_days'=>'متوسط مدة الإغلاق', 'duplicate_count'=>'إعادات الطلب' ) as $key => $label ) { $value = in_array( $key, array( 'sales_amount', 'commission_amount' ), true ) ? self::amount( $totals[ $key ] ) : ( 'avg_close_days' === $key ? number_format_i18n( $totals[ $key ], 1 ) . ' يوم' : number_format_i18n( $totals[ $key ] ) ); echo '<div class="card"><strong>' . esc_html( $value ) . '</strong><br>' . esc_html__( $label, 'auto-dealership-core' ) . '</div>'; }
 		echo '</div>';
 		if ( ! is_wp_error( $previous_report ) ) { self::comparison_cards( $totals, $previous_report['totals'], $previous[0], $previous[1] ); }
-		self::render_charts( $report );
-		self::table( 'أداء الموظفين', array( 'الموظف', 'الفرص', 'ناجحة', 'خاسرة', 'قيمة المبيعات', 'العمولات', 'متوسط الإغلاق' ), $report['employees'], 'employee_name', false, false, true );
+		if ( $can_view_employee_breakdown ) {
+			self::render_charts( $report );
+			self::table( 'أداء الموظفين', array( 'الموظف', 'الفرص', 'ناجحة', 'خاسرة', 'قيمة المبيعات', 'العمولات', 'متوسط الإغلاق' ), $report['employees'], 'employee_name', false, false, true );
+		} else {
+			$aggregate_rows = array();
+			foreach ( array_slice( $report['branches'], 0, 10 ) as $branch_row ) { $aggregate_rows[] = array( 'label' => (string) $branch_row['branch_name'], 'value' => (int) $branch_row['won'] ); }
+			ReportView::bar_chart( __( 'الفرص الناجحة حسب الفرع', 'auto-dealership-core' ), $aggregate_rows );
+		}
 		self::table( 'أداء الفروع', array( 'الفرع', 'الفرص', 'ناجحة', 'خاسرة', 'قيمة المبيعات', 'متوسط الإغلاق' ), $report['branches'], 'branch_name' );
 		self::table( 'أداء المصادر', array( 'المصدر', 'الفرص', 'ناجحة', 'خاسرة', 'قيمة المبيعات', 'نسبة الفوز' ), $report['sources'], 'source_name', true );
 		self::duplicate_table( $report['duplicates'] );

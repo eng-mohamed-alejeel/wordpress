@@ -245,7 +245,7 @@ final class Routes {
 				'platform'=>array( 'type'=>'string', 'maxLength'=>80 ), 'landing_page'=>array( 'type'=>'string', 'maxLength'=>500 ),
 				'referrer_url'=>array( 'type'=>'string', 'maxLength'=>500 ),
 			) ),
-			array( 'methods' => 'GET', 'callback' => array( self::class, 'list_leads' ), 'permission_callback' => static fn() => current_user_can( 'adc_view_own_leads' ) || current_user_can( 'adc_view_branch_leads' ) || current_user_can( 'adc_view_marketing_leads' ) || current_user_can( 'manage_options' ), 'args' => array( 'page' => array( 'type' => 'integer', 'minimum' => 1 ), 'per_page' => array( 'type' => 'integer', 'minimum' => 1, 'maximum' => 100 ) ) ),
+			array( 'methods' => 'GET', 'callback' => array( self::class, 'list_leads' ), 'permission_callback' => static fn() => \AutoDealership\Leads\LeadService::can_view_current_user(), 'args' => array( 'page' => array( 'type' => 'integer', 'minimum' => 1 ), 'per_page' => array( 'type' => 'integer', 'minimum' => 1, 'maximum' => 100 ) ) ),
 		) );
 		self::route( '/leads/(?P<id>\d+)/stage', array(
 			'methods' => 'POST', 'callback' => array( self::class, 'update_lead_stage' ), 'permission_callback' => static fn() => current_user_can( 'adc_manage_own_leads' ) || current_user_can( 'adc_manage_branch_leads' ) || current_user_can( 'manage_options' ), 'args' => array( 'id' => array( 'type' => 'integer', 'required' => true ), 'revision' => array( 'type' => 'integer', 'minimum' => 0 ), 'stage' => array( 'type' => 'string', 'required' => true ), 'reason' => array( 'type' => 'string' ), 'transition_code' => array( 'type' => 'string', 'maxLength' => 64 ), 'sale_amount' => array( 'type' => 'integer', 'minimum' => 0 ), 'vehicle_id' => array( 'type' => 'integer', 'minimum' => 0 ), 'payment_method' => array( 'type' => 'string', 'maxLength' => 40 ), 'invoice_reference' => array( 'type' => 'string', 'maxLength' => 190 ), 'next_action_at' => array( 'type' => 'string', 'maxLength' => 32 ), 'lost_competitor' => array( 'type' => 'string', 'maxLength' => 190 ), 'lost_comparative_price' => array( 'type' => 'integer', 'minimum' => 0 ), 'closure_reason_code' => array( 'type' => 'string', 'maxLength' => 64 ) ),
@@ -298,7 +298,7 @@ final class Routes {
 		) );
 		self::route( '/leads/(?P<id>\d+)/activities', array(
 			'methods' => 'GET', 'callback' => static fn( \WP_REST_Request $r ) => rest_ensure_response( LeadService::activity_history( (int) $r['id'], (int) ( $r['page'] ?? 1 ), (int) ( $r['per_page'] ?? 50 ) ) ),
-			'permission_callback' => static fn() => current_user_can( 'adc_view_own_leads' ) || current_user_can( 'adc_view_branch_leads' ) || current_user_can( 'adc_view_marketing_leads' ) || current_user_can( 'manage_options' ),
+			'permission_callback' => static fn() => \AutoDealership\Leads\LeadService::can_view_current_user(),
 			'args' => array( 'id'=>array( 'type'=>'integer', 'minimum'=>1 ), 'page'=>array( 'type'=>'integer', 'minimum'=>1 ), 'per_page'=>array( 'type'=>'integer', 'minimum'=>1, 'maximum'=>100 ) ),
 		) );
 		self::route( '/leads/(?P<id>\d+)/activities', array(

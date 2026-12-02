@@ -192,12 +192,37 @@ final class LeadService {
 
 	/** Sales employees see new unassigned leads from every branch, and their own leads inside their branches. */
 	private static function is_sales_only_viewer(): bool {
-		return current_user_can( 'adc_manage_own_leads' ) && ! current_user_can( 'adc_view_marketing_leads' ) && ! current_user_can( 'adc_view_branch_leads' ) && ! current_user_can( 'manage_options' );
+		return ( current_user_can( 'adc_manage_own_leads' ) || current_user_can( 'adc_create_own_sales_leads' ) ) && ! current_user_can( 'adc_view_marketing_leads' ) && ! current_user_can( 'adc_view_branch_leads' ) && ! current_user_can( 'manage_options' );
+	}
+
+	/** Whether the current account may open its own created/owned opportunities. */
+	public static function can_view_current_user(): bool {
+		return current_user_can( 'adc_view_own_leads' )
+			|| current_user_can( 'adc_create_own_sales_leads' )
+			|| current_user_can( 'adc_create_marketing_leads' )
+			|| current_user_can( 'adc_view_marketing_leads' )
+			|| current_user_can( 'adc_view_branch_leads' )
+			|| current_user_can( 'manage_options' );
+	}
+
+	/** Uses the affiliate's cross-branch self-only scope when appropriate. */
+	private static function lead_branch_predicate( string $column ): array {
+		return BranchScope::is_affiliate_self_viewer()
+			? BranchScope::affiliate_predicate( $column )
+			: BranchScope::predicate( $column );
 	}
 
 	private static function append_marketing_visibility_scope( string &$scope, array &$args ): void {
 		if ( self::is_sales_only_viewer() ) {
-			$scope = "(($scope) OR (l.owner_user_id=0 AND l.stage='new'))";
+			$scope = "((($scope) AND (l.owner_user_id=%d OR l.created_by=%d)) OR (l.owner_user_id=0 AND l.stage='new'))";
+			$args[] = get_current_user_id();
+			$args[] = get_current_user_id();
+			return;
+		}
+		if ( BranchScope::is_affiliate_self_viewer() ) {
+			$scope .= ' AND (l.created_by=%d OR l.affiliate_user_id=%d)';
+			$args[] = get_current_user_id();
+			$args[] = get_current_user_id();
 			return;
 		}
 		if ( ! current_user_can( 'adc_view_marketing_leads' ) || current_user_can( 'adc_view_branch_leads' ) || current_user_can( 'manage_options' ) ) { return; }
@@ -844,17 +869,17 @@ final class LeadService {
 		self::create_public( array( 'name' => $name, 'mobile' => $mobile, 'email' => (string) ( $row['email'] ?? '' ), 'branch_id' => $branch_id ), array( 'type' => $type, 'id' => $request_id ), implode( "\n", $context ) );
 	}
 
-	/** Lists only leads within the current user's assigned scope. */
+	/** Lists only leads within the current user's authorized branch or self-only scope. */
 	public static function list_for_current_user( int $page = 1, int $per_page = 20, array $filters = array() ): array {
 		global $wpdb;
-		if ( ! current_user_can( 'adc_view_own_leads' ) && ! current_user_can( 'adc_view_branch_leads' ) && ! current_user_can( 'adc_view_marketing_leads' ) && ! current_user_can( 'manage_options' ) ) {
+		if ( ! self::can_view_current_user() ) {
 			return array();
 		}
 		$page = max( 1, $page );
 		$per_page = min( 100, max( 1, $per_page ) );
 		$lead_table = Schema::table( 'leads' );
 		$customer_table = Schema::table( 'customers' );
-		list( $scope, $args ) = BranchScope::predicate( 'l.branch_id' );
+		list( $scope, $args ) = self::lead_branch_predicate( 'l.branch_id' );
 		self::append_marketing_visibility_scope( $scope, $args );
 		$where = ' WHERE ' . $scope;
 		$search = trim( (string) ( $filters['search'] ?? '' ) );
@@ -872,7 +897,7 @@ final class LeadService {
 		if ( '' !== $priority && in_array( $priority, array( 'low', 'normal', 'high', 'urgent' ), true ) ) { $where .= ' AND l.priority=%s'; $args[] = $priority; }
 		if ( array_key_exists( 'branch_id', $filters ) && absint( $filters['branch_id'] ) > 0 ) {
 			$branch_id = absint( $filters['branch_id'] );
-			if ( ! BranchScope::allows( $branch_id ) ) { $where .= ' AND 1=0'; }
+			if ( ! BranchScope::allows( $branch_id ) && !( BranchScope::is_affiliate_self_viewer() && BranchScope::is_active( $branch_id ) ) ) { $where .= ' AND 1=0'; }
 			else { $where .= ' AND l.branch_id=%d'; $args[] = $branch_id; }
 		}
 		$source = sanitize_key( (string) ( $filters['source'] ?? '' ) );
@@ -894,7 +919,8 @@ final class LeadService {
 		self::append_lifecycle_filters( $where, $args, $filters );
 		if ( ! current_user_can( 'adc_view_marketing_leads' ) && ! current_user_can( 'manage_options' ) ) {
 			if ( ! current_user_can( 'adc_view_branch_leads' ) ) {
-				$where .= " AND (l.owner_user_id=%d OR (l.owner_user_id=0 AND l.stage='new'))";
+				$where .= " AND (l.owner_user_id=%d OR l.created_by=%d OR (l.owner_user_id=0 AND l.stage='new'))";
+				$args[] = get_current_user_id();
 				$args[] = get_current_user_id();
 			}
 		}
@@ -906,9 +932,9 @@ final class LeadService {
 
 	public static function count_for_current_user( array $filters = array() ): int {
 		global $wpdb;
-		if ( ! current_user_can( 'adc_view_own_leads' ) && ! current_user_can( 'adc_view_branch_leads' ) && ! current_user_can( 'adc_view_marketing_leads' ) && ! current_user_can( 'manage_options' ) ) { return 0; }
+		if ( ! self::can_view_current_user() ) { return 0; }
 		$lead_table = Schema::table( 'leads' ); $customer_table = Schema::table( 'customers' );
-		list( $scope, $args ) = BranchScope::predicate( 'l.branch_id' ); self::append_marketing_visibility_scope( $scope, $args ); $where = ' WHERE ' . $scope;
+		list( $scope, $args ) = self::lead_branch_predicate( 'l.branch_id' ); self::append_marketing_visibility_scope( $scope, $args ); $where = ' WHERE ' . $scope;
 		$search = trim( (string) ( $filters['search'] ?? '' ) );
 		if ( '' !== $search ) { $like = '%' . $wpdb->esc_like( $search ) . '%'; $where .= ' AND (c.full_name LIKE %s OR c.mobile LIKE %s OR c.email LIKE %s OR CAST(l.id AS CHAR) LIKE %s)'; array_push( $args, $like, $like, $like, $like ); }
 		$stage = sanitize_key( (string) ( $filters['stage'] ?? '' ) );
@@ -917,7 +943,7 @@ final class LeadService {
 		if ( '' !== $priority && in_array( $priority, array( 'low', 'normal', 'high', 'urgent' ), true ) ) { $where .= ' AND l.priority=%s'; $args[] = $priority; }
 		if ( array_key_exists( 'branch_id', $filters ) && absint( $filters['branch_id'] ) > 0 ) {
 			$branch_id = absint( $filters['branch_id'] );
-			if ( ! BranchScope::allows( $branch_id ) ) { $where .= ' AND 1=0'; }
+			if ( ! BranchScope::allows( $branch_id ) && !( BranchScope::is_affiliate_self_viewer() && BranchScope::is_active( $branch_id ) ) ) { $where .= ' AND 1=0'; }
 			else { $where .= ' AND l.branch_id=%d'; $args[] = $branch_id; }
 		}
 		$source = sanitize_key( (string) ( $filters['source'] ?? '' ) );
@@ -932,7 +958,7 @@ final class LeadService {
 		if ( ! empty( $filters['overdue'] ) ) { $where .= " AND l.next_action_at IS NOT NULL AND l.next_action_at<=%s AND l.outcome='open'"; $args[] = current_time( 'mysql', true ); }
 		if ( array_key_exists( 'owner', $filters ) ) { $where .= ' AND l.owner_user_id=%d'; $args[] = absint( $filters['owner'] ); }
 		self::append_lifecycle_filters( $where, $args, $filters );
-		if ( ! current_user_can( 'adc_view_marketing_leads' ) && ! current_user_can( 'manage_options' ) && ! current_user_can( 'adc_view_branch_leads' ) ) { $where .= " AND (l.owner_user_id=%d OR (l.owner_user_id=0 AND l.stage='new'))"; $args[] = get_current_user_id(); }
+		if ( ! current_user_can( 'adc_view_marketing_leads' ) && ! current_user_can( 'manage_options' ) && ! current_user_can( 'adc_view_branch_leads' ) ) { $where .= " AND (l.owner_user_id=%d OR l.created_by=%d OR (l.owner_user_id=0 AND l.stage='new'))"; $args[] = get_current_user_id(); $args[] = get_current_user_id(); }
 		return (int) $wpdb->get_var( $wpdb->prepare( 'SELECT COUNT(*) FROM ' . $lead_table . ' l INNER JOIN ' . $customer_table . ' c ON c.id=l.customer_id' . $where, $args ) );
 	}
 
@@ -948,15 +974,46 @@ final class LeadService {
 		}
 	}
 
+	/** Aggregate-only pipeline summary for report users without opportunity detail access. */
+	private static function aggregate_pipeline_summary(): array {
+		global $wpdb;
+		list( $scope, $scope_args ) = BranchScope::predicate( 'l.branch_id' );
+		$now = current_time( 'mysql', true );
+		$month_start = gmdate( 'Y-m-01 00:00:00' );
+		$sql = "SELECT COUNT(*) total,
+				COALESCE(SUM(CASE WHEN l.stage='new' AND l.outcome='open' THEN 1 ELSE 0 END),0) new_count,
+				COALESCE(SUM(CASE WHEN l.next_action_at IS NOT NULL AND l.next_action_at<=%s AND l.outcome='open' THEN 1 ELSE 0 END),0) overdue,
+				COALESCE(SUM(CASE WHEN l.owner_user_id=0 AND l.outcome='open' THEN 1 ELSE 0 END),0) unassigned,
+				COALESCE(SUM(CASE WHEN l.outcome='won' AND l.closed_at>=%s THEN l.sale_amount ELSE 0 END),0) month_sales_amount,
+				COALESCE(SUM(CASE WHEN l.outcome='open' THEN l.sale_amount ELSE 0 END),0) open_value,
+				COALESCE(SUM(CASE WHEN l.outcome='won' THEN 1 ELSE 0 END),0) won_count,
+				COALESCE(SUM(CASE WHEN l.outcome<>'open' THEN 1 ELSE 0 END),0) closed_count
+				FROM " . Schema::table( 'leads' ) . " l WHERE $scope";
+		$row = $wpdb->get_row( $wpdb->prepare( $sql, array_merge( array( $now, $month_start ), $scope_args ) ), ARRAY_A );
+		$closed = (int) ( $row['closed_count'] ?? 0 );
+		return array(
+			'total' => (int) ( $row['total'] ?? 0 ),
+			'new' => (int) ( $row['new_count'] ?? 0 ),
+			'overdue' => (int) ( $row['overdue'] ?? 0 ),
+			'unassigned' => (int) ( $row['unassigned'] ?? 0 ),
+			'month_sales_amount' => (int) ( $row['month_sales_amount'] ?? 0 ),
+			'open_value' => (int) ( $row['open_value'] ?? 0 ),
+			'conversion_percent' => $closed > 0 ? round( 100 * (int) ( $row['won_count'] ?? 0 ) / $closed, 1 ) : 0,
+		);
+	}
+
 	public static function pipeline_summary(): array {
 		global $wpdb;
+		if ( ! self::can_view_current_user() ) {
+			return ( current_user_can( 'adc_view_reports' ) || current_user_can( 'manage_options' ) ) ? self::aggregate_pipeline_summary() : array( 'total'=>0, 'new'=>0, 'overdue'=>0, 'unassigned'=>0, 'month_sales_amount'=>0, 'open_value'=>0, 'conversion_percent'=>0 );
+		}
 		$base = array();
 		$total = self::count_for_current_user();
 		$base['total'] = $total;
 		$base['new'] = self::count_for_current_user( array( 'stage' => 'new' ) );
 		$base['overdue'] = self::count_for_current_user( array( 'overdue' => true ) );
 		$base['unassigned'] = self::count_for_current_user( array( 'owner' => 0 ) );
-		list( $scope, $args ) = BranchScope::predicate( 'l.branch_id' );
+		list( $scope, $args ) = self::lead_branch_predicate( 'l.branch_id' );
 		self::append_marketing_visibility_scope( $scope, $args );
 		$month_start = gmdate( 'Y-m-01 00:00:00' );
 		$metric_where = ' WHERE ' . $scope; $metric_args = $args; self::append_lifecycle_filters( $metric_where, $metric_args, array() );
@@ -990,10 +1047,10 @@ final class LeadService {
 
 	public static function find_for_current_user( int $lead_id ) {
 		global $wpdb;
-		if ( $lead_id < 1 || ( ! current_user_can( 'adc_view_own_leads' ) && ! current_user_can( 'adc_view_branch_leads' ) && ! current_user_can( 'adc_view_marketing_leads' ) && ! current_user_can( 'manage_options' ) ) ) { return new \WP_Error( 'adc_lead_not_found', __( 'الفرصة غير موجودة أو لا تملك صلاحية الوصول إليها.', 'auto-dealership-core' ), array( 'status'=>404 ) ); }
-		list( $scope, $args ) = BranchScope::predicate( 'l.branch_id' );
+		if ( $lead_id < 1 || ! self::can_view_current_user() ) { return new \WP_Error( 'adc_lead_not_found', __( 'الفرصة غير موجودة أو لا تملك صلاحية الوصول إليها.', 'auto-dealership-core' ), array( 'status'=>404 ) ); }
+		list( $scope, $args ) = self::lead_branch_predicate( 'l.branch_id' );
 		self::append_marketing_visibility_scope( $scope, $args );
-		if ( ! current_user_can( 'adc_view_marketing_leads' ) && ! current_user_can( 'manage_options' ) && ! current_user_can( 'adc_view_branch_leads' ) ) { $scope .= " AND (l.owner_user_id=%d OR (l.owner_user_id=0 AND l.stage='new'))"; $args[] = get_current_user_id(); }
+		if ( ! current_user_can( 'adc_view_marketing_leads' ) && ! current_user_can( 'manage_options' ) && ! current_user_can( 'adc_view_branch_leads' ) ) { $scope .= " AND (l.owner_user_id=%d OR l.created_by=%d OR (l.owner_user_id=0 AND l.stage='new'))"; $args[] = get_current_user_id(); $args[] = get_current_user_id(); }
 		$args[] = $lead_id;
 				$row = $wpdb->get_row( $wpdb->prepare( 'SELECT l.id,l.customer_id,l.branch_id,l.owner_user_id,l.source,CASE WHEN l.owner_user_id=0 AND l.stage="new" THEN "" ELSE l.intake_type END intake_type,CASE WHEN l.owner_user_id=0 AND l.stage="new" THEN "" ELSE l.external_id END external_id,CASE WHEN l.owner_user_id=0 AND l.stage="new" THEN "" ELSE l.utm_source END utm_source,CASE WHEN l.owner_user_id=0 AND l.stage="new" THEN "" ELSE l.utm_medium END utm_medium,CASE WHEN l.owner_user_id=0 AND l.stage="new" THEN "" ELSE l.utm_content END utm_content,CASE WHEN l.owner_user_id=0 AND l.stage="new" THEN "" ELSE l.landing_page END landing_page,CASE WHEN l.owner_user_id=0 AND l.stage="new" THEN "" ELSE l.referrer_url END referrer_url,CASE WHEN l.owner_user_id=0 AND l.stage="new" THEN "" ELSE l.campaign END campaign,CASE WHEN l.owner_user_id=0 AND l.stage="new" THEN "" ELSE l.platform END platform,CASE WHEN l.owner_user_id=0 AND l.stage="new" THEN 0 ELSE l.created_by END created_by,l.referred_at,l.requested_car_id,l.revision,COALESCE((SELECT rv.id FROM ' . Schema::table( 'vehicles' ) . ' rv WHERE l.requested_car_id>0 AND rv.public_post_id>0 AND rv.public_post_id=l.requested_car_id ORDER BY rv.id ASC LIMIT 1),0) requested_vehicle_id,COALESCE((SELECT CONCAT(rv.stock_number," — ",rv.brand," ",rv.model," ",rv.model_year) FROM ' . Schema::table( 'vehicles' ) . ' rv WHERE l.requested_car_id>0 AND rv.public_post_id>0 AND rv.public_post_id=l.requested_car_id ORDER BY rv.id ASC LIMIT 1),"") requested_vehicle_label,COALESCE((SELECT s.vehicle_id FROM ' . Schema::table( 'sales' ) . ' s WHERE s.lead_id=l.id AND s.status NOT IN ("cancelled","rejected","void","returned","paid_sale_returned") ORDER BY s.id DESC LIMIT 1),0) actual_vehicle_id,l.stage,l.next_action_at,l.claimed_at,l.first_contact_at,l.priority,l.created_at,l.updated_at,c.full_name,c.mobile,CASE WHEN l.owner_user_id=0 AND l.stage="new" THEN "" ELSE c.email END email,CASE WHEN l.owner_user_id=0 AND l.stage="new" THEN "" ELSE c.city END city FROM ' . Schema::table( 'leads' ) . ' l INNER JOIN ' . Schema::table( 'customers' ) . ' c ON c.id=l.customer_id WHERE ' . $scope . ' AND l.id=%d', $args ), ARRAY_A );
 		return $row ?: new \WP_Error( 'adc_lead_not_found', __( 'الفرصة غير موجودة أو لا تملك صلاحية الوصول إليها.', 'auto-dealership-core' ), array( 'status'=>404 ) );
@@ -1002,17 +1059,21 @@ final class LeadService {
 	/** Activity content uses the same read scope as the lead list. */
 	public static function activity_history( int $lead_id, int $page = 1, int $per_page = 50 ) {
 		global $wpdb;
-		if ( ! current_user_can( 'adc_view_own_leads' ) && ! current_user_can( 'adc_view_branch_leads' ) && ! current_user_can( 'adc_view_marketing_leads' ) && ! current_user_can( 'manage_options' ) ) {
+		if ( ! self::can_view_current_user() ) {
 			return new \WP_Error( 'adc_forbidden', __( 'لا تملك صلاحية عرض الفرص.', 'auto-dealership-core' ), array( 'status'=>403 ) );
 		}
-		list( $scope, $args ) = BranchScope::predicate( 'l.branch_id' );
+		$lead_access = $wpdb->get_row( $wpdb->prepare( 'SELECT branch_id,owner_user_id,created_by,affiliate_user_id FROM ' . Schema::table( 'leads' ) . ' WHERE id=%d LIMIT 1', $lead_id ), ARRAY_A );
+		if ( ! is_array( $lead_access ) || ! BranchScope::can_view_lead( $lead_access ) ) {
+			return new \WP_Error( 'adc_lead_not_found', __( 'الفرصة غير موجودة أو لا تملك صلاحية الوصول إليها.', 'auto-dealership-core' ), array( 'status'=>404 ) );
+		}
+		list( $scope, $args ) = self::lead_branch_predicate( 'l.branch_id' );
 		self::append_marketing_visibility_scope( $scope, $args );
 		$visible_scope = $scope;
 		$visible_args = $args;
 		if ( ! current_user_can( 'adc_view_marketing_leads' ) && ! current_user_can( 'manage_options' ) && ! current_user_can( 'adc_view_branch_leads' ) ) {
-			$scope .= ' AND l.owner_user_id=%d'; $args[] = get_current_user_id();
-			// Unassigned new leads can be opened, but their history is only for the assigned employee.
-			$visible_scope .= " AND (l.owner_user_id=%d OR (l.owner_user_id=0 AND l.stage='new'))"; $visible_args[] = get_current_user_id();
+			$scope .= ' AND (l.owner_user_id=%d OR l.created_by=%d)'; $args[] = get_current_user_id(); $args[] = get_current_user_id();
+			// Unassigned new leads can be opened, but their history is only for the assigned employee or creator.
+			$visible_scope .= " AND (l.owner_user_id=%d OR l.created_by=%d OR (l.owner_user_id=0 AND l.stage='new'))"; $visible_args[] = get_current_user_id(); $visible_args[] = get_current_user_id();
 		}
 		$args[] = $lead_id;
 		$visible_args[] = $lead_id;
@@ -1395,11 +1456,11 @@ final class LeadService {
 			return new \WP_Error( 'adc_transaction_failed', __( 'تعذر بدء العملية.', 'auto-dealership-core' ), array( 'status' => 500 ) );
 		}
 		$lead_table = Schema::table( 'leads' );
-		$lead = $wpdb->get_row( $wpdb->prepare( "SELECT id,branch_id,owner_user_id,source,created_by FROM $lead_table WHERE id = %d FOR UPDATE", $lead_id ), ARRAY_A );
+		$lead = $wpdb->get_row( $wpdb->prepare( "SELECT id,branch_id,owner_user_id,source,created_by,affiliate_user_id FROM $lead_table WHERE id = %d FOR UPDATE", $lead_id ), ARRAY_A );
 		$created_by = $lead ? (int) ( $lead['created_by'] ?? 0 ) : 0;
 		$created_by_current_user = $lead && get_current_user_id() === $created_by;
 		$created_by_marketing_team = $lead && current_user_can( 'adc_view_marketing_team_leads' ) && $created_by > 0;
-		$can_add_to_marketing_lead = $marketing_activity_only && $lead && ( $created_by_current_user || $created_by_marketing_team ) && BranchScope::allows( (int) $lead['branch_id'] );
+		$can_add_to_marketing_lead = $marketing_activity_only && $lead && ( $created_by_current_user || $created_by_marketing_team || ( BranchScope::is_affiliate_self_viewer() && get_current_user_id() === (int) ( $lead['affiliate_user_id'] ?? 0 ) ) ) && BranchScope::can_view_lead( $lead );
 		if ( ! $lead || ( ! $can_add_to_marketing_lead && ! BranchScope::can_manage_lead( $lead ) ) ) {
 			$wpdb->query( 'ROLLBACK' );
 			return new \WP_Error( 'adc_lead_not_found', __( 'الفرصة غير موجودة أو لا تملك صلاحية الوصول إليها.', 'auto-dealership-core' ), array( 'status' => 404 ) );

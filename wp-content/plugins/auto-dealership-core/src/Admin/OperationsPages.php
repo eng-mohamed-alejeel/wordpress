@@ -305,8 +305,10 @@ final class OperationsPages {
 
 	public static function render_area_reports(): void {
 		if ( ! current_user_can( 'adc_view_reports' ) && ! current_user_can( 'manage_options' ) ) { wp_die( esc_html__( 'لا تملك صلاحية عرض التقارير.', 'auto-dealership-core' ), '', array( 'response'=>403 ) ); }
+		$can_open_crm = LeadService::can_view_current_user();
 		$summary = LeadService::pipeline_summary(); $dir = 'en' === \AutoDealership\Core\Localization::language() ? 'ltr' : 'rtl';
 		echo '<div class="wrap" dir="' . esc_attr( $dir ) . '"><h1>' . esc_html__( 'النظرة العامة للتقارير', 'auto-dealership-core' ) . '</h1><p>' . esc_html__( 'ملخص سريع لأداء CRM الحالي. استخدم التقارير التفصيلية للتحليل حسب الموظف والفرع والمصدر.', 'auto-dealership-core' ) . '</p>';
+		if ( ! $can_open_crm ) { echo '<div class="notice notice-info"><p>' . esc_html__( 'حسابك مخصص للتقارير المجمعة فقط؛ لا تظهر لك بيانات العملاء أو لوحة تشغيل الفرص.', 'auto-dealership-core' ) . '</p></div>'; }
 		\AutoDealership\Admin\ReportView::print_button();
 		echo '<div class="adc-crm-summary">';
 		foreach ( array( 'total'=>'إجمالي الفرص', 'new'=>'فرص جديدة', 'overdue'=>'متابعات متأخرة', 'unassigned'=>'غير مسندة', 'month_sales_amount'=>'مبيعات الشهر', 'conversion_percent'=>'نسبة التحويل', 'open_value'=>'قيمة الفرص المفتوحة' ) as $key => $label ) { $value = in_array( $key, array( 'month_sales_amount', 'open_value' ), true ) ? \AutoDealership\Pricing\Money::display( $summary[$key] ) : ( 'conversion_percent' === $key ? number_format_i18n( $summary[$key], 1 ) . '%' : number_format_i18n( $summary[$key] ) ); echo '<div class="card"><strong>' . esc_html( $value ) . '</strong><br>' . esc_html__( $label, 'auto-dealership-core' ) . '</div>'; }
@@ -316,7 +318,7 @@ final class OperationsPages {
 			$overview_rows[] = array( 'label' => (string) $key, 'value' => (int) ( $summary[ $key ] ?? 0 ) );
 		}
 		\AutoDealership\Admin\ReportView::bar_chart( __( 'مؤشرات CRM الأساسية', 'auto-dealership-core' ), $overview_rows );
-		echo '<section class="card"><h2>' . esc_html__( 'الوصول السريع', 'auto-dealership-core' ) . '</h2><p><a class="button button-primary" href="' . esc_url( admin_url( 'admin.php?page=adc-crm-reports' ) ) . '">' . esc_html__( 'فتح تقارير CRM التفصيلية', 'auto-dealership-core' ) . '</a> <a class="button" href="' . esc_url( admin_url( 'admin.php?page=adc-crm' ) ) . '">' . esc_html__( 'فتح لوحة الفرص', 'auto-dealership-core' ) . '</a></p></section></div>';
+		echo '<section class="card"><h2>' . esc_html__( 'الوصول السريع', 'auto-dealership-core' ) . '</h2><p><a class="button button-primary" href="' . esc_url( admin_url( 'admin.php?page=adc-crm-reports' ) ) . '">' . esc_html__( 'فتح تقارير CRM التفصيلية', 'auto-dealership-core' ) . '</a>' . ( $can_open_crm ? ' <a class="button" href="' . esc_url( admin_url( 'admin.php?page=adc-crm' ) ) . '">' . esc_html__( 'فتح لوحة الفرص', 'auto-dealership-core' ) . '</a>' : '' ) . '</p></section></div>';
 	}
 
 	private static function crm_filter_query_args(): array {

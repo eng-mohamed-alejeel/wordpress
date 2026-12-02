@@ -11,6 +11,7 @@ use AutoDealership\Leads\LeadService;
 use AutoDealership\Leads\LegacyEngagementStore;
 use AutoDealership\Leads\RequestWorkflow;
 use AutoDealership\Leads\CustomerIdentity;
+use AutoDealership\Marketing\AffiliateReferralService;
 use AutoDealership\Privacy\PrivacyTools;
 use AutoDealership\Privacy\RetentionService;
 use AutoDealership\Security\CustomerScope;
@@ -257,6 +258,37 @@ foreach ( array( 'dealership_marketing_staff', 'dealership_marketing_affiliate' 
 	adc_check( is_array( $crm_role_lead ) && in_array( (int) $crm_role_lead['id'], $crm_role_lead_ids, true ) && ! in_array( (int) $crm_marketing_result['id'], $crm_role_lead_ids, true ) && ! current_user_can( 'adc_view_marketing_team_leads' ) && ! current_user_can( 'adc_assign_marketing_leads' ), ucfirst( str_replace( '_', ' ', $crm_role_slug ) ) . ' can create and view own leads without seeing other marketers records or assigning sales.' );
 	adc_check( is_array( $crm_role_lead ) && is_array( LeadService::add_activity( (int) $crm_role_lead['id'], 'note', 'Own lead follow-up.' ) ), ucfirst( str_replace( '_', ' ', $crm_role_slug ) ) . ' can follow up their own lead.' );
 }
+
+// Affiliates are not branch operators: they may have no branch assignment while
+// their links can generate opportunities in any active branch or at intake.
+$crm_cross_branch_affiliate = $make_user( 'crm_affiliate_cross_branch', 'dealership_marketing_affiliate', 0 );
+$crm_affiliate_car = wp_insert_post( array( 'post_type'=>'car', 'post_status'=>'publish', 'post_title'=>'Synthetic affiliate car' ) );
+wp_set_current_user( $crm_cross_branch_affiliate );
+$crm_affiliate_link = AffiliateReferralService::create_link( $crm_cross_branch_affiliate, 'car', (int) $crm_affiliate_car, 'Synthetic affiliate campaign' );
+$_COOKIE['adc_referral_token'] = is_array( $crm_affiliate_link ) ? (string) $crm_affiliate_link['token'] : '';
+$crm_affiliate_referral = LeadService::create_public( array( 'name'=>'Synthetic referred affiliate lead', 'mobile'=>'+966500000980', 'email'=>'affiliate-referral@example.invalid', 'request_kind'=>'contact', 'opportunity_type'=>'general_inquiry' ) );
+$crm_affiliate_referral_row = is_array( $crm_affiliate_referral ) ? $wpdb->get_row( $wpdb->prepare( "SELECT branch_id,created_by,affiliate_user_id,affiliate_link_id,source FROM $crm_leads WHERE id=%d", (int) $crm_affiliate_referral['id'] ), ARRAY_A ) : null;
+$crm_affiliate_visible_ids = array_map( 'intval', array_column( LeadService::list_for_current_user( 1, 100 ), 'id' ) );
+$crm_affiliate_history = is_array( $crm_affiliate_referral ) ? LeadService::activity_history( (int) $crm_affiliate_referral['id'] ) : null;
+adc_check(
+	is_array( $crm_affiliate_link )
+	&& is_array( $crm_affiliate_referral )
+	&& is_array( $crm_affiliate_referral_row )
+	&& 0 === (int) $crm_affiliate_referral_row['branch_id']
+	&& $crm_cross_branch_affiliate === (int) $crm_affiliate_referral_row['created_by']
+	&& $crm_cross_branch_affiliate === (int) $crm_affiliate_referral_row['affiliate_user_id']
+	&& (int) $crm_affiliate_link['id'] === (int) $crm_affiliate_referral_row['affiliate_link_id']
+	&& 'referral' === $crm_affiliate_referral_row['source']
+	&& in_array( (int) $crm_affiliate_referral['id'], $crm_affiliate_visible_ids, true )
+	&& is_array( LeadService::find_for_current_user( (int) $crm_affiliate_referral['id'] ) )
+	&& is_array( $crm_affiliate_history ),
+	'An unassigned affiliate sees its own referral opportunity, details and activity across the branch boundary.'
+);
+adc_check( ! in_array( (int) $crm_role_lead['id'], $crm_affiliate_visible_ids, true ), 'An affiliate cannot see another affiliate account\'s opportunity.' );
+unset( $_COOKIE['adc_referral_token'] );
+$crm_affiliate_context_reflection = new ReflectionClass( AffiliateReferralService::class );
+$crm_affiliate_context_property = $crm_affiliate_context_reflection->getProperty( 'context' );
+$crm_affiliate_context_property->setValue( null, null );
 wp_set_current_user( $admin );
 $crm_after_marketing = $crm_counts();
 $crm_marketing_retry = LeadService::create_marketing( $crm_marketing_input, $crm_marketing_data );
@@ -270,7 +302,8 @@ $crm_admin_user->remove_cap( 'adc_create_marketing_leads' );
 wp_set_current_user( $admin );
 LeadService::assign( $crm_message['id'], $sales_b );
 wp_set_current_user( $sales_a );
-adc_check( $error_is( RequestWorkflow::read( $crm_message['id'] ), 'adc_request_not_found' ) && is_wp_error( LeadService::activity_history( $crm_message['id'] ) ), 'Foreign branch cannot read request or activity history by ID.' );
+$crm_foreign_activity_check = LeadService::activity_history( (int) $crm_marketing_result['id'] );
+adc_check( $error_is( RequestWorkflow::read( $crm_message['id'] ), 'adc_request_not_found' ) && is_wp_error( $crm_foreign_activity_check ), 'Foreign branch cannot read request or activity history by ID.' );
 wp_set_current_user( $sales_b );
 $crm_request = RequestWorkflow::read( $crm_message['id'] );
 adc_check( is_array( $crm_request ) && $crm_request['can_edit'], 'Assigned salesperson can read and edit a linked request.' );
@@ -505,6 +538,14 @@ adc_check( is_array( $crm_sales_direct_result ) && is_array( $crm_sales_direct_r
 adc_check( is_array( $crm_sales_direct_result ) && in_array( (int) $crm_sales_direct_result['id'], array_map( 'intval', array_column( LeadService::list_for_current_user( 1, 100 ), 'id' ) ), true ), 'Sales employee can see the direct opportunity they created.' );
 wp_set_current_user( $sales_a );
 adc_check( is_array( $crm_sales_direct_result ) && $error_is( LeadService::find_for_current_user( (int) $crm_sales_direct_result['id'] ), 'adc_lead_not_found' ) && ! in_array( (int) $crm_sales_direct_result['id'], array_map( 'intval', array_column( LeadService::list_for_current_user( 1, 100 ), 'id' ) ), true ), 'A different sales employee cannot see another employee’s directly owned opportunity.' );
+if ( ! empty( $crm_second_sales ) ) {
+	$wpdb->update( $crm_leads, array( 'owner_user_id'=>(int) $crm_second_sales ), array( 'id'=>(int) $crm_sales_direct_result['id'] ), array( '%d' ), array( '%d' ) );
+	wp_set_current_user( $sales_b );
+	$crm_creator_retained_list = LeadService::list_for_current_user( 1, 100 );
+	$crm_creator_retained_history = LeadService::activity_history( (int) $crm_sales_direct_result['id'] );
+	adc_check( in_array( (int) $crm_sales_direct_result['id'], array_map( 'intval', array_column( $crm_creator_retained_list, 'id' ) ), true ) && is_array( $crm_creator_retained_history ), 'The opportunity creator retains read and follow-up history access after reassignment to another same-branch employee.' );
+	$wpdb->update( $crm_leads, array( 'owner_user_id'=>(int) $sales_b ), array( 'id'=>(int) $crm_sales_direct_result['id'] ), array( '%d' ), array( '%d' ) );
+}
 wp_set_current_user( $admin );
 $crm_filtered_leads = LeadService::list_for_current_user( 1, 20, array( 'priority'=>'urgent', 'branch_id'=>(int) $branch_b['id'], 'owner'=>$crm_claim_owner ) );
 adc_check( 1 === LeadService::count_for_current_user( array( 'priority'=>'urgent', 'branch_id'=>(int) $branch_b['id'], 'owner'=>$crm_claim_owner ) ) && 1 === count( $crm_filtered_leads ) && $crm_claim_lead_id === (int) $crm_filtered_leads[0]['id'], 'CRM list and count apply priority, employee and authorized branch filters consistently.' );
@@ -522,6 +563,15 @@ wp_set_current_user( $admin );
 $crm_global_report = \AutoDealership\Reports\LeadPerformanceReport::summary( $crm_report_from, $crm_report_to );
 adc_check( is_array( $crm_global_report ) && array_key_exists( 'avg_first_contact_seconds', $crm_global_report['totals'] ) && isset( $crm_global_report['pipeline'], $crm_global_report['transitions'] ) && array_filter( $crm_global_report['transitions'], static fn( $row ) => 'assigned' === $row['from_stage'] && 'contacted' === $row['to_stage'] && null !== $row['avg_duration_seconds'] && is_numeric( $row['destination_share_percent'] ) && $row['destination_share_percent'] > 0 && $row['transition_rate_percent'] === $row['destination_share_percent'] ) && array_filter( $crm_global_report['branches'], static fn( $row ) => (int) $row['branch_id'] === (int) $branch_b['id'] ) && ! isset( $crm_global_report['employees'] ) && ! array_filter( array_merge( $crm_global_report['pipeline'], $crm_global_report['transitions'] ), static fn( $row ) => array_key_exists( 'owner_user_id', $row ) ), 'CRM report preserves aggregate transition shares and timings without exposing employee identity.' );
 adc_check( $error_is( \AutoDealership\Reports\LeadPerformanceReport::summary( $crm_report_from, gmdate( 'Y-m-d', time() + 400 * DAY_IN_SECONDS ) ), 'adc_lead_report_dates' ), 'CRM performance report rejects invalid or excessive date ranges.' );
+$crm_report_auditor = $make_user( 'crm_aggregate_auditor_b', 'dealership_auditor', (int) $branch_b['id'] );
+wp_set_current_user( $crm_report_auditor );
+$crm_auditor_summary = LeadService::pipeline_summary();
+$crm_auditor_leads = LeadService::list_for_current_user( 1, 100 );
+ob_start();
+\AutoDealership\Admin\OperationsPages::render_area_reports();
+$crm_auditor_report_html = ob_get_clean();
+adc_check( (int) ( $crm_auditor_summary['total'] ?? 0 ) > 0 && array() === $crm_auditor_leads && str_contains( $crm_auditor_report_html, 'حسابك مخصص للتقارير المجمعة فقط' ) && ! str_contains( $crm_auditor_report_html, 'page=adc-crm"' ), 'Report-only roles receive branch-scoped aggregate CRM metrics without opportunity records or a CRM board link.' );
+wp_set_current_user( $admin );
 $crm_previous_timezone = get_option( 'timezone_string' );
 update_option( 'timezone_string', 'Asia/Riyadh' );
 $crm_timezone_day = current_time( 'Y-m-d' );
