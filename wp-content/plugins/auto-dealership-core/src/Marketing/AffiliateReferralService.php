@@ -19,7 +19,7 @@ final class AffiliateReferralService {
 	}
 
 	private static function can_manage(): bool {
-		return current_user_can( 'adc_create_marketing_leads' ) || current_user_can( 'adc_manage_affiliate_links' ) || current_user_can( 'adc_manage_affiliate_commissions' ) || current_user_can( 'manage_options' );
+		return current_user_can( 'adc_manage_affiliate_links' ) || current_user_can( 'adc_manage_affiliate_commissions' ) || current_user_can( 'manage_options' );
 	}
 
 	/** Only managers can create links for other affiliate accounts or view all links. */
@@ -182,7 +182,59 @@ final class AffiliateReferralService {
 		if ( ! $affiliate_user_id ) { $affiliate_user_id = self::can_manage_all() ? 0 : get_current_user_id(); }
 		$where = $affiliate_user_id ? ' WHERE affiliate_user_id=%d' : '';
 		$args = $affiliate_user_id ? array( $affiliate_user_id ) : array();
-		return $wpdb->get_results( $wpdb->prepare( 'SELECT * FROM ' . Schema::table( 'affiliate_links' ) . $where . ' ORDER BY id DESC LIMIT 200', $args ), ARRAY_A ) ?: array();
+		$links = Schema::table( 'affiliate_links' );
+		$clicks = Schema::table( 'affiliate_clicks' );
+		$leads = Schema::table( 'leads' );
+		return $wpdb->get_results( $wpdb->prepare( "SELECT l.*,(SELECT COUNT(*) FROM $clicks c WHERE c.link_id=l.id) click_count,(SELECT COUNT(*) FROM $leads x WHERE x.affiliate_link_id=l.id) lead_count FROM $links l$where ORDER BY l.id DESC LIMIT 200", $args ), ARRAY_A ) ?: array();
+	}
+
+	/** Scoped dashboard metrics for the affiliate link workspace. */
+	public static function dashboard_snapshot( int $affiliate_user_id = 0 ): array {
+		global $wpdb;
+		if ( ! self::can_manage() ) { return array(); }
+		if ( ! $affiliate_user_id && ! self::can_manage_all() ) { $affiliate_user_id = get_current_user_id(); }
+		$condition = $affiliate_user_id > 0 ? ' WHERE affiliate_user_id=%d' : '';
+		$args = $affiliate_user_id > 0 ? array( $affiliate_user_id ) : array();
+		$links = Schema::table( 'affiliate_links' );
+		$clicks = Schema::table( 'affiliate_clicks' );
+		$leads = Schema::table( 'leads' );
+		$commissions = Schema::table( 'affiliate_commissions' );
+		$link_sql = "SELECT COUNT(*) links,COALESCE(SUM(active),0) active_links FROM $links$condition";
+		$link_stats = $wpdb->get_row( $args ? $wpdb->prepare( $link_sql, $args ) : $link_sql, ARRAY_A );
+		$clicks_sql = "SELECT COUNT(*) FROM $clicks c INNER JOIN $links l2 ON l2.id=c.link_id" . ( $affiliate_user_id > 0 ? ' WHERE l2.affiliate_user_id=%d' : '' );
+		$click_count = (int) $wpdb->get_var( $affiliate_user_id > 0 ? $wpdb->prepare( $clicks_sql, $affiliate_user_id ) : $clicks_sql );
+		$lead_condition = $affiliate_user_id > 0 ? ' WHERE affiliate_user_id=%d' : '';
+		$lead_sql = "SELECT COUNT(*) leads,COALESCE(SUM(outcome='open'),0) open_leads,COALESCE(SUM(stage='won'),0) won_leads,COALESCE(SUM(stage='lost'),0) lost_leads FROM $leads$lead_condition";
+		$lead_stats = $wpdb->get_row( $args ? $wpdb->prepare( $lead_sql, $args ) : $lead_sql, ARRAY_A );
+		$commission_sql = "SELECT COALESCE(SUM(amount),0) total_amount,COALESCE(SUM(status IN ('pending_review','approved')),0) pending_amount,COALESCE(SUM(status='paid'),0) paid_count FROM $commissions$condition";
+		$commission_stats = $wpdb->get_row( $args ? $wpdb->prepare( $commission_sql, $args ) : $commission_sql, ARRAY_A );
+		return array(
+			'links'=>(int) ( $link_stats['links'] ?? 0 ),
+			'active_links'=>(int) ( $link_stats['active_links'] ?? 0 ),
+			'clicks'=>$click_count,
+			'leads'=>(int) ( $lead_stats['leads'] ?? 0 ),
+			'open_leads'=>(int) ( $lead_stats['open_leads'] ?? 0 ),
+			'won_leads'=>(int) ( $lead_stats['won_leads'] ?? 0 ),
+			'lost_leads'=>(int) ( $lead_stats['lost_leads'] ?? 0 ),
+			'commission_amount'=>(int) ( $commission_stats['total_amount'] ?? 0 ),
+			// This metric is an amount, not a row count. Keep the old key as a
+			// compatibility alias because third-party dashboards may already use it.
+			'pending_commission_amount'=>(int) ( $commission_stats['pending_amount'] ?? 0 ),
+			'pending_commission_count'=>(int) ( $commission_stats['pending_amount'] ?? 0 ),
+			'paid_commission_count'=>(int) ( $commission_stats['paid_count'] ?? 0 ),
+		);
+	}
+
+	/** Returns referred leads for the current affiliate or an authorized manager. */
+	public static function leads_for_user( int $affiliate_user_id = 0, int $limit = 100 ): array {
+		global $wpdb;
+		if ( ! self::can_manage() ) { return array(); }
+		if ( ! $affiliate_user_id && ! self::can_manage_all() ) { $affiliate_user_id = get_current_user_id(); }
+		$limit = min( 200, max( 1, $limit ) );
+		$where = $affiliate_user_id > 0 ? ' WHERE l.affiliate_user_id=%d' : '';
+		$args = $affiliate_user_id > 0 ? array( $affiliate_user_id, $limit ) : array( $limit );
+		$sql = 'SELECT l.id,l.affiliate_user_id,l.source,l.intake_type,l.requested_car_id,l.stage,l.outcome,l.created_at,c.full_name FROM ' . Schema::table( 'leads' ) . ' l INNER JOIN ' . Schema::table( 'customers' ) . ' c ON c.id=l.customer_id' . $where . ' ORDER BY l.created_at DESC,l.id DESC LIMIT %d';
+		return $wpdb->get_results( $wpdb->prepare( $sql, $args ), ARRAY_A ) ?: array();
 	}
 
 	public static function attach_lead( int $lead_id, int $requested_car_id = 0 ): bool {

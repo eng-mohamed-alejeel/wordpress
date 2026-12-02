@@ -266,6 +266,9 @@ final class Navigation {
 		}
 		if ( current_user_can( 'adc_view_workspace' ) ) {
 			add_menu_page( __( 'مساحة العمل', 'auto-dealership-core' ), __( 'مساحة العمل', 'auto-dealership-core' ), 'adc_view_workspace', 'adc-workspace', array( WorkspacePage::class, 'render' ), 'dashicons-dashboard', 56 );
+			// Keep the top-level link canonical after the menu is rebuilt. Without a
+			// matching first submenu WordPress points the parent at the first child.
+			add_submenu_page( 'adc-workspace', __( 'مساحة العمل', 'auto-dealership-core' ), __( 'مساحة العمل', 'auto-dealership-core' ), 'adc_view_workspace', 'adc-workspace', array( WorkspacePage::class, 'render' ) );
 		}
 		foreach ( $groups as $index => $group ) {
 			$items = array_filter( $group['items'], array( self::class, 'allowed' ) );

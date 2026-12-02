@@ -48,6 +48,7 @@ adc_check( $crm_commission_page_allowed( $effective_role_accounts['dealership_ma
 wp_set_current_user( $crm_navigation_previous_user );
 adc_check( in_array( 'adc_assign_marketing_leads', Capabilities::assignable_capabilities(), true ), 'Dedicated assignment is available in explicit role and user grants.' );
 adc_check( isset( UserPermissions::catalog()['adc_assign_marketing_leads'] ), 'Dedicated assignment appears in the existing permission editor catalog.' );
+adc_check( in_array( 'adc_create_own_sales_leads', $crm_role_matrix['dealership_sales'], true ) && isset( UserPermissions::catalog()['adc_create_own_sales_leads'] ), 'Sales employees receive the dedicated direct-intake capability without gaining broader lead-management permissions.' );
 $crm_assignable_caps = Capabilities::assignable_capabilities();
 $crm_permission_catalog = array_keys( UserPermissions::catalog() );
 sort( $crm_assignable_caps ); sort( $crm_permission_catalog );
@@ -264,7 +265,9 @@ $crm_before_marketing_failure = $crm_counts();
 $crm_failed_marketing = $with_sql_failure( static fn( $query ) => str_starts_with( $query, "INSERT INTO `$audit`" ), static fn() => LeadService::create_marketing( array_replace( $crm_marketing_input, array( 'mobile'=>'+966500000975', 'idempotency_key'=>wp_generate_uuid4() ) ), $crm_marketing_data ) );
 adc_check( is_wp_error( $crm_failed_marketing ) && $crm_before_marketing_failure === $crm_counts(), 'Marketing lead creation rolls back all records if its audit event cannot be saved.' );
 adc_check( $error_is( LeadService::create_marketing( array_replace( $crm_marketing_input, array( 'mobile'=>'+966500000974', 'idempotency_key'=>wp_generate_uuid4() ) ), array_replace( $crm_marketing_data, array( 'staff_id'=>$sales_a ) ) ), 'adc_invalid_marketing_assignment' ), 'Marketing intake rejects staff assigned to a different branch without creating records.' );
+
 $crm_admin_user->remove_cap( 'adc_create_marketing_leads' );
+wp_set_current_user( $admin );
 LeadService::assign( $crm_message['id'], $sales_b );
 wp_set_current_user( $sales_a );
 adc_check( $error_is( RequestWorkflow::read( $crm_message['id'] ), 'adc_request_not_found' ) && is_wp_error( LeadService::activity_history( $crm_message['id'] ) ), 'Foreign branch cannot read request or activity history by ID.' );
@@ -481,6 +484,28 @@ if ( count( $crm_rr_staff ) > 1 ) {
 	$crm_parallel_detail = $crm_parallel_success ? '' : ' ' . wp_json_encode( array( 'results'=>$crm_parallel_rr, 'owners'=>$crm_parallel_owners, 'staff'=>$crm_rr_staff ) );
 	adc_check( $crm_parallel_success, 'Concurrent distinct enquiries serialize on the branch and advance the round-robin cursor exactly once each.' . $crm_parallel_detail );
 }
+
+// Sales employees can create a direct opportunity, which is immediately owned by the creator.
+$crm_sales_direct_input = array(
+	'name'=>'Direct sales opportunity',
+	'mobile'=>'+966500009981',
+	'email'=>'direct-sales@example.invalid',
+	'city'=>'Riyadh',
+	'branch_id'=>(int) $branch_b['id'],
+	'source'=>'whatsapp',
+	'opportunity_type'=>'general_inquiry',
+	'consent_marketing'=>true,
+	'notes'=>'Created from a social conversation.',
+	'idempotency_key'=>wp_generate_uuid4(),
+);
+wp_set_current_user( $sales_b );
+$crm_sales_direct_result = LeadService::create_sales( $crm_sales_direct_input );
+$crm_sales_direct_row = is_array( $crm_sales_direct_result ) ? $wpdb->get_row( $wpdb->prepare( "SELECT owner_user_id,created_by,branch_id,source,intake_type,stage FROM $crm_leads WHERE id=%d", (int) $crm_sales_direct_result['id'] ), ARRAY_A ) : null;
+adc_check( is_array( $crm_sales_direct_result ) && is_array( $crm_sales_direct_row ) && (int) $sales_b === (int) $crm_sales_direct_row['owner_user_id'] && (int) $sales_b === (int) $crm_sales_direct_row['created_by'] && (int) $branch_b['id'] === (int) $crm_sales_direct_row['branch_id'] && 'whatsapp' === $crm_sales_direct_row['source'] && 'sales_manual' === $crm_sales_direct_row['intake_type'] && 'assigned' === $crm_sales_direct_row['stage'], 'Direct sales intake assigns the opportunity to its creator and records its source and intake type.' );
+adc_check( is_array( $crm_sales_direct_result ) && in_array( (int) $crm_sales_direct_result['id'], array_map( 'intval', array_column( LeadService::list_for_current_user( 1, 100 ), 'id' ) ), true ), 'Sales employee can see the direct opportunity they created.' );
+wp_set_current_user( $sales_a );
+adc_check( is_array( $crm_sales_direct_result ) && $error_is( LeadService::find_for_current_user( (int) $crm_sales_direct_result['id'] ), 'adc_lead_not_found' ) && ! in_array( (int) $crm_sales_direct_result['id'], array_map( 'intval', array_column( LeadService::list_for_current_user( 1, 100 ), 'id' ) ), true ), 'A different sales employee cannot see another employee’s directly owned opportunity.' );
+wp_set_current_user( $admin );
 $crm_filtered_leads = LeadService::list_for_current_user( 1, 20, array( 'priority'=>'urgent', 'branch_id'=>(int) $branch_b['id'], 'owner'=>$crm_claim_owner ) );
 adc_check( 1 === LeadService::count_for_current_user( array( 'priority'=>'urgent', 'branch_id'=>(int) $branch_b['id'], 'owner'=>$crm_claim_owner ) ) && 1 === count( $crm_filtered_leads ) && $crm_claim_lead_id === (int) $crm_filtered_leads[0]['id'], 'CRM list and count apply priority, employee and authorized branch filters consistently.' );
 wp_set_current_user( $manager_a );
@@ -581,7 +606,7 @@ ob_start();
 \AutoDealership\Admin\OperationsPages::render_leads();
 $crm_list_html = ob_get_clean();
 $_GET = $crm_crm_previous_get;
-adc_check( 1 === substr_count( $crm_list_html, 'name="idempotency_key"' ) && ! str_contains( $crm_list_html, 'class="card adc-marketing-intake"' ) && str_contains( $crm_list_html, 'data-crm-board-status' ) && str_contains( $crm_list_html, 'data-lead-card' ) && ! str_contains( $crm_list_html, 'data-lead-stage-form' ) && str_contains( $crm_list_html, 'name="campaign" value="Autumn campaign"' ), 'CRM intake is rendered once and the board offers drag-and-drop stage changes without a stage selector while retaining marketing filters.' );
+adc_check( 2 === substr_count( $crm_list_html, 'name="idempotency_key"' ) && str_contains( $crm_list_html, 'class="card adc-sales-intake"' ) && ! str_contains( $crm_list_html, 'class="card adc-marketing-intake"' ) && str_contains( $crm_list_html, 'data-crm-board-status' ) && str_contains( $crm_list_html, 'data-lead-card' ) && ! str_contains( $crm_list_html, 'data-lead-stage-form' ) && str_contains( $crm_list_html, 'name="campaign" value="Autumn campaign"' ), 'CRM intake forms render once per permitted intake type and the board offers drag-and-drop stage changes without a stage selector while retaining marketing filters.' );
 adc_check(
 	str_contains( $crm_list_html, '<form method="post"' ) && str_contains( $crm_list_html, 'name="action" value="adc_export_leads"' )
 	&& str_contains( $crm_list_html, 'name="campaign" value="Autumn campaign"' )

@@ -22,6 +22,7 @@ final class OperationsPages {
 		add_action( 'wp_ajax_adc_first_contact_ajax', array( self::class, 'first_contact_ajax' ) );
 		add_action( 'admin_post_adc_export_leads', array( self::class, 'export_leads' ) );
 		add_action( 'admin_post_adc_create_marketing_lead', array( self::class, 'create_marketing_lead' ) );
+		add_action( 'admin_post_adc_create_sales_lead', array( self::class, 'create_sales_lead' ) );
 		add_action( 'admin_enqueue_scripts', static function(): void { if ( 'adc-crm' === ( $_GET['page'] ?? '' ) ) { wp_enqueue_style( 'adc-crm-admin', plugins_url( 'assets/css/crm-admin.css', ADC_FILE ), array( 'adc-admin' ), ADC_VERSION . '.' . (int) @filemtime( dirname( ADC_FILE ) . '/assets/css/crm-admin.css' ) ); wp_enqueue_script( 'adc-crm-board', plugins_url( 'assets/js/crm-board.js', ADC_FILE ), array(), ADC_VERSION . '.' . (int) @filemtime( dirname( ADC_FILE ) . '/assets/js/crm-board.js' ), true ); wp_localize_script( 'adc-crm-board', 'adcCrmBoard', array( 'ajaxUrl'=>admin_url( 'admin-ajax.php' ), 'nonce'=>wp_create_nonce( 'adc_crm_board' ), 'currencyLabel'=>\AutoDealership\Core\CurrencySettings::display_unit(), 'cancelLabel'=>__( 'إلغاء', 'auto-dealership-core' ), 'keyboardStageLabel'=>__( 'اختر المرحلة المسموحة لنقل الفرصة', 'auto-dealership-core' ), 'keyboardContinueLabel'=>__( 'متابعة النقل', 'auto-dealership-core' ), 'transitionNoteLabel'=>__( 'أكد نقل الفرصة إلى «%s» وأضف ملاحظة عند الحاجة:', 'auto-dealership-core' ), 'stageLabels'=>LeadService::stage_labels(), 'transitionForms'=>LeadService::transition_forms(), 'closureReasonOptions'=>LeadService::closure_reason_options(), 'policy'=>LeadService::transition_policy() ) ); } } );
 		add_action( 'admin_print_scripts', static function(): void { if ( 'adc-crm' !== ( $_GET['page'] ?? '' ) ) { return; } wp_add_inline_script( 'adc-crm-board', 'window.adcCrmBoard=Object.assign(window.adcCrmBoard||{},' . wp_json_encode( array( 'claimTitle'=>__( 'استلام الفرصة', 'auto-dealership-core' ), 'claimDescription'=>__( 'سيتم إسناد هذه الفرصة إلى حسابك ونقلها إلى مرحلة «مسندة». هل تريد المتابعة؟', 'auto-dealership-core' ), 'noAssignmentStaffLabel'=>__( 'لا يوجد موظف مبيعات نشط متاح لإسناد الفرصة حاليًا.', 'auto-dealership-core' ) ), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES ) . ');', 'before' ); } );
 		add_action('admin_post_adc_inventory_map',array(InventoryWorkspacePage::class,'submit_mapping'));
@@ -174,7 +175,7 @@ final class OperationsPages {
 		}
 		?>
 		<div class="wrap" dir="<?php echo 'en' === \AutoDealership\Core\Localization::language() ? 'ltr' : 'rtl'; ?>"><?php $in_modal = ! empty( $_GET['adc_modal'] ) && absint( $_GET['lead_id'] ?? 0 ); ?><?php if ( ! $in_modal ) : ?><h1><?php esc_html_e( 'فرص العملاء CRM', 'auto-dealership-core' ); ?></h1><?php endif; ?><?php self::notice(); ?>
-			<?php if ( ! $in_modal ) { self::render_marketing_intake_v3(); } ?>
+			<?php if ( ! $in_modal ) { self::render_marketing_intake_v3(); self::render_sales_intake(); } ?>
 			<?php if ( ! $in_modal ) { self::render_marketing_filters(); } ?>
 			<?php if ( ! $in_modal ) : ?>
 			<div class="adc-crm-summary"><div class="card"><strong><?php echo esc_html( number_format_i18n( $summary['total'] ) ); ?></strong><br><?php esc_html_e( 'إجمالي الفرص', 'auto-dealership-core' ); ?></div><div class="card"><strong><?php echo esc_html( number_format_i18n( $summary['new'] ) ); ?></strong><br><?php esc_html_e( 'فرص جديدة', 'auto-dealership-core' ); ?></div><div class="card"><strong><?php echo esc_html( number_format_i18n( $summary['overdue'] ) ); ?></strong><br><?php esc_html_e( 'متابعات متأخرة', 'auto-dealership-core' ); ?></div><div class="card"><strong><?php echo esc_html( number_format_i18n( $summary['unassigned'] ) ); ?></strong><br><?php esc_html_e( 'غير مسندة', 'auto-dealership-core' ); ?></div><div class="card"><strong><?php echo esc_html( \AutoDealership\Pricing\Money::display( $summary['month_sales_amount'] ) ); ?></strong><br><?php esc_html_e( 'مبيعات الشهر', 'auto-dealership-core' ); ?></div><div class="card"><strong><?php echo esc_html( number_format_i18n( $summary['conversion_percent'], 1 ) ); ?>%</strong><br><?php esc_html_e( 'نسبة التحويل', 'auto-dealership-core' ); ?></div><div class="card"><strong><?php echo esc_html( \AutoDealership\Pricing\Money::display( $summary['open_value'] ) ); ?></strong><br><?php esc_html_e( 'قيمة الفرص المفتوحة', 'auto-dealership-core' ); ?></div></div>
@@ -369,6 +370,25 @@ final class OperationsPages {
 		foreach ( get_users( array( 'role'=>'dealership_sales', 'number'=>-1, 'fields'=>array( 'ID','display_name' ) ) ) as $staff ) { $staff_branch = BranchScope::assigned_branch( (int) $staff->ID ); if ( ! BranchScope::allows( $staff_branch ) ) { continue; } echo '<option data-branch="' . absint( $staff_branch ) . '" value="' . absint( $staff->ID ) . '">' . esc_html( $staff->display_name ) . '</option>'; }
 		echo '</select></label></p><p><label>' . esc_html__( 'رابط الإعلان', 'auto-dealership-core' ) . ' <input type="url" name="ad_url"></label> <label>' . esc_html__( 'ملاحظات', 'auto-dealership-core' ) . ' <textarea name="notes" rows="2"></textarea></label></p><p><label><input type="checkbox" name="consent_marketing" value="1" required> ' . esc_html__( 'تم الحصول على موافقة العميل للتواصل', 'auto-dealership-core' ) . '</label></p><button class="button button-primary">' . esc_html__( 'إنشاء الفرصة', 'auto-dealership-core' ) . '</button></form></details>';
 		echo "<script>(function(){var b=document.querySelector('.adc-marketing-intake-v2 select[name=branch_id]'),s=document.querySelector('.adc-marketing-intake-v2 select[name=staff_id]');if(!b||!s)return;function f(){var branch=b.value||b.options[0].dataset.branch||'0';Array.prototype.forEach.call(s.options,function(o){if(!o.value)return;o.hidden=o.dataset.branch!==branch;});if(s.selectedOptions[0]&&s.selectedOptions[0].hidden)s.value='0';}b.addEventListener('change',f);f();})();</script>";
+	}
+
+	private static function render_sales_intake(): void {
+		if ( ! current_user_can( 'adc_create_own_sales_leads' ) && ! current_user_can( 'manage_options' ) ) { return; }
+		$branches = array_values( array_filter( BranchService::public_list(), static fn( array $branch ): bool => current_user_can( 'manage_options' ) ? true : BranchScope::allows( (int) $branch['id'] ) ) );
+		$default_branch = current_user_can( 'manage_options' ) ? (int) ( $branches[0]['id'] ?? 0 ) : (int) BranchScope::assigned_branch();
+		$vehicle_options = '<option value="">' . esc_html__( 'لا توجد سيارة محددة / استفسار عام', 'auto-dealership-core' ) . '</option>';
+		foreach ( $branches as $branch ) {
+			foreach ( LeadService::public_inventory_options( (int) $branch['id'] ) as $vehicle ) {
+				$vehicle_options .= '<option value="' . absint( $vehicle['public_post_id'] ) . '" data-branch="' . absint( $branch['id'] ) . '">' . esc_html( $vehicle['stock_number'] . ' — ' . $vehicle['brand'] . ' ' . $vehicle['model'] . ' (' . $vehicle['model_year'] . ')' ) . '</option>';
+			}
+		}
+		echo '<details class="card adc-sales-intake"><summary>' . esc_html__( 'إضافة فرصة مبيعات مباشرة', 'auto-dealership-core' ) . '</summary><p class="description">' . esc_html__( 'ستُسند الفرصة تلقائيًا إلى حسابك ولن تظهر لموظفي المبيعات الآخرين.', 'auto-dealership-core' ) . '</p><form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '"><input type="hidden" name="action" value="adc_create_sales_lead"><input type="hidden" name="idempotency_key" value="' . esc_attr( wp_generate_uuid4() ) . '">';
+		wp_nonce_field( 'adc_create_sales_lead' );
+		echo '<p><label>' . esc_html__( 'اسم العميل', 'auto-dealership-core' ) . ' <input name="name" required maxlength="120"></label> <label>' . esc_html__( 'الجوال', 'auto-dealership-core' ) . ' <input name="mobile" required></label> <label>' . esc_html__( 'البريد', 'auto-dealership-core' ) . ' <input type="email" name="email"></label> <label>' . esc_html__( 'المدينة', 'auto-dealership-core' ) . ' <input name="city"></label></p>';
+		echo '<p><label>' . esc_html__( 'مصدر العميل', 'auto-dealership-core' ) . ' <select name="source" required><option value="instagram">Instagram</option><option value="tiktok">TikTok</option><option value="snapchat">Snapchat</option><option value="whatsapp">WhatsApp</option><option value="phone">' . esc_html__( 'هاتف', 'auto-dealership-core' ) . '</option><option value="walk_in">' . esc_html__( 'زيارة مباشرة', 'auto-dealership-core' ) . '</option><option value="referral">' . esc_html__( 'إحالة شخصية', 'auto-dealership-core' ) . '</option><option value="other">' . esc_html__( 'أخرى', 'auto-dealership-core' ) . '</option></select></label> <label>' . esc_html__( 'نوع الفرصة', 'auto-dealership-core' ) . ' <select name="opportunity_type" required><option value="general_inquiry">' . esc_html__( 'استفسار عام', 'auto-dealership-core' ) . '</option><option value="sales_opportunity">' . esc_html__( 'فرصة بيع مرتبطة بسيارة', 'auto-dealership-core' ) . '</option></select></label>';
+		if ( current_user_can( 'manage_options' ) || count( $branches ) > 1 ) { echo '<label>' . esc_html__( 'الفرع', 'auto-dealership-core' ) . ' <select name="branch_id" required>'; foreach ( $branches as $branch ) { echo '<option value="' . absint( $branch['id'] ) . '"' . selected( (int) $branch['id'], $default_branch, false ) . '>' . esc_html( $branch['name'] ) . '</option>'; } echo '</select></label>'; } else { echo '<input type="hidden" name="branch_id" value="' . absint( $default_branch ) . '"><span class="description">' . esc_html__( 'الفرع المرتبط بحسابك', 'auto-dealership-core' ) . '</span>'; }
+		echo '</p><p><label>' . esc_html__( 'السيارة', 'auto-dealership-core' ) . ' <select name="car_id">' . $vehicle_options . '</select></label> <label>' . esc_html__( 'ملاحظات', 'auto-dealership-core' ) . ' <textarea name="notes" rows="2" maxlength="4000"></textarea></label></p><p><label><input type="checkbox" name="consent_marketing" value="1" required> ' . esc_html__( 'وافق العميل على تواصل فريق المبيعات معه', 'auto-dealership-core' ) . '</label></p><button class="button button-primary">' . esc_html__( 'إنشاء وإسناد الفرصة لي', 'auto-dealership-core' ) . '</button></form></details>';
+		echo '<script>(function(){var b=document.querySelector(".adc-sales-intake select[name=branch_id]"),c=document.querySelector(".adc-sales-intake select[name=car_id]"),t=document.querySelector(".adc-sales-intake select[name=opportunity_type]");if(!c)return;function f(){var branch=b?b.value:"' . absint( $default_branch ) . '";Array.prototype.forEach.call(c.options,function(o){if(!o.value)return;o.hidden=!!o.dataset.branch&&o.dataset.branch!==branch;});if(c.selectedOptions[0]&&c.selectedOptions[0].hidden)c.value="";}if(b)b.addEventListener("change",f);if(t)t.addEventListener("change",function(){c.required="sales_opportunity"===t.value;});f();})();</script>';
 	}
 
 	private static function render_marketing_intake_v2(): void {
@@ -882,6 +902,25 @@ final class OperationsPages {
 				'staff_id'=>absint( $_POST['staff_id'] ?? 0 ),
 			)
 		);
+		self::redirect( 'adc-crm', $result );
+	}
+
+	public static function create_sales_lead(): void {
+		if ( ! current_user_can( 'adc_create_own_sales_leads' ) && ! current_user_can( 'manage_options' ) ) { wp_die( esc_html__( 'لا تملك صلاحية إنشاء فرص مبيعات مباشرة.', 'auto-dealership-core' ), '', array( 'response'=>403 ) ); }
+		check_admin_referer( 'adc_create_sales_lead' );
+		$result = LeadService::create_sales( array(
+			'name'=>sanitize_text_field( wp_unslash( $_POST['name'] ?? '' ) ),
+			'mobile'=>sanitize_text_field( wp_unslash( $_POST['mobile'] ?? '' ) ),
+			'email'=>sanitize_email( wp_unslash( $_POST['email'] ?? '' ) ),
+			'city'=>sanitize_text_field( wp_unslash( $_POST['city'] ?? '' ) ),
+			'branch_id'=>absint( $_POST['branch_id'] ?? 0 ),
+			'car_id'=>absint( $_POST['car_id'] ?? 0 ),
+			'source'=>sanitize_key( wp_unslash( $_POST['source'] ?? 'other' ) ),
+			'opportunity_type'=>sanitize_key( wp_unslash( $_POST['opportunity_type'] ?? 'general_inquiry' ) ),
+			'notes'=>sanitize_textarea_field( wp_unslash( $_POST['notes'] ?? '' ) ),
+			'consent_marketing'=>! empty( $_POST['consent_marketing'] ),
+			'idempotency_key'=>sanitize_text_field( wp_unslash( $_POST['idempotency_key'] ?? '' ) ),
+		) );
 		self::redirect( 'adc-crm', $result );
 	}
 

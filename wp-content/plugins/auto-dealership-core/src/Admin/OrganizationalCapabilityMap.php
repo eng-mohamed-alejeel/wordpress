@@ -11,7 +11,7 @@ final class OrganizationalCapabilityMap {
 		'customer_relationships'=>array(
 			'label'=>'Customer relationships',
 			'purpose'=>'Customer records, conversations, quotations, and reservations.',
-			'capabilities'=>array( 'adc_view_own_leads', 'adc_manage_own_leads', 'adc_view_branch_leads', 'adc_manage_branch_leads', 'adc_view_conversations', 'adc_reply_conversations', 'adc_assign_conversations', 'adc_create_quotes', 'adc_request_discounts', 'adc_create_reservations' ),
+			'capabilities'=>array( 'adc_view_own_leads', 'adc_manage_own_leads', 'adc_create_own_sales_leads', 'adc_view_branch_leads', 'adc_manage_branch_leads', 'adc_view_conversations', 'adc_reply_conversations', 'adc_assign_conversations', 'adc_create_quotes', 'adc_request_discounts', 'adc_create_reservations' ),
 		),
 		'finance_operations'=>array(
 			'label'=>'Finance operations',

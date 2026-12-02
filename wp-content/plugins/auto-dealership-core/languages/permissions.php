@@ -17,6 +17,7 @@ return array(
 	'adc_view_workspace' => array( 'Workspace', 'Access workspace' ),
 	'adc_view_own_leads' => array( 'Leads and sales', 'View own leads' ),
 	'adc_manage_own_leads' => array( 'Leads and sales', 'Manage own leads' ),
+	'adc_create_own_sales_leads' => array( 'Leads and sales', 'Create and own direct sales leads' ),
 	'adc_view_branch_leads' => array( 'Leads and sales', 'View assigned branch leads' ),
 	'adc_manage_branch_leads' => array( 'Leads and sales', 'Manage assigned branch leads' ),
 	'adc_export_crm_leads' => array( 'Leads and sales', 'Export CRM lead data (contains personal information)' ),
