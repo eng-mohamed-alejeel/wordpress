@@ -27,7 +27,7 @@ final class OperationalReport {
 				'branch' => 'v.branch_id', 'dates' => false,
 			),
 			'leads' => array(
-				'sql' => 'SELECT l.branch_id,b.name branch_name,l.stage status,COUNT(*) total,0 amount FROM ' . Schema::table( 'leads' ) . ' l LEFT JOIN ' . Schema::table( 'branches' ) . ' b ON b.id=l.branch_id WHERE %s AND l.created_at>=%s AND l.created_at<%s GROUP BY l.branch_id,b.name,l.stage ORDER BY l.branch_id,l.stage',
+				'sql' => 'SELECT l.branch_id,b.name branch_name,l.stage status,COUNT(*) total,0 amount FROM ' . Schema::table( 'leads' ) . ' l LEFT JOIN ' . Schema::table( 'branches' ) . ' b ON b.id=l.branch_id WHERE %s AND l.work_type=\'sales_opportunity\' AND l.created_at>=%s AND l.created_at<%s GROUP BY l.branch_id,b.name,l.stage ORDER BY l.branch_id,l.stage',
 				'branch' => 'l.branch_id', 'dates' => true,
 			),
 			'reservations' => array(
@@ -82,7 +82,7 @@ final class OperationalReport {
 
 	private static function exceptions() {
 		$queries = array(
-			array( 'key'=>'lead_follow_up_overdue', 'branch'=>'l.branch_id', 'sql'=>'SELECT l.branch_id,b.name branch_name,%s status,COUNT(*) total,0 amount FROM ' . Schema::table( 'leads' ) . " l LEFT JOIN " . Schema::table( 'branches' ) . " b ON b.id=l.branch_id WHERE %s AND l.stage NOT IN ('won','lost') AND l.next_action_at IS NOT NULL AND l.next_action_at<%s GROUP BY l.branch_id,b.name", 'time'=>current_time( 'mysql', true ) ),
+			array( 'key'=>'lead_follow_up_overdue', 'branch'=>'l.branch_id', 'sql'=>'SELECT l.branch_id,b.name branch_name,%s status,COUNT(*) total,0 amount FROM ' . Schema::table( 'leads' ) . " l LEFT JOIN " . Schema::table( 'branches' ) . " b ON b.id=l.branch_id WHERE %s AND l.work_type='sales_opportunity' AND l.stage NOT IN ('won','lost') AND l.next_action_at IS NOT NULL AND l.next_action_at<%s GROUP BY l.branch_id,b.name", 'time'=>current_time( 'mysql', true ) ),
 			array( 'key'=>'reservation_expired_confirmed', 'branch'=>'r.branch_id', 'sql'=>'SELECT r.branch_id,b.name branch_name,%s status,COUNT(*) total,0 amount FROM ' . Schema::table( 'reservations' ) . " r LEFT JOIN " . Schema::table( 'branches' ) . " b ON b.id=r.branch_id WHERE %s AND r.status='confirmed' AND r.expires_at<=%s GROUP BY r.branch_id,b.name", 'time'=>current_time( 'mysql', true ) ),
 			array( 'key'=>'vehicle_issue_open', 'branch'=>'v.branch_id', 'sql'=>'SELECT v.branch_id,b.name branch_name,%s status,COUNT(*) total,0 amount FROM ' . Schema::table( 'vehicle_issues' ) . ' i INNER JOIN ' . Schema::table( 'vehicles' ) . " v ON v.id=i.vehicle_id LEFT JOIN " . Schema::table( 'branches' ) . " b ON b.id=v.branch_id WHERE %s AND i.status='open' GROUP BY v.branch_id,b.name" ),
 			array( 'key'=>'discount_pending', 'branch'=>'q.branch_id', 'sql'=>'SELECT q.branch_id,b.name branch_name,%s status,COUNT(*) total,0 amount FROM ' . Schema::table( 'discount_requests' ) . ' d INNER JOIN ' . Schema::table( 'quotations' ) . " q ON q.id=d.quotation_id LEFT JOIN " . Schema::table( 'branches' ) . " b ON b.id=q.branch_id WHERE %s AND d.status='pending' GROUP BY q.branch_id,b.name" ),

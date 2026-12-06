@@ -59,13 +59,15 @@ final class Navigation {
 	}
 
 	public static function groups(): array {
-		$leads = array( 'adc_view_own_leads', 'adc_view_branch_leads', 'adc_view_marketing_leads' );
+		$leads = array( 'manage_options', 'adc_view_sales_opportunities' );
+		$customer_requests = array( 'manage_options', 'adc_view_customer_requests' );
 		$engagement_leads = array( 'adc_view_own_leads', 'adc_view_branch_leads' );
 		$definitions = array(
 			'customers' => array( 'العملاء والمبيعات', 'dashicons-groups', array(
 				array( 'adc-conversations', 'محادثات العملاء', array('manage_options','adc_view_conversations'), \AutoDealership\Portal\PortalAdmin::class, 'conversations' ),
 				array( 'adc-portal-operations', 'تشغيل بوابة العميل', array('manage_options','adc_publish_customer_documents'), \AutoDealership\Portal\PortalOperations::class, 'render' ),
 				array( 'adc-customer-reviews', 'تقييمات العملاء', array('manage_options','adc_moderate_reviews'), \AutoDealership\Portal\PortalAdmin::class, 'reviews' ),
+				array( 'adc-customer-requests', 'Customer service requests', $customer_requests, OperationsPages::class, 'render_customer_requests' ),
 				array( 'adc-crm', 'فرص العملاء', $leads, OperationsPages::class, 'render_leads' ),
 				array( 'car-dealer-messages', 'رسائل العملاء', $engagement_leads, EngagementPages::class, 'render_messages' ),
 				array( 'car-dealer-bookings', 'حجوزات تجربة القيادة', $engagement_leads, EngagementPages::class, 'render_bookings' ),
@@ -120,6 +122,7 @@ final class Navigation {
 			'marketing' => array( 'التسويق', 'dashicons-megaphone', array(
 				array( 'adc-marketing-reports', \AutoDealership\Core\ProductSetup::t( 'تقارير التسويق', 'Marketing reports' ), 'adc_view_campaign_metrics', OperationsPages::class, 'render_marketing_reports' ),
 				array( 'car-dealer-subscribers', 'مشتركو النشرة البريدية', 'adc_view_marketing_subscribers', EngagementPages::class, 'render_subscribers' ),
+				array( 'adc-affiliate-links', \AutoDealership\Core\ProductSetup::t( 'روابط الإحالة', 'Affiliate referral links' ), 'adc_manage_affiliate_links', AffiliateLinksPage::class, 'render' ),
 			) ),
 			'reports' => array( 'التقارير', 'dashicons-chart-bar', array(
 				array( 'adc-operational-reports', 'التقارير التشغيلية', 'adc_view_reports', OperationalReportPage::class, 'render' ),

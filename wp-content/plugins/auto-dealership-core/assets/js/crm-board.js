@@ -274,6 +274,13 @@
 				(vehicles || []).forEach(function (item) { var option = document.createElement('option'); option.value = item.id; option.textContent = item.stock_number + ' — ' + (item.brand || '') + ' ' + (item.model || '') + ' (' + item.status + ')'; vehicle.appendChild(option); });
 				if (requestedVehicleId) { vehicle.value = String(requestedVehicleId); }
 				vehicle.required = true;
+				if (!vehicle.options.length) {
+					var vehicleWarning = document.createElement('p');
+					vehicleWarning.className = 'adc-crm-vehicle-warning';
+					vehicleWarning.textContent = 'لا توجد مركبة تشغيلية متاحة في فرع الفرصة. أكمل ربط المخزون قبل إتمام البيع.';
+					vehicleWarning.style.cssText = 'color:#b32d2e;font-weight:600;margin:8px 0';
+					form.appendChild(vehicleWarning);
+				}
 				field('السيارة المباعة', vehicle);
 				amount.type = 'number';
 				amount.min = '1';
@@ -284,6 +291,14 @@
 				field('طريقة الدفع', payment);
 				ref.maxLength = 100;
 				field('رقم العقد أو الفاتورة (اختياري)', ref);
+				if (won) {
+					[vehicle, amount, payment, ref].forEach(function (control) { control.required = false; });
+					[vehicle, amount, payment, ref].forEach(function (control) { if (control.parentNode) { control.parentNode.style.display = 'none'; } });
+					var workflowNotice = document.createElement('p');
+					workflowNotice.textContent = 'يُغلق البيع كناجح بعد اعتماد البيع المرتبط بالعرض والحجز. تسجيل الدفعات والتسليم يتم من الأدوار المختصة.';
+					workflowNotice.style.cssText = 'color:#50575e;font-weight:600;margin:10px 0';
+					form.appendChild(workflowNotice);
+				}
 			} else {
 				var closureOptions = cfg.closureReasonOptions || { other: 'سبب آخر' };
 				Object.keys(closureOptions).forEach(function (key) {
@@ -325,6 +340,7 @@
 			var value = null;
 			cancel.addEventListener('click', function () { dialog.close(); });
 			form.addEventListener('submit', function () {
+				if (won) { value = { reason: notes.value.trim() }; return; }
 				var text = notes.value.trim();
 				value = won
 					? { reason: (ref.value.trim() ? 'عقد/فاتورة: ' + ref.value.trim() + '. ' : '') + text, sale_amount: Math.round(parseFloat(amount.value || '0') * 100), vehicle_id: vehicle.value, payment_method: payment.value, invoice_reference: ref.value.trim() }
@@ -335,7 +351,7 @@
 				resolve(value);
 			});
 			dialog.showModal();
-			(won ? amount : category).focus();
+			(won ? notes : category).focus();
 		});
 	}
 

@@ -51,7 +51,8 @@
   }
   function zoomPhoto(delta){photoIndex=(photoIndex+delta+current.photos.length)%current.photos.length;const photo=current.photos[photoIndex],img=zoom.querySelector('[data-zoom-image]');img.src=photo.full;img.alt=photo.alt;showPhoto(photoIndex);}
   window.addEventListener('pagehide',()=>{if(zoom?.open)zoom.close();});
-  choose(options.find(option=>option.id===config.defaultOption)||options[0]);root.classList.add('is-ready');document.querySelector('[data-vehicle-choices]').hidden=false;
+  const requestedVariant=new URLSearchParams(window.location.search).get('adc_variant');
+  choose(options.find(option=>option.id===requestedVariant)||options.find(option=>option.id===config.defaultOption)||options[0]);root.classList.add('is-ready');document.querySelector('[data-vehicle-choices]').hidden=false;
  }
  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init,{once:true});else init();
 })();

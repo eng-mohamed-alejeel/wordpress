@@ -62,6 +62,7 @@ final class Capabilities {
 			'adc_affiliate_commission_permissions_version'=>'affiliate_commissions',
 			'adc_purchase_permissions_version'=>'purchasing',
 			'adc_sales_permissions_version'=>'sales',
+			'adc_intake_permissions_version'=>'intake',
 		);
 		$name = $names[$version_option] ?? '';
 		if ( '' !== $name ) {
@@ -88,6 +89,7 @@ final class Capabilities {
 			'affiliate_links'=>'adc_affiliate_link_permissions_version',
 			'purchasing'=>'adc_purchase_permissions_version',
 			'sales'=>'adc_sales_permissions_version',
+			'intake'=>'adc_intake_permissions_version',
 		);
 		$labels = array(
 			'newsletter'=>__( 'النشرة البريدية', 'auto-dealership-core' ),
@@ -212,6 +214,67 @@ final class Capabilities {
 		if ( ! self::complete_migration( 'adc_purchase_permissions_version', '2' ) ) { self::migration_failed( 'purchasing' ); }
 	}
 	private const SALES_CAPABILITIES = array( 'adc_create_quotes', 'adc_request_discounts', 'adc_start_sales' );
+	private const LEAD_QUEUE_CAPABILITIES = array( 'adc_view_sales_opportunities', 'adc_manage_sales_opportunities', 'adc_view_customer_requests', 'adc_manage_customer_requests', 'adc_convert_customer_requests' );
+
+	/** Adds the explicit service/sales queue permissions without revoking legacy permissions. */
+	public static function migrate_lead_queue_permissions(): void {
+		if ( '1' === get_option( 'adc_lead_queue_permissions_version' ) ) { return; }
+		$definitions = get_option( 'adc_role_definitions', array() );
+		foreach ( self::role_matrix() as $slug => $capabilities ) {
+			$role = get_role( $slug );
+			if ( ! $role ) { continue; }
+			$derived = array();
+			if ( 'dealership_customer_service' === $slug ) {
+				$derived = array( 'adc_view_customer_requests', 'adc_manage_customer_requests', 'adc_convert_customer_requests' );
+			} elseif ( in_array( 'adc_view_own_leads', $capabilities, true ) || in_array( 'adc_view_branch_leads', $capabilities, true ) || in_array( 'adc_view_marketing_leads', $capabilities, true ) ) {
+				$derived[] = 'adc_view_sales_opportunities';
+				if ( in_array( 'adc_manage_own_leads', $capabilities, true ) || in_array( 'adc_manage_branch_leads', $capabilities, true ) || in_array( 'adc_add_marketing_activity', $capabilities, true ) ) { $derived[] = 'adc_manage_sales_opportunities'; }
+			}
+			foreach ( array_unique( $derived ) as $capability ) { if ( ! $role->has_cap( $capability ) ) { $role->add_cap( $capability ); } }
+		}
+		// Direct grants used by test, integration, and custom accounts follow the
+		// same rule; administrators remain covered by sync_administrator().
+		foreach ( get_users( array( 'fields' => 'all', 'number' => -1 ) ) as $user ) {
+			if ( $user->has_cap( 'manage_options' ) ) { continue; }
+			if ( in_array( 'dealership_customer_service', (array) $user->roles, true ) ) {
+				foreach ( array( 'adc_view_customer_requests', 'adc_manage_customer_requests', 'adc_convert_customer_requests' ) as $capability ) { if ( ! $user->has_cap( $capability ) ) { $user->add_cap( $capability ); } }
+			} elseif ( $user->has_cap( 'adc_view_own_leads' ) || $user->has_cap( 'adc_view_branch_leads' ) || $user->has_cap( 'adc_view_marketing_leads' ) ) {
+				if ( ! $user->has_cap( 'adc_view_sales_opportunities' ) ) { $user->add_cap( 'adc_view_sales_opportunities' ); }
+				if ( $user->has_cap( 'adc_manage_own_leads' ) || $user->has_cap( 'adc_manage_branch_leads' ) || $user->has_cap( 'adc_add_marketing_activity' ) ) { if ( ! $user->has_cap( 'adc_manage_sales_opportunities' ) ) { $user->add_cap( 'adc_manage_sales_opportunities' ); } }
+			}
+		}
+		update_option( 'adc_lead_queue_permissions_version', '1', false );
+	}
+
+	private const INTAKE_CAPABILITIES = array( 'adc_receive_vehicles', 'adc_inspect_vehicles', 'adc_approve_vehicle_availability', 'adc_move_vehicle_locations', 'adc_view_intake_history' );
+	private const INTAKE_ROLES = array(
+		'dealership_inventory' => array( 'adc_receive_vehicles', 'adc_inspect_vehicles', 'adc_move_vehicle_locations', 'adc_view_intake_history' ),
+		'dealership_sales_manager' => array( 'adc_view_inventory', 'adc_approve_vehicle_availability', 'adc_view_intake_history' ),
+		'dealership_general_manager' => array( 'adc_receive_vehicles', 'adc_inspect_vehicles', 'adc_approve_vehicle_availability', 'adc_move_vehicle_locations', 'adc_view_intake_history' ),
+		'dealership_purchasing' => array( 'adc_view_intake_history' ),
+		'dealership_delivery' => array( 'adc_view_intake_history' ),
+		'dealership_auditor' => array( 'adc_view_inventory', 'adc_view_intake_history' ),
+	);
+
+	/** Splits intake actions into least-privilege grants without revoking legacy inventory access. */
+	public static function migrate_intake_permissions(): void {
+		if ( '1' === get_option( 'adc_intake_permissions_version' ) ) { return; }
+		$definitions = get_option( 'adc_role_definitions', array() );
+		if ( ! is_array( $definitions ) ) { $definitions = array(); }
+		foreach ( self::INTAKE_ROLES as $slug => $capabilities ) {
+			$role = get_role( $slug );
+			if ( ! $role || isset( $definitions[$slug]['caps'] ) ) { continue; }
+			foreach ( $capabilities as $capability ) {
+				if ( ! array_key_exists( $capability, $role->capabilities ) || $role->capabilities[$capability] ) { $role->add_cap( $capability ); }
+			}
+			if ( ! self::role_has_caps( $slug, $capabilities ) ) { self::migration_failed( 'intake' ); return; }
+		}
+		foreach ( get_users( array( 'fields' => 'all', 'number' => -1 ) ) as $user ) {
+			if ( $user->has_cap( 'manage_options' ) || ! $user->has_cap( 'adc_manage_inventory' ) ) { continue; }
+			foreach ( self::INTAKE_CAPABILITIES as $capability ) { if ( ! $user->has_cap( $capability ) ) { $user->add_cap( $capability ); } }
+		}
+		if ( ! self::complete_migration( 'adc_intake_permissions_version' ) ) { self::migration_failed( 'intake' ); }
+	}
 
 	/** One-time additive split preserves legacy grants, including custom roles and direct grants. */
 	public static function migrate_sales_permissions(): void {
@@ -258,18 +321,18 @@ final class Capabilities {
 	private const ROLE_CAPABILITIES = array(
 		'car_dealer_customer' => array( 'read' ),
 		'dealership_sales' => array( 'read', 'adc_view_workspace', 'adc_view_own_leads', 'adc_manage_own_leads', 'adc_create_own_sales_leads', 'adc_create_reservations' ),
-		'dealership_sales_manager' => array( 'read', 'adc_view_workspace', 'adc_view_branch_leads', 'adc_manage_branch_leads', 'adc_assign_marketing_leads', 'adc_create_reservations', 'adc_review_discounts', 'adc_manage_reservations', 'adc_approve_sales', 'adc_cancel_sales', 'adc_approve_delivery', 'adc_process_returns', 'adc_view_reports' ),
-		'dealership_general_manager' => array( 'read', 'adc_view_workspace', 'adc_view_branch_leads', 'adc_manage_branch_leads', 'adc_assign_marketing_leads', 'adc_view_inventory', 'adc_change_vehicle_vin', 'adc_create_reservations', 'adc_review_discounts', 'adc_approve_high_discounts', 'adc_manage_reservations', 'adc_approve_sales', 'adc_cancel_sales', 'adc_approve_delivery', 'adc_process_returns', 'adc_manage_pricing', 'adc_view_finance', 'adc_view_vehicle_costs', 'adc_manage_vehicle_costs', 'adc_view_suppliers', 'adc_manage_suppliers', 'adc_view_audit', 'adc_view_outbox', 'adc_manage_outbox', 'adc_view_integrations', 'adc_manage_integrations', 'adc_view_reports', 'adc_view_marketing_subscribers', 'adc_manage_affiliate_commissions', 'adc_manage_affiliate_links' ),
-		'dealership_inventory' => array( 'read', 'adc_view_workspace', 'adc_view_inventory', 'adc_manage_inventory', 'adc_transfer_inventory', 'adc_confirm_vehicle_vin', 'adc_view_suppliers' ),
+		'dealership_sales_manager' => array( 'read', 'adc_view_workspace', 'adc_view_branch_leads', 'adc_manage_branch_leads', 'adc_assign_marketing_leads', 'adc_create_reservations', 'adc_review_discounts', 'adc_manage_reservations', 'adc_approve_sales', 'adc_cancel_sales', 'adc_approve_delivery', 'adc_process_returns', 'adc_view_reports', 'adc_view_inventory', 'adc_approve_vehicle_availability', 'adc_view_intake_history' ),
+		'dealership_general_manager' => array( 'read', 'adc_view_workspace', 'adc_view_branch_leads', 'adc_manage_branch_leads', 'adc_assign_marketing_leads', 'adc_view_inventory', 'adc_change_vehicle_vin', 'adc_receive_vehicles', 'adc_inspect_vehicles', 'adc_approve_vehicle_availability', 'adc_move_vehicle_locations', 'adc_view_intake_history', 'adc_create_reservations', 'adc_review_discounts', 'adc_approve_high_discounts', 'adc_manage_reservations', 'adc_approve_sales', 'adc_cancel_sales', 'adc_approve_delivery', 'adc_process_returns', 'adc_manage_pricing', 'adc_view_finance', 'adc_view_vehicle_costs', 'adc_manage_vehicle_costs', 'adc_view_suppliers', 'adc_manage_suppliers', 'adc_view_audit', 'adc_view_outbox', 'adc_manage_outbox', 'adc_view_integrations', 'adc_manage_integrations', 'adc_view_reports', 'adc_view_marketing_subscribers', 'adc_manage_affiliate_commissions', 'adc_manage_affiliate_links' ),
+		'dealership_inventory' => array( 'read', 'adc_view_workspace', 'adc_view_inventory', 'adc_manage_inventory', 'adc_receive_vehicles', 'adc_inspect_vehicles', 'adc_move_vehicle_locations', 'adc_view_intake_history', 'adc_transfer_inventory', 'adc_confirm_vehicle_vin', 'adc_view_suppliers' ),
 		'dealership_finance' => array( 'read', 'adc_view_workspace', 'adc_view_finance', 'adc_manage_finance', 'adc_record_payments', 'adc_verify_payments', 'adc_record_refunds', 'adc_verify_refunds', 'adc_manage_affiliate_commissions' ),
-		'dealership_purchasing' => array( 'read', 'adc_view_workspace', 'adc_view_inventory', 'adc_view_suppliers', 'adc_manage_suppliers', 'adc_view_vehicle_costs', 'adc_manage_vehicle_costs' ),
+		'dealership_purchasing' => array( 'read', 'adc_view_workspace', 'adc_view_inventory', 'adc_view_intake_history', 'adc_view_suppliers', 'adc_manage_suppliers', 'adc_view_vehicle_costs', 'adc_manage_vehicle_costs' ),
 		'dealership_purchase_approver' => array( 'read', 'adc_view_workspace' ),
-		'dealership_delivery' => array( 'read', 'adc_view_workspace', 'adc_view_inventory', 'adc_confirm_vehicle_vin', 'adc_process_returns' ),
-		'dealership_customer_service' => array( 'read', 'adc_view_workspace', 'adc_view_branch_leads', 'adc_manage_branch_leads', 'adc_create_reservations' ),
+		'dealership_delivery' => array( 'read', 'adc_view_workspace', 'adc_view_inventory', 'adc_view_intake_history', 'adc_confirm_vehicle_vin', 'adc_process_returns' ),
+		'dealership_customer_service' => array( 'read', 'adc_view_workspace', 'adc_view_customer_requests', 'adc_manage_customer_requests', 'adc_convert_customer_requests', 'adc_create_reservations' ),
 		'dealership_marketing' => array( 'read', 'adc_view_workspace', 'adc_view_marketing_subscribers', 'adc_manage_newsletter', 'adc_create_marketing_leads', 'adc_view_marketing_leads', 'adc_view_marketing_team_leads', 'adc_assign_marketing_leads', 'adc_edit_marketing_lead_identity', 'adc_view_campaign_metrics', 'adc_add_marketing_activity', 'adc_manage_affiliate_links' ),
 		'dealership_marketing_staff' => array( 'read', 'adc_view_workspace', 'adc_create_marketing_leads', 'adc_view_marketing_leads', 'adc_add_marketing_activity' ),
 		'dealership_marketing_affiliate' => array( 'read', 'adc_view_workspace', 'adc_create_marketing_leads', 'adc_view_marketing_leads', 'adc_add_marketing_activity', 'adc_view_own_affiliate_commissions', 'adc_manage_affiliate_links' ),
-		'dealership_auditor' => array( 'read', 'adc_view_workspace', 'adc_view_audit', 'adc_view_outbox', 'adc_view_integrations', 'adc_view_reports' ),
+		'dealership_auditor' => array( 'read', 'adc_view_workspace', 'adc_view_inventory', 'adc_view_intake_history', 'adc_view_audit', 'adc_view_outbox', 'adc_view_integrations', 'adc_view_reports' ),
 	);
 
 	public static function activate(): void {
@@ -347,6 +410,12 @@ final class Capabilities {
 	/** Factory defaults; registered roles may have administrator-managed overrides. */
 	public static function role_matrix(): array {
 		$matrix = self::ROLE_CAPABILITIES;
+		$matrix['dealership_sales'] = array_merge( $matrix['dealership_sales'] ?? array(), array( 'adc_view_sales_opportunities', 'adc_manage_sales_opportunities' ) );
+		$matrix['dealership_sales_manager'] = array_merge( $matrix['dealership_sales_manager'] ?? array(), array( 'adc_view_sales_opportunities', 'adc_manage_sales_opportunities' ) );
+		$matrix['dealership_general_manager'] = array_merge( $matrix['dealership_general_manager'] ?? array(), array( 'adc_view_sales_opportunities', 'adc_manage_sales_opportunities', 'adc_view_customer_requests', 'adc_manage_customer_requests', 'adc_convert_customer_requests' ) );
+		$matrix['dealership_marketing'] = array_merge( $matrix['dealership_marketing'] ?? array(), array( 'adc_view_sales_opportunities', 'adc_manage_sales_opportunities' ) );
+		$matrix['dealership_marketing_staff'] = array_merge( $matrix['dealership_marketing_staff'] ?? array(), array( 'adc_view_sales_opportunities', 'adc_manage_sales_opportunities' ) );
+		$matrix['dealership_marketing_affiliate'] = array_merge( $matrix['dealership_marketing_affiliate'] ?? array(), array( 'adc_view_sales_opportunities', 'adc_manage_sales_opportunities' ) );
 		$matrix['dealership_chat_adviser']=array('read','adc_view_workspace','adc_view_own_leads','adc_manage_own_leads','adc_view_conversations','adc_reply_conversations','adc_close_conversations');
 		$matrix['dealership_marketing'][] = 'adc_manage_newsletter';
 		$matrix['dealership_general_manager'][] = 'adc_manage_newsletter';
@@ -359,7 +428,7 @@ final class Capabilities {
 	}
 
 	public static function all_capabilities(): array {
-		$caps = array_merge( array( 'adc_manage_newsletter','adc_publish_customer_documents','adc_export_crm_leads','adc_view_marketing_team_leads','adc_assign_marketing_leads','adc_manage_affiliate_commissions','adc_view_own_affiliate_commissions','adc_manage_affiliate_links' ), self::MARKETING_CAPABILITIES, self::CONTENT_CAPABILITIES, self::SALES_CAPABILITIES, self::PURCHASE_CAPABILITIES, \AutoDealership\Portal\PortalAccess::CAPS );
+		$caps = array_merge( array( 'adc_manage_newsletter','adc_publish_customer_documents','adc_export_crm_leads','adc_view_marketing_team_leads','adc_assign_marketing_leads','adc_manage_affiliate_commissions','adc_view_own_affiliate_commissions','adc_manage_affiliate_links' ), self::LEAD_QUEUE_CAPABILITIES, self::MARKETING_CAPABILITIES, self::CONTENT_CAPABILITIES, self::SALES_CAPABILITIES, self::PURCHASE_CAPABILITIES, \AutoDealership\Portal\PortalAccess::CAPS );
 		foreach ( self::ROLE_CAPABILITIES as $role_caps ) {
 			$caps = array_merge( $caps, $role_caps );
 		}

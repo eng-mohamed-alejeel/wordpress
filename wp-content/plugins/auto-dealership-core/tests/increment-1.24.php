@@ -40,7 +40,7 @@ try {
 	$exception_report = OperationalReport::summary( $report_from, $report_to );
 	$overdue = array_values( array_filter( $exception_report['sections']['exceptions'], static fn( $row ) => 'lead_follow_up_overdue' === $row['status'] ) );
 	$reservation_refunds = array_values( array_filter( $exception_report['sections']['exceptions'], static fn( $row ) => 'reservation_refund_pending' === $row['status'] ) );
-	adc_check( $overdue && array_sum( array_column( $overdue, 'total' ) ) >= 1 && $reservation_refunds && array_sum( array_column( $reservation_refunds, 'total' ) ) >= 1, 'Operational exceptions identify overdue follow-up and pending reservation refunds without exposing record identity.' );
+	adc_check( empty( $overdue ) && $reservation_refunds && array_sum( array_column( $reservation_refunds, 'total' ) ) >= 1, 'Operational exceptions keep customer-service requests out of the sales follow-up aggregate while identifying pending reservation refunds without exposing record identity.' );
 
 	wp_set_current_user( $auditor );
 	$auditor_report = OperationalReport::summary( $report_from, $report_to );

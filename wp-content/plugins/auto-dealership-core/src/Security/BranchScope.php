@@ -108,6 +108,9 @@ final class BranchScope {
 		if ( ! isset( $lead['branch_id'], $lead['owner_user_id'] ) || ! self::allows( (int) $lead['branch_id'] ) ) {
 			return false;
 		}
+		if ( 'service_request' === (string) ( $lead['work_type'] ?? '' ) ) {
+			return self::is_global() || current_user_can( 'adc_manage_customer_requests' );
+		}
 		return self::is_global()
 			|| current_user_can( 'adc_manage_branch_leads' )
 			|| ( current_user_can( 'adc_manage_own_leads' ) && get_current_user_id() === (int) $lead['owner_user_id'] );
@@ -124,6 +127,9 @@ final class BranchScope {
 			return $user_id === (int) $lead['owner_user_id'] || $user_id === $created_by || $user_id === $affiliate_user_id;
 		}
 		if ( ! self::allows( (int) $lead['branch_id'] ) ) { return false; }
+		if ( 'service_request' === (string) ( $lead['work_type'] ?? '' ) ) {
+			return self::is_global() || current_user_can( 'adc_view_customer_requests' );
+		}
 		return self::is_global()
 			|| current_user_can( 'adc_view_branch_leads' )
 			|| current_user_can( 'adc_view_marketing_leads' )

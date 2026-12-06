@@ -14,6 +14,7 @@ $check( AdminStructure::destination( 'adc-follow-ups', '', '', 'Overview' ) === 
 $groups = Navigation::groups(); $slugs_all = array();
 foreach ( $groups as $group ) { foreach ( $group['items'] as $item ) { $slugs_all[] = $item['slug']; } }
 $check( count( $slugs_all ) === count( array_unique( $slugs_all ) ) && ! in_array( 'adc-transfer-queue', $slugs_all, true ) && ! in_array( 'customize.php', $slugs_all, true ), 'No duplicate or retired destinations in central navigation' );
+$check( 1 === count( array_keys( $slugs_all, 'adc-affiliate-links', true ) ), 'Affiliate referral links have one central navigation owner' );
 foreach ( array( 'adc-contact', 'adc-social-channels', 'adc-branch-locations', 'adc-platform-setup' ) as $slug ) {
 	$check( count( array_keys( $slugs( 'adc-area-settings' ), $slug, true ) ) === 1, 'One sidebar owner: ' . $slug );
 }

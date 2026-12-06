@@ -78,7 +78,7 @@ final class QuoteHistory {
 		if ( in_array( $status, array( 'approved', 'pending_discount' ), true ) ) { $scope .= ' AND q.status=%s'; $args[] = $status; }
 		$validity = sanitize_key( $_GET['validity'] ?? '' );
 		if ( in_array( $validity, array( 'valid', 'expired' ), true ) ) { $scope .= ' AND q.valid_until' . ( 'valid' === $validity ? '>=' : '<' ) . '%s'; $args[] = gmdate( 'Y-m-d' ); }
-		$sql = 'SELECT q.id,q.quote_number,q.customer_id,q.vehicle_id,q.version,q.status,q.final_amount,q.valid_until,v.brand,v.model,c.full_name FROM ' . Schema::table( 'quotations' ) . ' q INNER JOIN ' . Schema::table( 'vehicles' ) . ' v ON v.id=q.vehicle_id INNER JOIN ' . Schema::table( 'customers' ) . ' c ON c.id=q.customer_id WHERE ' . $scope . ' ORDER BY q.id DESC LIMIT 100';
+		$sql = 'SELECT q.id,q.quote_number,q.customer_id,q.vehicle_id,q.opportunity_id,q.version,q.status,q.final_amount,q.valid_until,v.brand,v.model,c.full_name FROM ' . Schema::table( 'quotations' ) . ' q INNER JOIN ' . Schema::table( 'vehicles' ) . ' v ON v.id=q.vehicle_id INNER JOIN ' . Schema::table( 'customers' ) . ' c ON c.id=q.customer_id WHERE ' . $scope . ' ORDER BY q.id DESC LIMIT 100';
 		return \AutoDealership\Admin\QueueTable::fetch( $sql, $args, array( 'q.quote_number', 'c.full_name', 'v.stock_number', 'v.brand', 'v.model', 'q.status' ) );
 	}
 

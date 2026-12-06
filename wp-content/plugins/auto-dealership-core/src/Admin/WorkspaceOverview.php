@@ -40,6 +40,7 @@ final class WorkspaceOverview {
 		};
 		if ( current_user_can( 'manage_options' ) || current_user_can( 'adc_view_own_leads' ) || current_user_can( 'adc_view_branch_leads' ) ) {
 			list( $scope, $args ) = self::scope( 'l.branch_id', $branch, 'l.owner_user_id' );
+			$scope .= " AND l.work_type='sales_opportunity'";
 			$from_sql = "{$t('leads')} l INNER JOIN {$t('customers')} c ON c.id=l.customer_id";
 			$add( 'overdue', 'متابعات مستحقة', 'Due follow-ups', $from_sql, "$scope AND l.stage NOT IN ('won','lost') AND l.next_action_at<=%s", array_merge( $args, array( $now ) ), 'l.id', 'c.full_name', 'l.next_action_at', 'adc-crm', 'lead_id' );
 			$add( 'new_leads', 'فرص جديدة خلال الفترة', 'New leads in period', $from_sql, "$scope AND l.stage='new' AND l.created_at>=%s AND l.created_at<%s", array_merge( $args, array( $from, $until ) ), 'l.id', 'c.full_name', 'l.created_at', 'adc-crm', 'lead_id' );

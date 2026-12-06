@@ -22,6 +22,7 @@ final class LeadPerformanceReport {
 		}
 
 		list( $scope, $scope_args ) = BranchScope::predicate( 'l.branch_id' );
+		$scope .= " AND l.work_type='sales_opportunity'";
 		$utc = new \DateTimeZone( 'UTC' );
 		$start_at = $start->setTimezone( $utc )->format( 'Y-m-d H:i:s' );
 		$end_at = $end->modify( '+1 day' )->setTimezone( $utc )->format( 'Y-m-d H:i:s' );
@@ -36,6 +37,7 @@ final class LeadPerformanceReport {
 		if ( $wpdb->last_error ) { error_log( 'Auto Dealership Core: CRM pipeline report query failed: ' . $wpdb->last_error ); return new \WP_Error( 'adc_lead_report_unavailable', __( 'تعذر تحميل مراحل تقرير CRM.', 'auto-dealership-core' ), array( 'status'=>503 ) ); }
 
 		list( $history_scope, $history_scope_args ) = BranchScope::predicate( 'h.branch_id' );
+		$history_scope .= " AND EXISTS (SELECT 1 FROM " . Schema::table( 'leads' ) . " sales_lead WHERE sales_lead.id=h.lead_id AND sales_lead.work_type='sales_opportunity')";
 		$history_table = Schema::table( 'lead_stage_history' );
 		$transitions_sql = "SELECT h.branch_id,COALESCE(b.name,'') branch_name,h.from_stage,h.to_stage,COUNT(*) transition_count,COUNT(DISTINCT h.lead_id) lead_count,AVG(h.duration_seconds) avg_duration_seconds FROM $history_table h LEFT JOIN " . Schema::table( 'branches' ) . " b ON b.id=h.branch_id WHERE $history_scope AND h.from_stage<>'' AND h.changed_at>=%s AND h.changed_at<%s GROUP BY h.branch_id,b.name,h.from_stage,h.to_stage ORDER BY h.branch_id,h.from_stage,h.to_stage";
 		$transitions = $wpdb->get_results( $wpdb->prepare( $transitions_sql, array_merge( $history_scope_args, array( $start_at, $end_at ) ) ), ARRAY_A );

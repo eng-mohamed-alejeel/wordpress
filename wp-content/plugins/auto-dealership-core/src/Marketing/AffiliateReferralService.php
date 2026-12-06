@@ -9,6 +9,7 @@ defined( 'ABSPATH' ) || exit;
 final class AffiliateReferralService {
 	private const QUERY_KEY = 'adc_ref';
 	private const TOKEN_COOKIE = 'adc_referral_token';
+	private const ATTRIBUTION_COOKIE = 'adc_affiliate_attribution';
 	private const SESSION_COOKIE = 'adc_referral_session';
 	private const CLICK_COOKIE = 'adc_referral_click';
 	private const COOKIE_DAYS = 30;
@@ -16,6 +17,7 @@ final class AffiliateReferralService {
 
 	public static function boot(): void {
 		add_action( 'init', array( self::class, 'capture' ), 1 );
+		add_action( 'template_redirect', array( self::class, 'handle_unavailable_destination' ), 0 );
 	}
 
 	private static function can_manage(): bool {
@@ -35,18 +37,60 @@ final class AffiliateReferralService {
 		return (bool) get_post( $asset_id ) && $post_type === get_post_type( $asset_id ) && 'publish' === get_post_status( $asset_id );
 	}
 
+	/** A historical link may resolve after publication ends so it can show a useful replacement page. */
+	private static function valid_asset_reference( string $asset_type, int $asset_id ): bool {
+		if ( ! in_array( $asset_type, array( 'car', 'offer', 'landing' ), true ) || $asset_id < 0 ) { return false; }
+		if ( 'landing' === $asset_type ) { return 0 === $asset_id; }
+		$post_type = 'car' === $asset_type ? 'car' : 'car_offer';
+		$post = get_post( $asset_id );
+		// Keep historical tokens resolvable even after the destination was trashed
+		// or deleted; asset_state() turns those cases into a branded unavailable page.
+		if ( ! $post ) { return $asset_id > 0; }
+		return $post_type === (string) $post->post_type && 'auto-draft' !== get_post_status( $asset_id );
+	}
+
+	/** Return a public lifecycle state without exposing operational identifiers. */
+	public static function asset_state( array $link ): string {
+		$type = (string) ( $link['asset_type'] ?? '' ); $id = absint( $link['asset_id'] ?? 0 );
+		if ( 'landing' === $type ) { return 'available'; }
+		$post = get_post( $id );
+		if ( ! $post || ! self::valid_asset_reference( $type, $id ) ) { return 'unavailable'; }
+		if ( 'offer' === $type ) { return 'publish' === get_post_status( $id ) ? 'available' : 'unavailable'; }
+		global $wpdb;
+		$operational_status = (string) $wpdb->get_var( $wpdb->prepare( 'SELECT status FROM ' . Schema::table( 'vehicles' ) . ' WHERE public_post_id=%d ORDER BY id DESC LIMIT 1', $id ) );
+		if ( in_array( $operational_status, array( 'sold', 'ready_for_delivery', 'delivered' ), true ) ) { return 'sold'; }
+		if ( 'publish' !== get_post_status( $id ) || ( class_exists( '\AutoDealership\Inventory\PublicCatalog' ) && ! \AutoDealership\Inventory\PublicCatalog::is_post_publicly_eligible( $id ) ) ) {
+			return 'unavailable';
+		}
+		$variant_key = sanitize_key( (string) ( $link['variant_key'] ?? '' ) );
+		if ( $variant_key && class_exists( '\AutoDealership\Inventory\VehicleColors' ) && ! \AutoDealership\Inventory\VehicleColors::selected( $id, $variant_key ) ) { return 'unavailable'; }
+		return 'available';
+	}
+
 	private static function resolve( string $token ) {
 		global $wpdb;
 		$token = strtolower( preg_replace( '/[^a-f0-9]/', '', $token ) );
 		if ( 32 !== strlen( $token ) ) { return null; }
-		$row = $wpdb->get_row( $wpdb->prepare( 'SELECT * FROM ' . Schema::table( 'affiliate_links' ) . ' WHERE token=%s AND active=1 LIMIT 1', $token ), ARRAY_A );
+		$row = $wpdb->get_row( $wpdb->prepare( 'SELECT * FROM ' . Schema::table( 'affiliate_links' ) . ' WHERE token=%s LIMIT 1', $token ), ARRAY_A );
 		if ( ! $row ) { return null; }
 		$now = current_time( 'mysql', true );
-		if ( ( ! empty( $row['starts_at'] ) && $row['starts_at'] > $now ) || ( ! empty( $row['expires_at'] ) && $row['expires_at'] <= $now ) ) { return null; }
+		if ( ! self::valid_asset_reference( (string) $row['asset_type'], (int) $row['asset_id'] ) ) { return null; }
 		$affiliate = get_userdata( (int) $row['affiliate_user_id'] );
-		if ( ! $affiliate || ! in_array( 'dealership_marketing_affiliate', (array) $affiliate->roles, true ) ) { return null; }
-		if ( ! self::valid_asset( (string) $row['asset_type'], (int) $row['asset_id'] ) ) { return null; }
+		$link_state = 'active';
+		if ( ! (int) $row['active'] ) { $link_state = 'inactive'; }
+		elseif ( ! empty( $row['starts_at'] ) && $row['starts_at'] > $now ) { $link_state = 'scheduled'; }
+		elseif ( ! empty( $row['expires_at'] ) && $row['expires_at'] <= $now ) { $link_state = 'expired'; }
+		elseif ( ! $affiliate || ! in_array( 'dealership_marketing_affiliate', (array) $affiliate->roles, true ) ) { return null; }
+		$row['link_state'] = $link_state;
+		$row['asset_state'] = self::asset_state( $row );
 		return $row;
+	}
+
+	public static function link_url( array $link ): string {
+		$url = (string) ( $link['destination_url'] ?? '' );
+		if ( '' === $url ) { $url = 'car' === (string) ( $link['asset_type'] ?? '' ) ? (string) get_permalink( absint( $link['asset_id'] ?? 0 ) ) : home_url( '/' ); }
+		if ( ! empty( $link['variant_key'] ) && 'car' === (string) ( $link['asset_type'] ?? '' ) ) { $url = add_query_arg( 'adc_variant', sanitize_key( (string) $link['variant_key'] ), $url ); }
+		return add_query_arg( self::QUERY_KEY, sanitize_key( (string) ( $link['token'] ?? '' ) ), $url );
 	}
 
 	private static function cookie( string $name ): string {
@@ -73,13 +117,25 @@ final class AffiliateReferralService {
 		if ( is_admin() || wp_doing_ajax() || ( defined( 'REST_REQUEST' ) && REST_REQUEST ) ) { return; }
 		$raw = $_GET[ self::QUERY_KEY ] ?? '';
 		$token = is_scalar( $raw ) ? sanitize_text_field( wp_unslash( (string) $raw ) ) : '';
+		$from_query = '' !== $token;
 		if ( '' === $token ) { $token = self::cookie( self::TOKEN_COOKIE ); }
+		if ( '' === $token ) { $token = self::cookie( self::ATTRIBUTION_COOKIE ); }
 		$link = self::resolve( $token );
 		if ( ! $link ) { return; }
+		if ( 'active' !== (string) ( $link['link_state'] ?? 'active' ) ) {
+			// Keep the affiliate attribution without keeping the unavailable asset in
+			// the next public URL. The token is opaque and is resolved server-side.
+			self::set_cookie( self::ATTRIBUTION_COOKIE, (string) $link['token'] );
+			self::set_cookie( self::TOKEN_COOKIE, '', -1 );
+			self::set_cookie( self::CLICK_COOKIE, '', -1 );
+			self::$context = array( 'link'=>$link, 'click_id'=>0, 'utm_source'=>'', 'utm_medium'=>'', 'utm_content'=>'', 'referral_entry'=>$from_query, 'attribution_only'=>true );
+			return;
+		}
 		$utm_source = isset( $_GET['utm_source'] ) && is_scalar( $_GET['utm_source'] ) ? sanitize_text_field( wp_unslash( (string) $_GET['utm_source'] ) ) : '';
 		$utm_medium = isset( $_GET['utm_medium'] ) && is_scalar( $_GET['utm_medium'] ) ? sanitize_text_field( wp_unslash( (string) $_GET['utm_medium'] ) ) : '';
 		$utm_content = isset( $_GET['utm_content'] ) && is_scalar( $_GET['utm_content'] ) ? sanitize_text_field( wp_unslash( (string) $_GET['utm_content'] ) ) : '';
-		self::$context = array( 'link'=>$link, 'click_id'=>0, 'utm_source'=>$utm_source, 'utm_medium'=>$utm_medium, 'utm_content'=>$utm_content );
+		self::set_cookie( self::ATTRIBUTION_COOKIE, '', -1 );
+		self::$context = array( 'link'=>$link, 'click_id'=>0, 'utm_source'=>$utm_source, 'utm_medium'=>$utm_medium, 'utm_content'=>$utm_content, 'referral_entry'=>$from_query, 'attribution_only'=>'available' !== (string) ( $link['asset_state'] ?? 'available' ) );
 		self::set_cookie( self::TOKEN_COOKIE, (string) $link['token'] );
 		$session = self::cookie( self::SESSION_COOKIE );
 		if ( ! preg_match( '/\A[a-f0-9]{64}\z/', $session ) ) {
@@ -109,9 +165,86 @@ final class AffiliateReferralService {
 		self::set_cookie( self::CLICK_COOKIE, (string) self::$context['click_id'] );
 	}
 
+	/** Resolve editable bilingual copy for the reason a referral destination is unavailable. */
+	private static function unavailable_copy( array $link ): array {
+		$link_state  = (string) ( $link['link_state'] ?? 'active' );
+		$asset_state = (string) ( $link['asset_state'] ?? 'unavailable' );
+		if ( 'expired' === $link_state ) {
+			return array(
+				'eyebrow' => self::ui_text( 'رابط إحالة منتهي', 'Expired referral link' ),
+				'heading' => self::ui_text( 'الرابط لم يعد متاحًا', 'This referral link is no longer available' ),
+				'body'    => self::ui_text( 'انتهت صلاحية رابط الإحالة. يمكنك استعراض السيارات المتاحة أو إرسال طلب لسيارة مماثلة.', 'This referral link has expired. Browse available vehicles or request a similar vehicle.' ),
+			);
+		}
+		if ( 'scheduled' === $link_state ) {
+			return array(
+				'eyebrow' => self::ui_text( 'رابط إحالة مجدول', 'Scheduled referral link' ),
+				'heading' => self::ui_text( 'الرابط غير متاح بعد', 'This referral link is not available yet' ),
+				'body'    => self::ui_text( 'لم يبدأ تفعيل رابط الإحالة بعد. يمكنك استعراض السيارات المتاحة أو العودة لاحقًا.', 'This referral link has not started yet. Browse available vehicles or come back later.' ),
+			);
+		}
+		if ( 'inactive' === $link_state ) {
+			return array(
+				'eyebrow' => self::ui_text( 'رابط إحالة موقوف', 'Referral link paused' ),
+				'heading' => self::ui_text( 'تم إيقاف رابط الإحالة', 'This referral link has been paused' ),
+				'body'    => self::ui_text( 'تم إيقاف رابط الإحالة حاليًا. يمكنك استعراض السيارات المتاحة أو إرسال طلب لسيارة مماثلة.', 'This referral link is currently paused. Browse available vehicles or request a similar vehicle.' ),
+			);
+		}
+		if ( 'sold' === $asset_state ) {
+			return array(
+				'eyebrow' => self::ui_text( 'رابط إحالة — السيارة مباعة', 'Referral link — vehicle sold' ),
+				'heading' => self::ui_text( 'تم بيع هذه السيارة', 'This vehicle has been sold' ),
+				'body'    => self::ui_text( 'لم تعد «%s» متاحة بالحالة السابقة، لكن يمكنك استعراض البدائل أو إرسال طلب لسيارة مماثلة.', '“%s” is no longer available in its previous configuration. Browse alternatives or request a similar vehicle.' ),
+			);
+		}
+		return array(
+			'eyebrow' => self::ui_text( 'رابط إحالة — السيارة غير متاحة', 'Referral link — vehicle unavailable' ),
+			'heading' => self::ui_text( 'السيارة غير متاحة حاليًا', 'This vehicle is currently unavailable' ),
+			'body'    => self::ui_text( 'لم تعد «%s» متاحة بالحالة السابقة، لكن يمكنك استعراض البدائل أو إرسال طلب لسيارة مماثلة.', '“%s” is no longer available in its previous configuration. Browse alternatives or request a similar vehicle.' ),
+		);
+	}
+
+	/** Resolve a bilingual string through the central editable text catalog when available. */
+	private static function ui_text( string $ar, string $en ): string {
+		if ( class_exists( '\AutoDealership\Core\ProductSetup' ) ) {
+			return \AutoDealership\Core\ProductSetup::t( $ar, $en );
+		}
+		$language = class_exists( '\AutoDealership\Core\Localization' ) ? \AutoDealership\Core\Localization::language() : 'ar';
+		return 'en' === $language ? $en : $ar;
+	}
+
+	public static function handle_unavailable_destination(): void {
+		$context = self::context();
+		$link_state = (string) ( $context['link']['link_state'] ?? 'active' );
+		$is_referral_entry = ! empty( $context['referral_entry'] ) || isset( $_GET['adc_ref_unavailable'] );
+		if ( ! $context || ! $is_referral_entry || ( 'active' === $link_state && 'available' === (string) ( $context['link']['asset_state'] ?? 'available' ) ) || is_admin() ) { return; }
+		$link = $context['link']; $token = sanitize_key( (string) ( $link['token'] ?? '' ) );
+		if ( ! isset( $_GET['adc_ref_unavailable'] ) ) {
+			$fallback = 'car' === (string) $link['asset_type'] ? get_post_type_archive_link( 'car' ) : home_url( '/' );
+			$fallback = $fallback ?: home_url( '/' );
+			wp_safe_redirect( add_query_arg( array( self::QUERY_KEY=>$token, 'adc_ref_unavailable'=>'1' ), $fallback ), 302 );
+			exit;
+		}
+		nocache_headers(); status_header( 200 );
+		if ( ! defined( 'DONOTCACHEPAGE' ) ) { define( 'DONOTCACHEPAGE', true ); }
+		wp_enqueue_style( 'adc-affiliate-unavailable', plugins_url( 'assets/css/affiliate-unavailable.css', ADC_FILE ), array(), ADC_VERSION );
+		get_header();
+		$language = class_exists( '\AutoDealership\Core\Localization' ) ? \AutoDealership\Core\Localization::language() : 'ar';
+		$is_ar = 'en' !== $language; $snapshot = json_decode( (string) ( $link['variant_snapshot'] ?? '' ), true );
+		$title = get_the_title( absint( $link['asset_id'] ?? 0 ) ); $title = $title ?: self::ui_text( 'السيارة المطلوبة', 'Requested vehicle' );
+		$copy = self::unavailable_copy( $link );
+		echo '<main class="container adc-affiliate-unavailable" dir="' . ( $is_ar ? 'rtl' : 'ltr' ) . '"><p class="eyebrow">' . esc_html( $copy['eyebrow'] ) . '</p><h1>' . esc_html( $copy['heading'] ) . '</h1><p>' . esc_html( sprintf( $copy['body'], $title ) ) . '</p>';
+		if ( is_array( $snapshot ) && ! empty( $snapshot['label'] ) ) { echo '<p class="description">' . esc_html( $is_ar ? 'الخيار المطلوب: ' . $snapshot['label'] : 'Requested option: ' . $snapshot['label'] ) . '</p>'; }
+		$catalog = remove_query_arg( array( self::QUERY_KEY, 'adc_ref_unavailable', 'adc_variant' ), get_post_type_archive_link( 'car' ) ?: home_url( '/' ) );
+		$contact = remove_query_arg( array( self::QUERY_KEY, 'adc_ref_unavailable', 'adc_variant' ), home_url( '/' ) ) . '#contact';
+		echo '<p><a class="btn btn-primary" href="' . esc_url( $catalog ) . '">' . esc_html( $is_ar ? 'استعراض السيارات المتاحة' : 'Browse available vehicles' ) . '</a> <a class="btn btn-outline" href="' . esc_url( $contact ) . '">' . esc_html( $is_ar ? 'اطلب سيارة مماثلة' : 'Request a similar vehicle' ) . '</a></p></main>';
+		get_footer(); exit;
+	}
+
 	public static function context(): ?array {
 		if ( null !== self::$context ) { return self::$context; }
 		$token = self::cookie( self::TOKEN_COOKIE );
+		if ( '' === $token ) { $token = self::cookie( self::ATTRIBUTION_COOKIE ); }
 		$link = self::resolve( $token );
 		if ( ! $link ) { return null; }
 		$click_id = absint( self::cookie( self::CLICK_COOKIE ) );
@@ -125,7 +258,7 @@ final class AffiliateReferralService {
 				$utm['utm_content'] = (string) $click['utm_content'];
 			}
 		}
-		self::$context = array_merge( array( 'link'=>$link, 'click_id'=>$click_id ), $utm );
+		self::$context = array_merge( array( 'link'=>$link, 'click_id'=>$click_id, 'referral_entry'=>false, 'attribution_only'=>'active' !== (string) ( $link['link_state'] ?? 'active' ) || 'available' !== (string) ( $link['asset_state'] ?? 'available' ) ), $utm );
 		return self::$context;
 	}
 
@@ -133,17 +266,24 @@ final class AffiliateReferralService {
 	public static function whatsapp_message( string $message ): string {
 		$context = self::context();
 		if ( ! $context || empty( $context['link']['token'] ) ) { return $message; }
-		$url = add_query_arg( self::QUERY_KEY, (string) $context['link']['token'], (string) ( $context['link']['destination_url'] ?: home_url( '/' ) ) );
+		$url = self::link_url( $context['link'] );
 		return trim( $message . "\n" . __( 'رابط المتابعة:', 'auto-dealership-core' ) . ' ' . $url );
 	}
 
-	public static function create_link( int $affiliate_user_id, string $asset_type, int $asset_id, string $campaign = '', string $destination_url = '', string $starts_at = '', string $expires_at = '' ) {
+	public static function create_link( int $affiliate_user_id, string $asset_type, int $asset_id, string $campaign = '', string $destination_url = '', string $starts_at = '', string $expires_at = '', string $variant_key = '' ) {
 		global $wpdb;
 		if ( ! self::can_manage() ) { return new \WP_Error( 'adc_affiliate_link_forbidden', __( 'لا تملك صلاحية إنشاء روابط الإحالة.', 'auto-dealership-core' ), array( 'status'=>403 ) ); }
 		$affiliate = get_userdata( $affiliate_user_id );
 		if ( ! $affiliate || ! in_array( 'dealership_marketing_affiliate', (array) $affiliate->roles, true ) || ! self::valid_asset( $asset_type, $asset_id ) ) { return new \WP_Error( 'adc_affiliate_link_invalid', __( 'بيانات المسوق أو الأصل التسويقي غير صالحة.', 'auto-dealership-core' ), array( 'status'=>400 ) ); }
 		if ( ! self::can_manage_all() && $affiliate_user_id !== get_current_user_id() ) { return new \WP_Error( 'adc_affiliate_link_scope', __( 'يمكن للمسوق إنشاء روابط لحسابه فقط.', 'auto-dealership-core' ), array( 'status'=>403 ) ); }
+		$variant_key = sanitize_key( $variant_key ); $variant_snapshot = array();
+		if ( 'car' === $asset_type && $variant_key ) {
+			$variant = class_exists( '\AutoDealership\Inventory\VehicleColors' ) ? \AutoDealership\Inventory\VehicleColors::selected( $asset_id, $variant_key ) : null;
+			if ( ! $variant ) { return new \WP_Error( 'adc_affiliate_variant_invalid', __( 'الخيار المحدد للسيارة غير متاح أو غير صالح.', 'auto-dealership-core' ), array( 'status'=>409 ) ); }
+			$variant_snapshot = array( 'label'=>(string) ( $variant['full_name'] ?? '' ), 'year'=>(string) ( $variant['model_year'] ?? '' ), 'trim'=>(string) ( $variant['trim_name'] ?? '' ), 'color'=>(string) ( $variant['exterior_color'] ?? '' ), 'price'=>(int) ( $variant['listed_price'] ?? 0 ) );
+		}
 		if ( '' === $destination_url && 'landing' !== $asset_type ) { $destination_url = (string) get_permalink( $asset_id ); }
+		if ( $variant_key && 'car' === $asset_type ) { $destination_url = add_query_arg( 'adc_variant', $variant_key, $destination_url ); }
 		$destination_url = esc_url_raw( $destination_url );
 		$destination_host = (string) wp_parse_url( $destination_url, PHP_URL_HOST );
 		$home_host = (string) wp_parse_url( home_url( '/' ), PHP_URL_HOST );
@@ -153,9 +293,9 @@ final class AffiliateReferralService {
 		if ( false === $starts_at || false === $expires_at || ( $starts_at && $expires_at && $expires_at <= $starts_at ) ) { return new \WP_Error( 'adc_affiliate_link_dates', __( 'تواريخ رابط الإحالة غير صالحة.', 'auto-dealership-core' ), array( 'status'=>400 ) ); }
 		$token = bin2hex( random_bytes( 16 ) );
 		$now = current_time( 'mysql', true );
-		$ok = $wpdb->insert( Schema::table( 'affiliate_links' ), array( 'affiliate_user_id'=>$affiliate_user_id, 'token'=>$token, 'asset_type'=>$asset_type, 'asset_id'=>$asset_id, 'campaign'=>sanitize_text_field( $campaign ), 'destination_url'=>$destination_url, 'starts_at'=>$starts_at ?: null, 'expires_at'=>$expires_at ?: null, 'created_by'=>get_current_user_id(), 'created_at'=>$now, 'updated_at'=>$now ), array( '%d','%s','%s','%d','%s','%s','%s','%s','%d','%s','%s' ) );
+		$ok = $wpdb->insert( Schema::table( 'affiliate_links' ), array( 'affiliate_user_id'=>$affiliate_user_id, 'token'=>$token, 'asset_type'=>$asset_type, 'asset_id'=>$asset_id, 'variant_key'=>$variant_key, 'variant_snapshot'=>$variant_snapshot ? wp_json_encode( $variant_snapshot, JSON_UNESCAPED_UNICODE ) : null, 'campaign'=>sanitize_text_field( $campaign ), 'destination_url'=>$destination_url, 'starts_at'=>$starts_at ?: null, 'expires_at'=>$expires_at ?: null, 'created_by'=>get_current_user_id(), 'created_at'=>$now, 'updated_at'=>$now ), array( '%d','%s','%s','%d','%s','%s','%s','%s','%s','%d','%s','%s' ) );
 		if ( 1 !== $ok ) { return new \WP_Error( 'adc_affiliate_link_failed', __( 'تعذر حفظ رابط الإحالة.', 'auto-dealership-core' ), array( 'status'=>500 ) ); }
-		return array( 'id'=>(int) $wpdb->insert_id, 'token'=>$token, 'url'=>add_query_arg( self::QUERY_KEY, $token, $destination_url ?: home_url( '/' ) ) );
+		return array( 'id'=>(int) $wpdb->insert_id, 'token'=>$token, 'url'=>self::link_url( array( 'token'=>$token, 'asset_type'=>$asset_type, 'asset_id'=>$asset_id, 'variant_key'=>$variant_key, 'destination_url'=>$destination_url ) ), 'variant_key'=>$variant_key );
 	}
 
 	private static function normalize_datetime( string $value ) {
@@ -244,13 +384,13 @@ final class AffiliateReferralService {
 		if ( 'car' === $link['asset_type'] && ! $requested_car_id ) { $requested_car_id = (int) $link['asset_id']; }
 		global $wpdb;
 		$now = current_time( 'mysql', true );
-		$changes = array( 'affiliate_link_id'=>(int) $link['id'], 'affiliate_click_id'=>(int) ( $context['click_id'] ?? 0 ), 'affiliate_user_id'=>(int) $link['affiliate_user_id'], 'affiliate_asset_type'=>sanitize_key( (string) $link['asset_type'] ), 'affiliate_asset_id'=>(int) $link['asset_id'], 'created_by'=>(int) $link['affiliate_user_id'], 'source'=>'referral', 'referred_at'=>$now, 'updated_at'=>$now );
-		$formats = array( '%d','%d','%d','%s','%d','%d','%s','%s','%s' );
+		$changes = array( 'affiliate_link_id'=>(int) $link['id'], 'affiliate_click_id'=>(int) ( $context['click_id'] ?? 0 ), 'affiliate_user_id'=>(int) $link['affiliate_user_id'], 'affiliate_asset_type'=>sanitize_key( (string) $link['asset_type'] ), 'affiliate_asset_id'=>(int) $link['asset_id'], 'affiliate_variant_key'=>sanitize_key( (string) ( $link['variant_key'] ?? '' ) ), 'created_by'=>(int) $link['affiliate_user_id'], 'source'=>'referral', 'referred_at'=>$now, 'updated_at'=>$now );
+		$formats = array( '%d','%d','%d','%s','%d','%s','%d','%s','%s','%s' );
 		if ( '' !== (string) $link['campaign'] ) { $changes['campaign'] = sanitize_text_field( (string) $link['campaign'] ); $formats[] = '%s'; }
 		foreach ( array( 'utm_source', 'utm_medium', 'utm_content' ) as $utm_key ) { if ( ! empty( $context[ $utm_key ] ) ) { $changes[ $utm_key ] = sanitize_text_field( (string) $context[ $utm_key ] ); $formats[] = '%s'; } }
 		$lead_update = $wpdb->update( Schema::table( 'leads' ), $changes, array( 'id'=>$lead_id ), $formats, array( '%d' ) );
 		if ( 1 !== $lead_update ) { return false; }
-		$inserted = $wpdb->insert( Schema::table( 'lead_attributions' ), array( 'lead_id'=>$lead_id, 'link_id'=>(int) $link['id'], 'click_id'=>(int) ( $context['click_id'] ?? 0 ), 'affiliate_user_id'=>(int) $link['affiliate_user_id'], 'asset_type'=>sanitize_key( (string) $link['asset_type'] ), 'asset_id'=>(int) $link['asset_id'], 'campaign'=>sanitize_text_field( (string) $link['campaign'] ), 'utm_source'=>sanitize_text_field( (string) ( $context['utm_source'] ?? '' ) ), 'utm_medium'=>sanitize_text_field( (string) ( $context['utm_medium'] ?? '' ) ), 'utm_content'=>sanitize_text_field( (string) ( $context['utm_content'] ?? '' ) ), 'created_at'=>$now ), array( '%d','%d','%d','%d','%s','%d','%s','%s','%s','%s','%s' ) );
+		$inserted = $wpdb->insert( Schema::table( 'lead_attributions' ), array( 'lead_id'=>$lead_id, 'link_id'=>(int) $link['id'], 'click_id'=>(int) ( $context['click_id'] ?? 0 ), 'affiliate_user_id'=>(int) $link['affiliate_user_id'], 'asset_type'=>sanitize_key( (string) $link['asset_type'] ), 'asset_id'=>(int) $link['asset_id'], 'variant_key'=>sanitize_key( (string) ( $link['variant_key'] ?? '' ) ), 'variant_snapshot'=>(string) ( $link['variant_snapshot'] ?? '' ), 'campaign'=>sanitize_text_field( (string) $link['campaign'] ), 'utm_source'=>sanitize_text_field( (string) ( $context['utm_source'] ?? '' ) ), 'utm_medium'=>sanitize_text_field( (string) ( $context['utm_medium'] ?? '' ) ), 'utm_content'=>sanitize_text_field( (string) ( $context['utm_content'] ?? '' ) ), 'created_at'=>$now ), array( '%d','%d','%d','%d','%s','%d','%s','%s','%s','%s','%s','%s','%s' ) );
 		return 1 === $inserted || false !== $wpdb->get_var( $wpdb->prepare( 'SELECT id FROM ' . Schema::table( 'lead_attributions' ) . ' WHERE lead_id=%d', $lead_id ) );
 	}
 }

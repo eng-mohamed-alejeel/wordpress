@@ -2650,3 +2650,10 @@ PHP	PHP
 سبب تغيير الفروع غير صالح.	The branch change reason is invalid.
 اكتب سبب تغيير الفروع قبل الحفظ.	Enter a branch change reason before saving.
 الفرع الأساسي	Primary branch
+أطراف الفرصة	Opportunity participants
+المندوب المسند	Assigned sales representative
+تاريخ الإسناد	Assignment date
+تاريخ الإنشاء	Created at
+غير متاح	Not available
+سجل المستخدم غير متوفر	User record unavailable
+إنشاء تلقائي من النظام	System-generated intake

@@ -202,7 +202,7 @@ $crm_public_lead_response = $http_request( '/wp-admin/admin-ajax.php', array(), 
 $crm_public_lead_data = json_decode( $crm_public_lead_response[1], true );
 $crm_public_lead_after = $crm_counts();
 $crm_public_lead_delta = array_map( static fn( $before, $after ) => $after - $before, $crm_public_lead_before, $crm_public_lead_after );
-adc_check( 200 === $crm_public_lead_response[0] && true === ( $crm_public_lead_data['success'] ?? false ) && ! isset( $crm_public_lead_data['data']['id'] ) && ! isset( $crm_public_lead_data['data']['customer_id'] ) && ! isset( $crm_public_lead_data['data']['lead_id'] ) && array( 1,1,0,0,1,6 ) === $crm_public_lead_delta, 'Anonymous lead AJAX creates one scoped CRM record without exposing internal identifiers.' );
+adc_check( 200 === $crm_public_lead_response[0] && true === ( $crm_public_lead_data['success'] ?? false ) && ! isset( $crm_public_lead_data['data']['id'] ) && ! isset( $crm_public_lead_data['data']['customer_id'] ) && ! isset( $crm_public_lead_data['data']['lead_id'] ) && array( 1,1,0,0,1,3 ) === $crm_public_lead_delta, 'Anonymous lead AJAX creates one scoped customer-service request without exposing internal identifiers.' );
 adc_check( 200 === $http_request( '/wp-admin/admin-ajax.php', array(), 'POST', $crm_public_lead_form, true )[0] && $crm_public_lead_after === $crm_counts(), 'Anonymous lead AJAX retry with the same idempotency key does not duplicate records.' );
 $crm_http_current_user = get_current_user_id();
 wp_set_current_user( 0 );
@@ -296,21 +296,23 @@ if ( 1 !== $wpdb->delete( $crm_lookup_stock, array( 'id'=>$crm_lookup_linked_sou
 $wpdb->delete( \AutoDealership\Audit\AuditLog::table_name(), array( 'event_key'=>'vehicle.created', 'subject_type'=>'vehicle', 'subject_id'=>(int) $crm_lookup_vehicle['id'] ), array( '%s', '%s', '%d' ) );
 $crm_request_path = $rest_path( '/auto-dealership/v1/leads/' . $crm_http_lead . '/request' );
 $crm_http_lead_scope = $wpdb->get_row( $wpdb->prepare( 'SELECT owner_user_id,branch_id FROM ' . Schema::table( 'leads' ) . ' WHERE id=%d', (int) $crm_http_lead ), ARRAY_A );
-$crm_http_request_assigned = (int) ( $crm_http_lead_scope['owner_user_id'] ?? 0 ) === (int) $sales_b;
-if ( (int) ( $crm_http_lead_scope['branch_id'] ?? 0 ) === (int) $branch_b['id'] && (int) ( $crm_http_lead_scope['owner_user_id'] ?? 0 ) !== (int) $sales_b ) {
+
+$service_b_http = $http_auth( $service_b );
+$crm_http_request_assigned = (int) ( $crm_http_lead_scope['owner_user_id'] ?? 0 ) === (int) $service_b;
+if ( (int) ( $crm_http_lead_scope['branch_id'] ?? 0 ) === (int) $branch_b['id'] && (int) ( $crm_http_lead_scope['owner_user_id'] ?? 0 ) !== (int) $service_b ) {
 	$crm_http_previous_user = get_current_user_id();
-	wp_set_current_user( $manager_b );
-	$crm_http_request_assigned = ! is_wp_error( \AutoDealership\Leads\LeadService::assign( (int) $crm_http_lead, (int) $sales_b, 'HTTP request read-scope fixture' ) );
+	wp_set_current_user( $admin );
+	$crm_http_request_assigned = ! is_wp_error( \AutoDealership\Leads\LeadService::assign_customer_request( (int) $crm_http_lead, (int) $service_b, 'HTTP request read-scope fixture' ) );
 	wp_set_current_user( $crm_http_previous_user );
 	$crm_http_lead_scope = $wpdb->get_row( $wpdb->prepare( 'SELECT owner_user_id,branch_id FROM ' . Schema::table( 'leads' ) . ' WHERE id=%d', (int) $crm_http_lead ), ARRAY_A );
 }
-adc_check( $crm_http_request_assigned && (int) ( $crm_http_lead_scope['branch_id'] ?? 0 ) === (int) $branch_b['id'] && (int) ( $crm_http_lead_scope['owner_user_id'] ?? 0 ) === (int) $sales_b, 'HTTP request read-scope fixture is assigned to its branch-B lead owner.' );
-$crm_request_owner_v1 = $http_request( $crm_request_path, $sales_b_http );
-$crm_request_owner_v2 = $http_request( $rest_v2_path( $crm_request_path ), $sales_b_http );
+adc_check( $crm_http_request_assigned && (int) ( $crm_http_lead_scope['branch_id'] ?? 0 ) === (int) $branch_b['id'] && (int) ( $crm_http_lead_scope['owner_user_id'] ?? 0 ) === (int) $service_b, 'HTTP request read-scope fixture is assigned to its branch-B customer-service owner.' );
+$crm_request_owner_v1 = $http_request( $crm_request_path, $service_b_http );
+$crm_request_owner_v2 = $http_request( $rest_v2_path( $crm_request_path ), $service_b_http );
 adc_check(
 	200 === $crm_request_owner_v1[0] && isset( json_decode( $crm_request_owner_v1[1], true )['revision'] )
 	&& 200 === $crm_request_owner_v2[0] && isset( json_decode( $crm_request_owner_v2[1], true )['data']['revision'] ),
-	'Assigned lead owner can read the linked request in both API versions.'
+	'Assigned customer-service owner can read the linked request in both API versions.'
 );
 adc_check( 401 === $http_request( $crm_request_path )[0] && 403 === $http_request( $crm_request_path, $crm_http_auth )[0] && 404 === $http_request( $crm_request_path, $sales_a_http )[0] && 404 === $http_request( $rest_v2_path( $crm_request_path ), $sales_a_http )[0], 'HTTP request details reject anonymous, customer and foreign-branch staff access in both API versions.' );
 $crm_http_lead_owner = (int) ( $crm_http_lead_scope['owner_user_id'] ?? 0 );
@@ -334,12 +336,12 @@ $crm_activity_v2_path = $rest_v2_path( $crm_activity_path );
 adc_check(
 	200 === $http_request( $crm_activity_path, $admin_http )[0]
 	&& str_contains( $http_request( $crm_activity_path, $admin_http )[1], 'HTTP visible reply' )
-	&& 200 === $http_request( $crm_activity_path, $sales_b_http )[0]
-	&& 200 === $http_request( $crm_activity_v2_path, $sales_b_http )[0]
+	&& 200 === $http_request( $crm_activity_path, $service_b_http )[0]
+	&& 200 === $http_request( $crm_activity_v2_path, $service_b_http )[0]
 	&& 404 === $http_request( $crm_activity_path, $crm_http_nonowner_auth )[0]
 	&& 404 === $http_request( $crm_activity_v2_path, $crm_http_nonowner_auth )[0]
 	&& 200 === $http_request( $crm_activity_v2_path, $admin_http )[0],
-	'HTTP activity history in both API versions is visible to the lead owner and administrator, but not a same-branch non-owner.'
+	'HTTP activity history in both API versions is visible to the customer-service owner and administrator, but not a same-branch sales user.'
 );
 $crm_assignment_auth = $http_auth( $crm_second_sales );
 $crm_marketer_auth = $http_auth( $crm_marketer );

@@ -244,6 +244,17 @@ $assert_visible_leads( $effective_role_accounts['dealership_general_manager'], a
 foreach ( array( 'dealership_marketing', 'dealership_chat_adviser', 'dealership_inventory', 'dealership_finance', 'dealership_purchasing', 'dealership_delivery', 'dealership_auditor', 'car_dealer_customer' ) as $role ) {
 	$assert_visible_leads( $effective_role_accounts[$role], array(), 'Role without matching website-lead visibility returns no CRM rows: ' . $role . '.' );
 }
+update_user_meta( $sales_a, 'car_dealer_phone', '+966500000101' );
+update_user_meta( $sales_a2, 'car_dealer_phone', '+966500000102' );
+$wpdb->update( Schema::table( 'leads' ), array( 'created_by' => $sales_a ), array( 'id' => $lead_a ), array( '%d' ), array( '%d' ) );
+wp_set_current_user( $sales_a );
+$lead_a_detail = LeadService::find_for_current_user( $lead_a );
+$lead_a_people = is_array( $lead_a_detail ) ? LeadService::opportunity_participants( $lead_a_detail ) : array();
+adc_check( is_array( $lead_a_detail ) && isset( $lead_a_people['creator'], $lead_a_people['assignee'] ) && $lead_a_people['creator']['id'] === $sales_a && $lead_a_people['creator']['phone'] === '+966500000101' && $lead_a_people['assignee']['id'] === $sales_a && $lead_a_people['assignee']['phone'] === '+966500000101', 'Opportunity details resolve creator and assigned salesperson from canonical WordPress user data.' );
+wp_set_current_user( $sales_b );
+$foreign_lead_detail = LeadService::find_for_current_user( $lead_a );
+adc_check( is_wp_error( $foreign_lead_detail ) && array() === LeadService::opportunity_participants( array( 'branch_id' => $branch_a['id'], 'owner_user_id' => $sales_a, 'created_by' => $sales_a ) ), 'Opportunity participant data remains unavailable outside the existing lead scope.' );
+wp_set_current_user( $admin );
 wp_set_current_user( $admin );
 $make_vehicle = static function ( string $suffix ) use ( $branch_a, $admin, $brand_reference, $location_reference ): int {
 	$previous = get_current_user_id();
@@ -296,6 +307,33 @@ $quote = SalesService::create_quote( $customer_a, $vehicle, $date, '', '', '', $
 adc_check( is_array( $quote ) && (int) $wpdb->get_var( $wpdb->prepare( 'SELECT affiliate_user_id FROM ' . $quotes . ' WHERE id=%d', $quote['id'] ) ) === $affiliate_user && 250000 === (int) $wpdb->get_var( $wpdb->prepare( 'SELECT affiliate_commission_amount FROM ' . $quotes . ' WHERE id=%d', $quote['id'] ) ), 'Quote locks the verified affiliate attribution and fixed commission snapshot.' );
 update_option( 'adc_affiliate_commission_amount', 400000, false );
 adc_check( 250000 === (int) $wpdb->get_var( $wpdb->prepare( 'SELECT affiliate_commission_amount FROM ' . $quotes . ' WHERE id=%d', $quote['id'] ) ), 'Changing the commission rate does not rewrite an existing quote snapshot.' );
+wp_set_current_user( $admin );
+$direct_lead_fixture = LeadService::create_public( array( 'name'=>'Synthetic direct affiliate', 'mobile'=>'+966500009991', 'email'=>'direct-affiliate-' . wp_generate_uuid4() . '@example.invalid', 'branch_id'=>$branch_a['id'] ) );
+if ( ! is_array( $direct_lead_fixture ) ) { throw new RuntimeException( 'Direct affiliate fixture creation failed: ' . ( is_wp_error( $direct_lead_fixture ) ? $direct_lead_fixture->get_error_code() : 'unknown' ) ); }
+$direct_lead = (int) $direct_lead_fixture['id'];
+$direct_customer = (int) $wpdb->get_var( $wpdb->prepare( 'SELECT customer_id FROM ' . Schema::table( 'leads' ) . ' WHERE id=%d', $direct_lead ) );
+$direct_vehicle = $make_vehicle( 'D1' );
+$wpdb->update( Schema::table( 'leads' ), array( 'source'=>'referral', 'consent_marketing'=>1, 'affiliate_user_id'=>$affiliate_user, 'stage'=>'won', 'outcome'=>'won', 'work_type'=>'sales_opportunity', 'opportunity_type'=>'sales_opportunity', 'requested_car_id'=>1, 'first_contact_at'=>current_time( 'mysql', true ), 'closed_at'=>current_time( 'mysql', true ) ), array( 'id'=>$direct_lead ), array( '%s','%d','%d','%s','%s','%s','%s','%d','%s','%s' ), array( '%d' ) );
+$wpdb->update( $vehicles, array( 'status'=>'sold' ), array( 'id'=>$direct_vehicle ), array( '%s' ), array( '%d' ) );
+$wpdb->insert( Schema::table( 'sales' ), array( 'quotation_id'=>0, 'reservation_id'=>0, 'customer_id'=>$direct_customer, 'vehicle_id'=>$direct_vehicle, 'status'=>'approved', 'owner_user_id'=>$sales_a, 'lead_id'=>$direct_lead, 'sale_amount'=>10000000, 'payment_method'=>'cash', 'employee_commission_amount'=>0, 'employee_commission_status'=>'disabled', 'invoice_reference'=>'DIRECT-AFFILIATE-1', 'approved_by'=>$admin, 'created_at'=>current_time( 'mysql', true ), 'updated_at'=>current_time( 'mysql', true ) ), array( '%d','%d','%d','%d','%s','%d','%d','%d','%s','%d','%s','%s','%d','%s','%s' ) );
+$direct_sale = (int) $wpdb->insert_id;
+wp_set_current_user( $admin );
+$missing_direct = AffiliateCommissionService::missing_sale_attributions();
+adc_check( (bool) array_filter( $missing_direct, static fn( array $row ): bool => (int) $row['sale_id'] === $direct_sale ), 'Direct CRM sales with a valid affiliate referral are detected when their commission is missing.' );
+$repaired_direct = AffiliateCommissionService::repair_sale_attribution( $direct_sale, 300000, 'Synthetic historical CRM attribution repair.' );
+adc_check( is_array( $repaired_direct ) && 'awaiting_delivery_or_settlement' === $repaired_direct['status'] && 300000 === (int) $wpdb->get_var( $wpdb->prepare( 'SELECT affiliate_commission_amount FROM ' . Schema::table( 'sales' ) . ' WHERE id=%d', $direct_sale ) ), 'Historical direct CRM attribution stores an audited commission snapshot without creating a payable balance before delivery.' );
+wp_set_current_user( $affiliate_user );
+$affiliate_direct_sales = AffiliateCommissionService::own_sales();
+adc_check( is_array( $affiliate_direct_sales ) && (bool) array_filter( $affiliate_direct_sales, static fn( array $row ): bool => (int) $row['sale_id'] === $direct_sale && 'CRM-' . $direct_sale === (string) $row['quote_number'] ), 'Affiliate dashboard includes direct CRM sales without a quotation row.' );
+wp_set_current_user( $sales_a );
+$wpdb->delete( Schema::table( 'sales' ), array( 'id'=>$direct_sale ), array( '%d' ) );
+$wpdb->delete( Schema::table( 'activities' ), array( 'lead_id'=>$direct_lead ), array( '%d' ) );
+$wpdb->delete( Schema::table( 'lead_stage_history' ), array( 'lead_id'=>$direct_lead ), array( '%d' ) );
+$wpdb->delete( $audit, array( 'subject_type'=>'lead', 'subject_id'=>$direct_lead ), array( '%s','%d' ) );
+$wpdb->delete( Schema::table( 'leads' ), array( 'id'=>$direct_lead ), array( '%d' ) );
+$wpdb->delete( Schema::table( 'customers' ), array( 'id'=>$direct_customer ), array( '%d' ) );
+foreach ( array( 'vehicle_movements','vehicle_receipts','vehicle_inspections','vehicle_issues' ) as $direct_vehicle_table ) { $wpdb->delete( Schema::table( $direct_vehicle_table ), array( 'vehicle_id'=>$direct_vehicle ), array( '%d' ) ); }
+$wpdb->delete( Schema::table( 'vehicles' ), array( 'id'=>$direct_vehicle ), array( '%d' ) );
 $input = array( 'vehicle_id' => $vehicle, 'customer_id' => $customer_b, 'idempotency_key' => wp_generate_uuid4() );
 adc_check( is_wp_error( ReservationService::create( $input ) ), 'Reservation service rejects foreign customer IDs.' );
 $input['customer_id'] = $customer_a;
@@ -427,9 +465,10 @@ add_filter( 'query', $break_activity_insert );
 adc_check( is_wp_error( LeadService::create_public( array( 'name' => 'Legacy rollback', 'mobile' => '+966500000098', 'branch_id' => $branch_a['id'] ), array( 'type' => 'message', 'id' => 998 ), 'Imported request context' ) ), 'Legacy context failure rejects the imported lead.' );
 remove_filter( 'query', $break_activity_insert );
 adc_check( $lead_count === (int) $wpdb->get_var( "SELECT COUNT(*) FROM $leads_table" ) && $customer_count === (int) $wpdb->get_var( "SELECT COUNT(*) FROM $customers" ), 'Failed legacy context insert rolls back customer and lead for safe retry.' );
+wp_set_current_user( $service_a );
 $owned_lead_id = (int) $wpdb->get_var( $wpdb->prepare( "SELECT id FROM $leads_table WHERE customer_id = %d", $customer_a ) );
 $owned_contact_result = LeadService::record_first_contact( $owned_lead_id, 'call', current_time( 'Y-m-d\TH:i' ), 'Reached customer', 'Synthetic first contact' );
-if ( is_wp_error( $owned_contact_result ) ) { throw new RuntimeException( 'CRM first-contact fixture failed.' ); }
+if ( is_wp_error( $owned_contact_result ) ) { throw new RuntimeException( 'Customer-service first-contact fixture failed.' ); }
 $activity_count = (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM $activities_table WHERE lead_id = %d", $owned_lead_id ) );
 add_filter( 'query', $break_audit );
 adc_check( is_wp_error( LeadService::update_stage( $owned_lead_id, 'qualified', 'Audit rollback' ) ), 'Audit failure rejects lead stage change.' );
@@ -510,7 +549,7 @@ adc_check( 400 === $server->dispatch( $rest_request )->get_status(), 'REST quote
 $rest_request = new WP_REST_Request( 'GET', '/auto-dealership/v1/leads' );
 $rest_response = $server->dispatch( $rest_request );
 $lead_items = $rest_response->get_data()['items'] ?? $rest_response->get_data();
-adc_check( 200 === $rest_response->get_status() && count( $lead_items ) === 1 && (int) $lead_items[0]['customer_id'] === $customer_a, 'REST lead list returns only owned same-branch customer.' );
+adc_check( 200 === $rest_response->get_status() && 0 === count( $lead_items ), 'REST sales-opportunity list excludes customer-service requests.' );
 $versions_request = new WP_REST_Request( 'GET', '/auto-dealership/v1/quotations/' . $pricing_quote['id'] . '/versions' );
 $versions_response = $server->dispatch( $versions_request );
 adc_check( 200 === $versions_response->get_status() && 3 === count( $versions_response->get_data() ) && 3 === (int) $versions_response->get_data()[0]['version'], 'Quote owner can read ordered immutable versions through REST.' );
@@ -1053,14 +1092,14 @@ try {
 		$missing = array_values( array_diff( $included, array_intersect( $v1_ids, $v2_ids ) ) );
 		adc_check( $valid, $label . ' status=' . $v1[0] . '/' . $v2[0] . ' missing=' . wp_json_encode( $missing ) . ' unexpected=' . wp_json_encode( $unexpected ) );
 	};
-	$assert_http_lead_scope( $sales_a, array( $lead_a ), array( $lead_a2, $lead_b ), 'Sales HTTP list is limited to the employee-owned lead across API versions.' );
-	$assert_http_lead_scope( $sales_a2, array( $lead_a2 ), array( $lead_a, $lead_b ), 'A second same-branch salesperson cannot see a colleague lead over HTTP.' );
-	$assert_http_lead_scope( $sales_b, array( $lead_b ), array( $lead_a, $lead_a2 ), 'Sales HTTP list cannot reveal leads from another branch.' );
-	$assert_http_lead_scope( $manager_a, array( $lead_a, $lead_a2 ), array( $lead_b ), 'Branch-A manager HTTP list includes branch-A leads only.' );
-	$assert_http_lead_scope( $manager_b, array( $lead_b ), array( $lead_a, $lead_a2 ), 'Branch-B manager HTTP list includes branch-B leads only.' );
-	$assert_http_lead_scope( $service_a, array( $lead_a, $lead_a2 ), array( $lead_b ), 'Customer-service HTTP list is bounded to branch A.' );
-	$assert_http_lead_scope( $service_b, array( $lead_b ), array( $lead_a, $lead_a2 ), 'Customer-service HTTP list is bounded to branch B.' );
-	$assert_http_lead_scope( $effective_role_accounts['dealership_general_manager'], array( $lead_a, $lead_a2 ), array( $lead_b ), 'General-manager HTTP list remains bounded to its assigned branch.' );
+	$assert_http_lead_scope( $sales_a, array(), array( $lead_a, $lead_a2, $lead_b ), 'Sales HTTP list excludes customer-service requests across API versions.' );
+	$assert_http_lead_scope( $sales_a2, array(), array( $lead_a, $lead_a2, $lead_b ), 'A second salesperson cannot see customer-service requests over HTTP.' );
+	$assert_http_lead_scope( $sales_b, array(), array( $lead_a, $lead_a2, $lead_b ), 'Sales HTTP list cannot reveal customer-service requests.' );
+	$assert_http_lead_scope( $manager_a, array(), array( $lead_a, $lead_a2, $lead_b ), 'Branch-A manager HTTP list excludes customer-service requests.' );
+	$assert_http_lead_scope( $manager_b, array(), array( $lead_a, $lead_a2, $lead_b ), 'Branch-B manager HTTP list excludes customer-service requests.' );
+	$assert_http_lead_scope( $service_a, array(), array( $lead_a, $lead_a2, $lead_b ), 'Customer-service requests use the dedicated queue, not the sales HTTP list.' );
+	$assert_http_lead_scope( $service_b, array(), array( $lead_a, $lead_a2, $lead_b ), 'Customer-service queue records remain out of the sales HTTP list.' );
+	$assert_http_lead_scope( $effective_role_accounts['dealership_general_manager'], array(), array( $lead_a, $lead_a2, $lead_b ), 'General-manager HTTP list excludes customer-service requests.' );
 	$assert_http_lead_scope( $effective_role_accounts['dealership_chat_adviser'], array(), array( $lead_a, $lead_a2, $lead_b ), 'Chat adviser cannot view leads assigned to sales users.' );
 	foreach ( array( 'dealership_inventory', 'dealership_finance', 'dealership_purchasing', 'dealership_delivery', 'dealership_auditor', 'car_dealer_customer' ) as $role ) {
 		$role_auth = $http_auth( $effective_role_accounts[$role] );
@@ -1629,7 +1668,7 @@ try {
 	adc_check( 403 === $http_request( $rest_path( '/auto-dealership/v1/branches' ), $sales_b_http, 'POST', array( 'code' => 'HTTP-DENIED', 'name' => 'Denied branch' ) )[0] && $branch_count === (int) $wpdb->get_var( 'SELECT COUNT(*) FROM ' . Schema::table( 'branches' ) ), 'Non-administrator cannot create a branch through HTTP.' );
 
 	$leads_path = $rest_path( '/auto-dealership/v1/leads' );
-	list( $public_lead_status, $public_lead_body ) = $http_request( $leads_path, array(), 'POST', array( 'name' => 'HTTP CRM customer', 'mobile' => '+966511111111', 'email' => 'http-crm@example.invalid', 'branch_id' => $branch_b['id'], 'consent_marketing' => true ) );
+	list( $public_lead_status, $public_lead_body ) = $http_request( $leads_path, array(), 'POST', array( 'name' => 'HTTP CRM customer', 'mobile' => '+966511111111', 'email' => 'http-crm@example.invalid', 'branch_id' => $branch_b['id'], 'car_id' => (int) $crm_car, 'consent_marketing' => true ) );
 	$public_lead = json_decode( $public_lead_body, true );
 	$http_lead_id = (int) ( $public_lead['id'] ?? 0 );
 	adc_check( 200 === $public_lead_status && $http_lead_id > 0 && 'new' === $wpdb->get_var( $wpdb->prepare( 'SELECT stage FROM ' . Schema::table( 'leads' ) . ' WHERE id = %d', $http_lead_id ) ), 'Public HTTP lead intake creates a validated new lead in an active branch.' );
@@ -1664,11 +1703,11 @@ try {
 		'Lead listing in v1 and v2 includes assigned records for their owner and excludes them from same-branch non-owners and other branches.'
 	);
 	wp_set_current_user( $admin );
-	$crm_formula_lead = LeadService::create_public( array( 'name'=>'=HYPERLINK("https://example.invalid","fixture")', 'mobile'=>'+966501234599', 'email'=>'formula-csv@example.invalid', 'branch_id'=>(int) $branch_b['id'] ) );
+	$crm_formula_lead = LeadService::create_public( array( 'name'=>'=HYPERLINK("https://example.invalid","fixture")', 'mobile'=>'+966501234599', 'email'=>'formula-csv@example.invalid', 'branch_id'=>(int) $branch_b['id'], 'car_id'=>999, 'opportunity_type'=>'sales_opportunity' ) );
 	$crm_csv_peer = $make_user( 'crm_csv_peer', 'dealership_sales', (int) $branch_b['id'] );
 	$crm_csv_foreign = $make_user( 'crm_csv_foreign', 'dealership_sales', (int) $branch_c['id'] );
-	$crm_peer_lead = LeadService::create_public( array( 'name'=>'Same branch peer fixture', 'mobile'=>'+966501234598', 'email'=>'same-branch-peer@example.invalid', 'branch_id'=>(int) $branch_b['id'] ) );
-	$crm_foreign_lead = LeadService::create_public( array( 'name'=>'Foreign branch fixture', 'mobile'=>'+966501234597', 'email'=>'foreign-branch@example.invalid', 'branch_id'=>(int) $branch_c['id'] ) );
+	$crm_peer_lead = LeadService::create_public( array( 'name'=>'Same branch peer fixture', 'mobile'=>'+966501234598', 'email'=>'same-branch-peer@example.invalid', 'branch_id'=>(int) $branch_b['id'], 'car_id'=>999, 'opportunity_type'=>'sales_opportunity' ) );
+	$crm_foreign_lead = LeadService::create_public( array( 'name'=>'Foreign branch fixture', 'mobile'=>'+966501234597', 'email'=>'foreign-branch@example.invalid', 'branch_id'=>(int) $branch_c['id'], 'car_id'=>999, 'opportunity_type'=>'sales_opportunity' ) );
 	$crm_fixtures_valid = is_array( $crm_formula_lead ) && is_array( $crm_peer_lead ) && is_array( $crm_foreign_lead )
 		&& ! is_wp_error( LeadService::assign( (int) $crm_formula_lead['id'], $sales_b ) )
 		&& ! is_wp_error( LeadService::assign( (int) $crm_peer_lead['id'], $crm_csv_peer ) )
@@ -1810,12 +1849,12 @@ try {
 	$crm_limit_campaign = 'adc-export-limit-' . wp_generate_password( 10, false, false );
 	$crm_limit_customer_id = (int) $wpdb->get_var( $wpdb->prepare( 'SELECT customer_id FROM ' . Schema::table( 'leads' ) . ' WHERE id=%d', (int) $crm_formula_lead['id'] ) );
 	$crm_limit_table = Schema::table( 'leads' );
-	$crm_limit_columns = 'customer_id,branch_id,owner_user_id,source,campaign,platform,created_by,stage,lost_reason,priority,created_at,updated_at';
-	$crm_limit_row_values = array( $crm_limit_customer_id, (int) $branch_b['id'], (int) $sales_b, 'website', $crm_limit_campaign, 'limit-fixture', (int) $sales_b, 'contacted', '', 'normal', current_time( 'mysql', true ), current_time( 'mysql', true ) );
+	$crm_limit_columns = 'customer_id,branch_id,owner_user_id,source,campaign,platform,created_by,stage,lost_reason,priority,created_at,updated_at,work_type';
+	$crm_limit_row_values = array( $crm_limit_customer_id, (int) $branch_b['id'], (int) $sales_b, 'website', $crm_limit_campaign, 'limit-fixture', (int) $sales_b, 'contacted', '', 'normal', current_time( 'mysql', true ), current_time( 'mysql', true ), 'sales_opportunity' );
 	$crm_limit_inserted = 0;
 	for ( $batch_start = 0; $batch_start < 5000; $batch_start += 200 ) {
 		$batch_size = min( 200, 5000 - $batch_start );
-		$batch_rows = array_fill( 0, $batch_size, '(%d,%d,%d,%s,%s,%s,%d,%s,%s,%s,%s,%s)' );
+		$batch_rows = array_fill( 0, $batch_size, '(%d,%d,%d,%s,%s,%s,%d,%s,%s,%s,%s,%s,%s)' );
 		$batch_args = array();
 		for ( $batch_index = 0; $batch_index < $batch_size; ++$batch_index ) { array_push( $batch_args, ...$crm_limit_row_values ); }
 		$insert_sql = $wpdb->prepare( 'INSERT INTO ' . $crm_limit_table . ' (' . $crm_limit_columns . ') VALUES ' . implode( ',', $batch_rows ), $batch_args );
@@ -1843,7 +1882,7 @@ try {
 	$crm_limit_extra_insert = $wpdb->insert(
 		$crm_limit_table,
 		array_combine( explode( ',', $crm_limit_columns ), $crm_limit_row_values ),
-		array( '%d','%d','%d','%s','%s','%s','%d','%s','%s','%s','%s','%s' )
+		array( '%d','%d','%d','%s','%s','%s','%d','%s','%s','%s','%s','%s','%s' )
 	);
 	$crm_rejected_audit_before = (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM $audit WHERE event_key=%s", 'leads.csv_export_rejected' ) );
 	list( $crm_over_limit_status, $crm_over_limit_body ) = $http_request( '/wp-admin/admin-post.php', $sales_b_http, 'POST', $crm_limit_form, true );

@@ -67,6 +67,10 @@ foreach(array('dealership_sales_manager','dealership_general_manager','dealershi
  ob_start();WorkDashboardView::render();$html=ob_get_clean();$check(str_contains($html,'adc-work-dashboard')&&!str_contains($html,'FOREIGN_CUSTOMER_SECRET'),'Role renders without exposing foreign labels '.$role);
 }
 wp_set_current_user(0);$check(!AccountDashboard::available()&&is_wp_error(WorkDashboard::snapshot()),'Anonymous work projection denied');
+wp_set_current_user($admin);$affiliate=wp_insert_user(array('user_login'=>'workspace_affiliate','user_pass'=>wp_generate_password(32),'role'=>'dealership_marketing_affiliate'));
+$check(!is_wp_error($affiliate)&&!is_wp_error(\AutoDealership\Core\ConfigurationService::assign_branches($affiliate,$a['id'],array($a['id']))),'Create isolated affiliate account');
+wp_set_current_user($affiliate);$_GET=array();ob_start();WorkDashboardView::render();$affiliate_html=ob_get_clean();
+$check(str_contains($affiliate_html,'page=adc-affiliate-links')&&str_contains($affiliate_html,'روابط الإحالة'),'Affiliate account work dashboard exposes its referral-link workspace');
 wp_set_current_user($admin);$_GET=array();$portal_settings=get_option('adc_portal_settings',null);update_option('adc_portal_settings',array('enabled'=>false));
 $check(AccountDashboard::work()&&!is_wp_error(WorkDashboard::snapshot()),'Disabling the customer portal does not disable authorized work navigation');
 null===$portal_settings?delete_option('adc_portal_settings'):update_option('adc_portal_settings',$portal_settings);

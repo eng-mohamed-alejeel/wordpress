@@ -4,7 +4,7 @@ if(PHP_SAPI!=='cli'||!defined('DB_NAME')||!preg_match('/\Aadc_verify_[a-f0-9]{16
 use AutoDealership\Inventory\VehicleService;
 use AutoDealership\Database\Schema;
 wp_set_current_user($admin);
-$http_vehicle=VehicleService::create(array('vin'=>'TESTJRNY000000002','stock_number'=>'JOURNEY-HTTP','brand'=>'Test','model'=>'HTTP journey','model_year'=>2026,'condition'=>'new','branch_id'=>$branch['id'],'retail_price'=>10000000,'purchase_cost'=>9000000));
+$http_vehicle=VehicleService::create(array('vin'=>'TESTJRNY000000003','stock_number'=>'JOURNEY-HTTP','brand'=>'Test','model'=>'HTTP journey','model_year'=>2026,'condition'=>'new','branch_id'=>$branch['id'],'retail_price'=>10000000,'purchase_cost'=>9000000));
 $wpdb->update(Schema::table('vehicles'),array('status'=>'available'),array('id'=>$http_vehicle['id']));
 $user=new WP_User($sales);foreach(array('adc_create_quotes','adc_request_discounts','adc_start_sales')as$cap){$user->add_cap($cap);}
 update_user_meta($sales,'locale','en_US');update_option('active_plugins',array('auto-dealership-core/auto-dealership-core.php'));

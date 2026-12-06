@@ -17,6 +17,7 @@ final class AffiliateCommissionPage {
 		add_action( 'admin_post_adc_affiliate_commission_migration_resolve', array( self::class, 'resolve_migration_issue' ) );
 		add_action( 'admin_post_adc_affiliate_notification_preferences', array( self::class, 'save_notification_preferences' ) );
 		add_action( 'admin_post_adc_affiliate_commission_reconciliation', array( self::class, 'run_reconciliation' ) );
+		add_action( 'admin_post_adc_affiliate_commission_repair', array( self::class, 'repair_attribution' ) );
 		add_action( 'admin_post_adc_affiliate_commission_fingerprint', array( self::class, 'save_fingerprint_setting' ) );
 	}
 
@@ -42,6 +43,7 @@ final class AffiliateCommissionPage {
 		echo '<p>' . esc_html( self::text( 'قيمة ثابتة لكل صفقة مكتملة. تغيير القيمة لا يؤثر على العروض التي أُنشئت سابقًا. القيمة صفر توقف ربط إحالات جديدة.', 'A fixed amount per completed sale. Changes do not affect existing quotations. Zero disables new referral attribution.' ) ) . '</p>';
 		self::render_summary( AffiliateCommissionService::account_summary( 0 ), self::text( 'ملخص الفروع المتاحة', 'Accessible commission summary' ) );
 		self::render_operations_health();
+		self::render_missing_attributions();
 		self::render_migration();
 		echo '<p class="description">' . esc_html( self::text( 'بصمة الحركات المالية مفعّلة إلزاميًا لحماية سلامة دفتر العمولات.', 'Financial movement fingerprints are mandatory to protect commission-ledger integrity.' ) ) . '</p>';
 		echo '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '">';
@@ -78,6 +80,21 @@ final class AffiliateCommissionPage {
 			echo '</ul>';
 		}
 		self::render_pager( $data );
+	}
+
+	private static function render_missing_attributions(): void {
+		$rows = AffiliateCommissionService::missing_sale_attributions();
+		echo '<h3>' . esc_html( self::text( 'إحالات مبيعات تحتاج استكمال العمولة', 'Sales with incomplete affiliate attribution' ) ) . '</h3><p>' . esc_html( self::text( 'تظهر هنا الصفقات الناجحة المرتبطة بمسوق ولم تُنشأ لها عمولة بعد. أدخل المبلغ المعتمد وسبب الإصلاح؛ لا ينشئ النظام رصيدًا إلا بعد التسليم والسداد الكامل.', 'Successful attributed sales without a commission record appear here. Enter the approved amount and a documented reason; no ledger balance is created until delivery and full settlement.' ) ) . '</p>';
+		if ( ! $rows ) { echo '<p>' . esc_html( self::text( 'لا توجد إحالات تحتاج إصلاحًا.', 'No incomplete affiliate attributions found.' ) ) . '</p>'; return; }
+		echo '<table class="widefat striped"><thead><tr><th>' . esc_html( self::text( 'البيع', 'Sale' ) ) . '</th><th>' . esc_html( self::text( 'الفرصة', 'Opportunity' ) ) . '</th><th>' . esc_html( self::text( 'المسوق', 'Affiliate' ) ) . '</th><th>' . esc_html( self::text( 'حالة البيع', 'Sale status' ) ) . '</th><th>' . esc_html( self::text( 'المبلغ', 'Amount' ) ) . '</th><th>' . esc_html( self::text( 'الإجراء', 'Action' ) ) . '</th></tr></thead><tbody>';
+		foreach ( $rows as $row ) {
+			$id = (int) $row['sale_id'];
+			$amount = (int) ( $row['suggested_amount'] ?? 0 );
+			echo '<tr><td>#' . $id . '</td><td>#' . absint( $row['lead_id'] ) . '</td><td>' . esc_html( (string) $row['display_name'] ) . '</td><td>' . esc_html( self::status_label( (string) $row['sale_status'] ) ) . '</td><td><form class="adc-inline-action-form" method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '">';
+			wp_nonce_field( 'adc_affiliate_commission_repair_' . $id );
+			echo '<input type="hidden" name="action" value="adc_affiliate_commission_repair"><input type="hidden" name="sale_id" value="' . $id . '"><label><span class="screen-reader-text">' . esc_html( self::text( 'مبلغ العمولة', 'Commission amount' ) ) . '</span><input type="number" name="amount" min="0.01" step="' . esc_attr( \AutoDealership\Core\CurrencySettings::input_step() ) . '" value="' . esc_attr( Money::decimal( $amount ) ) . '" required></label> ' . esc_html( \AutoDealership\Core\CurrencySettings::ui_unit() ) . '</td><td><input type="text" name="reason" maxlength="1000" placeholder="' . esc_attr( self::text( 'سبب الإصلاح مطلوب', 'Documented reason required' ) ) . '" required> <button class="button">' . esc_html( self::text( 'إصلاح الإسناد', 'Repair attribution' ) ) . '</button></form></td></tr>';
+		}
+		echo '</tbody></table>';
 	}
 
 	private static function render_migration(): void {
@@ -249,5 +266,16 @@ final class AffiliateCommissionPage {
 		$result = AffiliateCommissionReconciliation::run_now();
 		if ( is_wp_error( $result ) ) { wp_die( esc_html( $result->get_error_message() ), '', array( 'response'=>(int) ( $result->get_error_data()['status'] ?? 500 ) ) ); }
 		wp_safe_redirect( admin_url( 'admin.php?page=adc-affiliate-commissions&reconciled=1' ) ); exit;
+	}
+
+	public static function repair_attribution(): void {
+		$sale_id = absint( $_POST['sale_id'] ?? 0 );
+		check_admin_referer( 'adc_affiliate_commission_repair_' . $sale_id );
+		Money::require_currency_form();
+		$amount = Money::from_major( wp_unslash( $_POST['amount'] ?? '' ) );
+		if ( null === $amount ) { wp_die( esc_html__( 'أدخل مبلغًا صحيحًا وفق دقة العملة المفعّلة.', 'auto-dealership-core' ), '', array( 'response'=>400 ) ); }
+		$result = AffiliateCommissionService::repair_sale_attribution( $sale_id, $amount, sanitize_textarea_field( wp_unslash( $_POST['reason'] ?? '' ) ) );
+		if ( is_wp_error( $result ) ) { wp_die( esc_html( $result->get_error_message() ), '', array( 'response'=>(int) ( $result->get_error_data()['status'] ?? 400 ) ) ); }
+		wp_safe_redirect( admin_url( 'admin.php?page=adc-affiliate-commissions&saved=1' ) ); exit;
 	}
 }

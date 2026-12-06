@@ -63,6 +63,7 @@ final class PublicIntake {
 		if ( is_wp_error( $identity ) ) { return $identity; }
 		if ( $compatibility_type && ( mb_strlen( $identity['name'] ) > 120 || '' === $identity['email'] ) ) { return self::error( 'adc_invalid_lead', 400 ); }
 		$branch = Money::parse( $input['branch_id'] ?? 0 );
+		$requested_branch = $branch;
 		$post_id = Money::parse( $input['car_id'] ?? 0 );
 		$key = strtolower( $input['idempotency_key'] ?? '' );
 		$kind = 'booking' === $compatibility_type ? 'test_drive' : ( $input['request_kind'] ?? 'contact' );
@@ -95,7 +96,14 @@ final class PublicIntake {
 		if ( 'message' === $compatibility_type && 'contact' === $kind && '' === trim( $message ) ) { return self::error( 'adc_invalid_lead', 400 ); }
 		$context = 'Request: ' . $kind;
 		if ( $post_id ) { $context .= "\nVehicle post: " . $post_id; }
-		if($selected_variant){$context.="\nSelected option: ".$selected_variant['full_name']."\nColor: ".$selected_variant['exterior_color']."\nPublic price at request: ".\AutoDealership\Inventory\VehicleColors::price_label($selected_variant);}
+		if ( $selected_variant ) {
+			$variant_branches = LeadService::available_branch_ids( $post_id, (string) $input['vehicle_option'], array( 'available' ) );
+			if ( ! $variant_branches || ( $requested_branch && ! in_array( (int) $requested_branch, $variant_branches, true ) ) ) { return self::error( 'adc_intake_vehicle_unavailable', 400 ); }
+			if ( $requested_branch ) { $branch = $requested_branch; }
+			elseif ( 1 === count( $variant_branches ) ) { $branch = (int) $variant_branches[0]; }
+			else { $branch = (int) get_option( 'adc_default_branch_id', 0 ); if ( ! in_array( $branch, $variant_branches, true ) ) { return self::error( 'adc_intake_vehicle_unavailable', 400 ); } }
+			$context.="\nSelected option: ".$selected_variant['full_name']."\nColor: ".$selected_variant['exterior_color']."\nPublic price at request: ".\AutoDealership\Inventory\VehicleColors::price_label($selected_variant);
+		}
 		if ( $date ) { $context .= "\nRequested appointment: $date $time (" . wp_timezone_string() . ')'; }
 		if ( '' !== $message ) { $context .= "\n" . $message; }
 		$rate = PublicRequestGuard::consume( 'intake' );

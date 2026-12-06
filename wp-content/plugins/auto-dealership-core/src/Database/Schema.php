@@ -5,7 +5,7 @@ defined( 'ABSPATH' ) || exit;
 
 /** Installs versioned operational tables using WordPress dbDelta. */
 final class Schema {
-	public const VERSION = '1.49.0';
+	public const VERSION = '1.54.0';
 
 	public static function table( string $name ): string {
 		global $wpdb;
@@ -319,7 +319,12 @@ final class Schema {
 				ad_url varchar(500) NOT NULL DEFAULT '',
 				intake_type varchar(32) NOT NULL DEFAULT 'contact',
 				opportunity_type varchar(24) NOT NULL DEFAULT 'general_inquiry',
+				work_type varchar(24) NOT NULL DEFAULT 'service_request',
+				service_status varchar(24) NOT NULL DEFAULT 'new',
 				requested_car_id bigint(20) unsigned NOT NULL DEFAULT 0,
+				requested_variant_key char(64) NOT NULL DEFAULT '',
+				requested_variant_snapshot longtext NOT NULL,
+				requested_vehicle_id bigint(20) unsigned NOT NULL DEFAULT 0,
 				final_vehicle_id bigint(20) unsigned NOT NULL DEFAULT 0,
 				vehicle_change_reason text NOT NULL,
 				vehicle_changed_by bigint(20) unsigned NOT NULL DEFAULT 0,
@@ -339,6 +344,7 @@ final class Schema {
 				affiliate_user_id bigint(20) unsigned NOT NULL DEFAULT 0,
 				affiliate_asset_type varchar(24) NOT NULL DEFAULT '',
 				affiliate_asset_id bigint(20) unsigned NOT NULL DEFAULT 0,
+				affiliate_variant_key char(64) NOT NULL DEFAULT '',
 				stage varchar(32) NOT NULL DEFAULT 'new',
 				outcome varchar(24) NOT NULL DEFAULT 'open',
 				closure_reason_code varchar(32) NOT NULL DEFAULT '',
@@ -358,6 +364,10 @@ final class Schema {
 				priority varchar(16) NOT NULL DEFAULT 'normal',
 				legacy_request_type varchar(16) NULL,
 				legacy_request_id bigint(20) unsigned NULL,
+				parent_lead_id bigint(20) unsigned NOT NULL DEFAULT 0,
+				converted_opportunity_id bigint(20) unsigned NOT NULL DEFAULT 0,
+				converted_at datetime NULL,
+				converted_by bigint(20) unsigned NOT NULL DEFAULT 0,
 				public_request_key char(64) NULL,
 				public_payload_hash char(64) NULL,
 				created_at datetime NOT NULL,
@@ -374,10 +384,15 @@ final class Schema {
 				KEY closure_reason (closure_reason_code),
 				KEY campaign (campaign),
 				KEY duplicate_intake (customer_id,intake_type,requested_car_id,stage),
+				KEY requested_variant (requested_car_id,requested_variant_key,outcome),
+				KEY requested_vehicle (requested_vehicle_id),
 				KEY external_lookup (source,external_id),
 				KEY created_by (created_by),
 				KEY source (source),
 				KEY opportunity_type (opportunity_type),
+				KEY work_type (work_type,branch_id,service_status),
+				KEY parent_lead_id (parent_lead_id),
+				KEY converted_opportunity_id (converted_opportunity_id),
 				KEY final_vehicle (final_vehicle_id),
 				KEY revision (revision),
 				KEY affiliate_lookup (affiliate_user_id,affiliate_link_id,created_at)
@@ -457,6 +472,7 @@ final class Schema {
 				vehicle_id bigint(20) unsigned NOT NULL,
 				branch_id bigint(20) unsigned NOT NULL DEFAULT 0,
 				owner_user_id bigint(20) unsigned NOT NULL,
+				opportunity_id bigint(20) unsigned NOT NULL DEFAULT 0,
 				marketing_lead_id bigint(20) unsigned NOT NULL DEFAULT 0,
 				affiliate_user_id bigint(20) unsigned NOT NULL DEFAULT 0,
 				affiliate_commission_amount bigint(20) unsigned NOT NULL DEFAULT 0,
@@ -491,7 +507,8 @@ final class Schema {
 				UNIQUE KEY quote_number (quote_number),
 				KEY customer_id (customer_id),
 				KEY vehicle_id (vehicle_id),
-				KEY branch_id (branch_id)
+				KEY branch_id (branch_id),
+				KEY opportunity_lookup (opportunity_id,status)
 			) $collate ENGINE=InnoDB",
 			"CREATE TABLE " . self::table( 'quotation_versions' ) . " (
 				id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
@@ -565,6 +582,9 @@ final class Schema {
 				status varchar(32) NOT NULL DEFAULT 'pending_approval',
 				owner_user_id bigint(20) unsigned NOT NULL DEFAULT 0,
 				lead_id bigint(20) unsigned NOT NULL DEFAULT 0,
+				affiliate_user_id bigint(20) unsigned NOT NULL DEFAULT 0,
+				affiliate_commission_amount bigint(20) unsigned NOT NULL DEFAULT 0,
+				affiliate_currency_code char(3) NOT NULL DEFAULT '',
 				sale_amount bigint(20) unsigned NOT NULL DEFAULT 0,
 				payment_method varchar(24) NOT NULL DEFAULT '',
 				employee_commission_amount bigint(20) unsigned NOT NULL DEFAULT 0,
@@ -577,6 +597,7 @@ final class Schema {
 				PRIMARY KEY  (id),
 				KEY status_created (status,created_at),
 				KEY lead_id (lead_id),
+				KEY affiliate_lookup (affiliate_user_id,status),
 				KEY vehicle_id (vehicle_id)
 			) $collate ENGINE=InnoDB",
 			"CREATE TABLE " . self::table( 'delivery_documents' ) . " (
@@ -832,8 +853,15 @@ final class Schema {
 			// is backfilled from the latest active sale for the same opportunity.
 			$wpdb->query( "UPDATE `" . self::table( 'leads' ) . "` l INNER JOIN `" . self::table( 'sales' ) . "` s ON s.lead_id=l.id AND s.status NOT IN ('cancelled','rejected','void','returned','paid_sale_returned') LEFT JOIN `" . self::table( 'sales' ) . "` newer ON newer.lead_id=s.lead_id AND newer.status NOT IN ('cancelled','rejected','void','returned','paid_sale_returned') AND newer.id>s.id SET l.final_vehicle_id=s.vehicle_id WHERE l.final_vehicle_id=0 AND newer.id IS NULL" );
 			$wpdb->query( "UPDATE `" . self::table( 'leads' ) . "` SET opportunity_type=CASE WHEN requested_car_id>0 OR intake_type IN ('purchase','test_drive','booking','offer_request','price_request','marketing') THEN 'sales_opportunity' ELSE 'general_inquiry' END WHERE opportunity_type='' OR opportunity_type IS NULL OR (opportunity_type='general_inquiry' AND (requested_car_id>0 OR intake_type IN ('purchase','test_drive','booking','offer_request','price_request','marketing')))" );
+			// Promote already recorded affiliate variants to the canonical opportunity identity.
+			// This is deliberately conservative: it never invents a variant for old leads.
+			$wpdb->query( "UPDATE `" . self::table( 'leads' ) . "` SET requested_variant_key=affiliate_variant_key WHERE requested_variant_key='' AND affiliate_variant_key<>''" );
+			// Make the service/sales boundary explicit without deleting or rewriting the
+			// historical lead. A sales record without a vehicle is safely retained in
+			// customer service until it is completed, so it cannot enter the sales CRM.
+			$wpdb->query( "UPDATE `" . self::table( 'leads' ) . "` SET work_type=CASE WHEN opportunity_type='sales_opportunity' AND requested_car_id>0 THEN 'sales_opportunity' ELSE 'service_request' END, service_status=CASE WHEN opportunity_type='sales_opportunity' AND requested_car_id>0 THEN 'new' WHEN stage='lost' OR stage='won' THEN 'closed' WHEN stage='assigned' THEN 'assigned' WHEN stage IN ('contacted','qualified','quotation','finance','negotiation','reserved') THEN 'in_progress' ELSE 'new' END" );
 			if ( $wpdb->last_error ) {
-				update_option( 'adc_schema_issues', array( 'leads:vehicle_lifecycle_backfill_failed' ), false );
+				update_option( 'adc_schema_issues', array( 'leads:work_type_backfill_failed' ), false );
 				set_transient( 'adc_schema_retry_pending', 1, 300 );
 				delete_option( 'adc_db_version' );
 				return;

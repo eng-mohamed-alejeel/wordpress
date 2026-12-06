@@ -52,6 +52,72 @@ final class AffiliateCommissionService {
 		return Money::parse( get_option( 'adc_affiliate_commission_amount', 0 ) ) ?? 0;
 	}
 
+	/** Resolves only an explicitly attributed, consented affiliate lead. */
+	public static function lead_affiliate_user_id( array $lead ): int {
+		if ( 1 !== (int) ( $lead['consent_marketing'] ?? 0 ) ) { return 0; }
+		$user_id = ! empty( $lead['affiliate_user_id'] ) ? (int) $lead['affiliate_user_id'] : ( 'referral' === (string) ( $lead['source'] ?? '' ) ? (int) ( $lead['created_by'] ?? 0 ) : 0 );
+		$user = $user_id > 0 ? get_userdata( $user_id ) : false;
+		return $user && in_array( 'dealership_marketing_affiliate', (array) $user->roles, true ) ? $user_id : 0;
+	}
+
+	/** Returns successful attributed sales that have no commission record yet. */
+	public static function missing_sale_attributions( int $limit = 100 ): array {
+		global $wpdb;
+		$limit = min( 200, max( 1, $limit ) );
+		list( $scope, $args ) = BranchScope::predicate( 'v.branch_id' );
+		$leads = Schema::table( 'leads' );
+		$rows = $wpdb->get_results( $wpdb->prepare(
+			"SELECT s.id sale_id,s.status sale_status,s.lead_id,s.sale_amount,s.affiliate_user_id,s.affiliate_commission_amount,s.affiliate_currency_code,v.branch_id,l.source,l.created_by,l.affiliate_user_id lead_affiliate_user_id,l.consent_marketing,u.display_name FROM " . Schema::table( 'sales' ) . " s INNER JOIN " . Schema::table( 'vehicles' ) . " v ON v.id=s.vehicle_id INNER JOIN $leads l ON l.id=s.lead_id LEFT JOIN " . $wpdb->users . " u ON u.ID=COALESCE(NULLIF(s.affiliate_user_id,0),NULLIF(l.affiliate_user_id,0),IF(l.source='referral',l.created_by,0)) LEFT JOIN " . Schema::table( 'affiliate_commissions' ) . " c ON c.sale_id=s.id WHERE c.id IS NULL AND l.stage='won' AND s.status NOT IN ('cancelled','rejected','void','returned','paid_sale_returned') AND $scope ORDER BY s.id DESC LIMIT %d",
+			array_merge( $args, array( $limit ) )
+		), ARRAY_A );
+		if ( $wpdb->last_error || ! $rows ) { return array(); }
+		$result = array();
+		foreach ( $rows as $row ) {
+			$affiliate_user_id = self::lead_affiliate_user_id( array( 'affiliate_user_id'=>(int) ( $row['lead_affiliate_user_id'] ?? 0 ), 'source'=>(string) $row['source'], 'created_by'=>(int) $row['created_by'], 'consent_marketing'=>(int) $row['consent_marketing'] ) );
+			if ( $affiliate_user_id < 1 ) { continue; }
+			$row['affiliate_user_id'] = $affiliate_user_id;
+			$row['display_name'] = (string) ( get_userdata( $affiliate_user_id )->display_name ?? $row['display_name'] ?? '' );
+			$row['suggested_amount'] = (int) $row['affiliate_commission_amount'] > 0 ? (int) $row['affiliate_commission_amount'] : self::configured_amount();
+			$result[] = $row;
+		}
+		return $result;
+	}
+
+	/**
+	 * Repairs an attributed CRM sale without inventing a financial balance.
+	 * A delivered and fully settled sale creates the normal pending-review ledger
+	 * entry; an earlier sale only receives the immutable attribution snapshot.
+	 */
+	public static function repair_sale_attribution( int $sale_id, int $amount, string $reason = '' ) {
+		global $wpdb;
+		if ( ! current_user_can( 'adc_manage_affiliate_commissions' ) && ! current_user_can( 'manage_options' ) ) { return new \WP_Error( 'adc_commission_forbidden', __( 'لا تملك صلاحية إصلاح إسناد العمولة.', 'auto-dealership-core' ), array( 'status'=>403 ) ); }
+		$reason = sanitize_textarea_field( $reason );
+		if ( $sale_id < 1 || $amount < 1 || $amount > self::MAX_AMOUNT || '' === trim( $reason ) ) { return new \WP_Error( 'adc_commission_repair_invalid', __( 'يجب تحديد مبلغ عمولة صحيح وسبب موثق للإصلاح.', 'auto-dealership-core' ), array( 'status'=>400 ) ); }
+		if ( ! Transaction::begin() ) { return new \WP_Error( 'adc_transaction_failed', __( 'تعذر بدء العملية.', 'auto-dealership-core' ), array( 'status'=>500 ) ); }
+		$row = $wpdb->get_row( $wpdb->prepare(
+			'SELECT s.*,v.branch_id vehicle_branch,l.source,l.created_by,l.affiliate_user_id lead_affiliate_user_id,l.consent_marketing,l.branch_id lead_branch FROM ' . Schema::table( 'sales' ) . ' s INNER JOIN ' . Schema::table( 'vehicles' ) . ' v ON v.id=s.vehicle_id INNER JOIN ' . Schema::table( 'leads' ) . ' l ON l.id=s.lead_id WHERE s.id=%d FOR UPDATE',
+			$sale_id
+		), ARRAY_A );
+		$affiliate_user_id = $row ? self::lead_affiliate_user_id( array( 'affiliate_user_id'=>(int) $row['lead_affiliate_user_id'], 'source'=>(string) $row['source'], 'created_by'=>(int) $row['created_by'], 'consent_marketing'=>(int) $row['consent_marketing'] ) ) : 0;
+		$existing = $wpdb->get_var( $wpdb->prepare( 'SELECT id FROM ' . Schema::table( 'affiliate_commissions' ) . ' WHERE sale_id=%d LIMIT 1', $sale_id ) );
+		if ( ! $row || $affiliate_user_id < 1 || (int) $row['lead_branch'] !== (int) $row['vehicle_branch'] || $existing || in_array( (string) $row['status'], array( 'cancelled','rejected','void','returned','paid_sale_returned' ), true ) ) {
+			$wpdb->query( 'ROLLBACK' );
+			return new \WP_Error( 'adc_commission_repair_denied', __( 'لا يمكن إصلاح إسناد العمولة لهذه الصفقة أو أنها عولجت مسبقًا.', 'auto-dealership-core' ), array( 'status'=>409 ) );
+		}
+		$currency = self::currency();
+		$before = array( 'affiliate_user_id'=>(int) $row['affiliate_user_id'], 'amount'=>(int) $row['affiliate_commission_amount'], 'currency'=>(string) $row['affiliate_currency_code'] );
+		$updated = $wpdb->update( Schema::table( 'sales' ), array( 'affiliate_user_id'=>$affiliate_user_id, 'affiliate_commission_amount'=>$amount, 'affiliate_currency_code'=>$currency, 'updated_at'=>current_time( 'mysql', true ) ), array( 'id'=>$sale_id ), array( '%d','%d','%s','%s' ), array( '%d' ) );
+		if ( false === $updated ) { $wpdb->query( 'ROLLBACK' ); return new \WP_Error( 'adc_commission_repair_failed', __( 'تعذر حفظ إسناد العمولة.', 'auto-dealership-core' ), array( 'status'=>500 ) ); }
+		$commission = null;
+		if ( 'delivered' === (string) $row['status'] && PaymentService::is_settled( $sale_id ) ) {
+			$commission = self::record_delivery( $sale_id );
+			if ( ! is_array( $commission ) ) { $wpdb->query( 'ROLLBACK' ); return new \WP_Error( 'adc_commission_repair_failed', __( 'تعذر إنشاء سجل العمولة بعد الإصلاح.', 'auto-dealership-core' ), array( 'status'=>500 ) ); }
+		}
+		$after = array( 'affiliate_user_id'=>$affiliate_user_id, 'amount'=>$amount, 'currency'=>$currency, 'commission_id'=>(int) ( $commission['id'] ?? 0 ), 'status'=>$commission ? 'pending_review' : 'awaiting_delivery_or_settlement' );
+		if ( ! Transaction::commit( static fn(): bool => AuditLog::record( 'affiliate_commission.attribution_repaired', 'sale', $sale_id, $reason, $before, $after ) ) ) { return new \WP_Error( 'adc_commission_repair_failed', __( 'تعذر توثيق إصلاح إسناد العمولة.', 'auto-dealership-core' ), array( 'status'=>500 ) ); }
+		return array( 'sale_id'=>$sale_id, 'affiliate_user_id'=>$affiliate_user_id, 'amount'=>$amount, 'currency'=>$currency, 'commission_id'=>(int) ( $commission['id'] ?? 0 ), 'status'=>$after['status'] );
+	}
+
 	public static function set_configured_amount( int $amount ) {
 		if ( ! current_user_can( 'adc_manage_affiliate_commissions' ) && ! current_user_can( 'manage_options' ) ) {
 			return new \WP_Error( 'adc_commission_forbidden', __( 'لا تملك صلاحية إعداد العمولات.', 'auto-dealership-core' ), array( 'status'=>403 ) );
@@ -78,7 +144,7 @@ final class AffiliateCommissionService {
 	public static function record_delivery( int $sale_id ) {
 		global $wpdb;
 		$row = $wpdb->get_row( $wpdb->prepare(
-			'SELECT s.id,s.status,s.vehicle_id,v.branch_id,q.id quotation_id,q.marketing_lead_id,q.affiliate_user_id,q.affiliate_commission_amount,q.currency_code FROM ' . Schema::table( 'sales' ) . ' s INNER JOIN ' . Schema::table( 'quotations' ) . ' q ON q.id=s.quotation_id INNER JOIN ' . Schema::table( 'vehicles' ) . ' v ON v.id=s.vehicle_id WHERE s.id=%d FOR UPDATE',
+			'SELECT s.id,s.status,s.vehicle_id,v.branch_id,COALESCE(NULLIF(s.quotation_id,0),q.id,0) quotation_id,COALESCE(NULLIF(s.lead_id,0),q.marketing_lead_id,l.id,0) marketing_lead_id,COALESCE(NULLIF(s.affiliate_user_id,0),NULLIF(q.affiliate_user_id,0),NULLIF(l.affiliate_user_id,0),IF(l.source=\'referral\',l.created_by,0),0) affiliate_user_id,COALESCE(NULLIF(s.affiliate_commission_amount,0),NULLIF(q.affiliate_commission_amount,0),0) affiliate_commission_amount,COALESCE(NULLIF(s.affiliate_currency_code,\'\'),NULLIF(q.currency_code,\'\'),\'\') currency_code FROM ' . Schema::table( 'sales' ) . ' s LEFT JOIN ' . Schema::table( 'quotations' ) . ' q ON q.id=s.quotation_id LEFT JOIN ' . Schema::table( 'leads' ) . ' l ON l.id=s.lead_id INNER JOIN ' . Schema::table( 'vehicles' ) . ' v ON v.id=s.vehicle_id WHERE s.id=%d FOR UPDATE',
 			$sale_id
 		), ARRAY_A );
 		if ( ! $row || 'delivered' !== $row['status'] ) { return false; }
@@ -247,6 +313,11 @@ final class AffiliateCommissionService {
 		list( $scope, $args ) = BranchScope::predicate( 'q.branch_id' );
 		$sql = 'SELECT q.id quotation_id,q.quote_number,q.status quote_status,q.currency_code,q.created_at,s.id sale_id,s.status sale_status,c.status commission_status,c.amount commission_amount,c.currency_code commission_currency FROM ' . Schema::table( 'quotations' ) . ' q LEFT JOIN ' . Schema::table( 'sales' ) . ' s ON s.quotation_id=q.id LEFT JOIN ' . Schema::table( 'affiliate_commissions' ) . ' c ON c.sale_id=s.id WHERE q.affiliate_user_id=%d AND ' . $scope . ' ORDER BY q.id DESC LIMIT 200';
 		$rows = $wpdb->get_results( $wpdb->prepare( $sql, array_merge( array( get_current_user_id() ), $args ) ), ARRAY_A );
+		list( $direct_scope, $direct_args ) = BranchScope::predicate( 'v.branch_id' );
+		$direct_sql = 'SELECT 0 quotation_id,CONCAT(\'CRM-\',s.id) quote_number,\'direct\' quote_status,COALESCE(NULLIF(s.affiliate_currency_code,\'\'),%s) currency_code,s.created_at,s.id sale_id,s.status sale_status,c.status commission_status,c.amount commission_amount,c.currency_code commission_currency FROM ' . Schema::table( 'sales' ) . ' s INNER JOIN ' . Schema::table( 'leads' ) . ' l ON l.id=s.lead_id INNER JOIN ' . Schema::table( 'vehicles' ) . ' v ON v.id=s.vehicle_id LEFT JOIN ' . Schema::table( 'affiliate_commissions' ) . ' c ON c.sale_id=s.id WHERE s.quotation_id=0 AND COALESCE(NULLIF(s.affiliate_user_id,0),NULLIF(l.affiliate_user_id,0),IF(l.source=\'referral\',l.created_by,0))=%d AND ' . $direct_scope . ' ORDER BY s.id DESC LIMIT 200';
+		$direct_rows = $wpdb->get_results( $wpdb->prepare( $direct_sql, array_merge( array( self::currency(), get_current_user_id() ), $direct_args ) ), ARRAY_A );
+		$rows = array_merge( $rows ?: array(), $direct_rows ?: array() );
+		usort( $rows, static fn( array $a, array $b ): int => strcmp( (string) $b['created_at'], (string) $a['created_at'] ) );
 		return $wpdb->last_error ? new \WP_Error( 'adc_commission_query_failed', __( 'تعذر تحميل صفقاتك وعمولاتك.', 'auto-dealership-core' ), array( 'status'=>500 ) ) : ( $rows ?: array() );
 	}
 
@@ -256,11 +327,16 @@ final class AffiliateCommissionService {
 		if ( ! current_user_can( 'adc_view_own_affiliate_commissions' ) ) { return new \WP_Error( 'adc_commission_forbidden', 'Affiliate commission permission is required.', array( 'status'=>403 ) ); }
 		$page = max( 1, absint( $filters['page'] ?? 1 ) ); $per_page = min( 100, max( 1, absint( $filters['per_page'] ?? 25 ) ) );
 		list( $scope, $scope_args ) = BranchScope::predicate( 'q.branch_id' ); $where = 'q.affiliate_user_id=%d AND ' . $scope; $args = array_merge( array( get_current_user_id() ), $scope_args );
-		$quotes = Schema::table( 'quotations' ); $sales = Schema::table( 'sales' ); $commissions = Schema::table( 'affiliate_commissions' );
+		$quotes = Schema::table( 'quotations' ); $sales = Schema::table( 'sales' ); $commissions = Schema::table( 'affiliate_commissions' ); $leads = Schema::table( 'leads' ); $vehicles = Schema::table( 'vehicles' );
 		$total = (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM $quotes q WHERE $where", $args ) );
 		if ( $wpdb->last_error ) { return new \WP_Error( 'adc_commission_query_failed', 'Unable to load referred sales.', array( 'status'=>500 ) ); }
 		$sql = "SELECT q.id quotation_id,q.quote_number,q.status quote_status,q.currency_code,q.created_at,s.id sale_id,s.status sale_status,c.status commission_status,c.amount commission_amount,c.currency_code commission_currency FROM $quotes q LEFT JOIN $sales s ON s.quotation_id=q.id LEFT JOIN $commissions c ON c.sale_id=s.id WHERE $where ORDER BY q.id DESC LIMIT %d OFFSET %d";
 		$rows = $wpdb->get_results( $wpdb->prepare( $sql, array_merge( $args, array( $per_page, ( $page - 1 ) * $per_page ) ) ), ARRAY_A );
+		list( $direct_scope, $direct_scope_args ) = BranchScope::predicate( 'v.branch_id' );
+		$direct_sql = 'SELECT 0 quotation_id,CONCAT(\'CRM-\',s.id) quote_number,\'direct\' quote_status,COALESCE(NULLIF(s.affiliate_currency_code,\'\'),%s) currency_code,s.created_at,s.id sale_id,s.status sale_status,c.status commission_status,c.amount commission_amount,c.currency_code commission_currency FROM ' . $sales . ' s INNER JOIN ' . $leads . ' l ON l.id=s.lead_id INNER JOIN ' . $vehicles . ' v ON v.id=s.vehicle_id LEFT JOIN ' . $commissions . ' c ON c.sale_id=s.id WHERE s.quotation_id=0 AND COALESCE(NULLIF(s.affiliate_user_id,0),NULLIF(l.affiliate_user_id,0),IF(l.source=\'referral\',l.created_by,0))=%d AND ' . $direct_scope . ' ORDER BY s.id DESC LIMIT 200';
+		$direct_rows = $wpdb->get_results( $wpdb->prepare( $direct_sql, array_merge( array( self::currency(), get_current_user_id() ), $direct_scope_args ) ), ARRAY_A );
+		$total += count( $direct_rows ?: array() );
+		$rows = array_slice( array_merge( $rows ?: array(), $direct_rows ?: array() ), 0, $per_page );
 		if ( $wpdb->last_error ) { return new \WP_Error( 'adc_commission_query_failed', 'Unable to load referred sales.', array( 'status'=>500 ) ); }
 		return array( 'items'=>$rows ?: array(), 'page'=>$page, 'per_page'=>$per_page, 'total'=>$total, 'pages'=>(int) ceil( $total / $per_page ), 'currency'=>self::currency() );
 	}

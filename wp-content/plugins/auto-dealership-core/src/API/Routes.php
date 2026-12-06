@@ -150,7 +150,7 @@ final class Routes {
 			'permission_callback'=>static fn()=>current_user_can( 'adc_view_finance' ) || current_user_can( 'adc_record_payments' ) || current_user_can( 'adc_verify_payments' ),
 		) );
 		self::route( '/quotations', array(
-			'methods' => 'POST', 'callback' => array( self::class, 'create_quote' ), 'permission_callback' => static fn() => current_user_can( 'adc_create_quotes' ) || current_user_can( 'manage_options' ), 'args' => array( 'customer_id' => array( 'type' => 'integer', 'required' => true ), 'vehicle_id' => array( 'type' => 'integer', 'required' => true ), 'valid_until' => array( 'type' => 'string', 'required' => true, 'format' => 'date' ), 'promotion_code'=>array( 'type'=>'string','maxLength'=>64 ), 'marketing_lead_id'=>array( 'type'=>'integer','minimum'=>0 ) ),
+			'methods' => 'POST', 'callback' => array( self::class, 'create_quote' ), 'permission_callback' => static fn() => current_user_can( 'adc_create_quotes' ) || current_user_can( 'manage_options' ), 'args' => array( 'customer_id' => array( 'type' => 'integer', 'required' => true ), 'vehicle_id' => array( 'type' => 'integer', 'required' => true ), 'valid_until' => array( 'type' => 'string', 'required' => true, 'format' => 'date' ), 'promotion_code'=>array( 'type'=>'string','maxLength'=>64 ), 'marketing_lead_id'=>array( 'type'=>'integer','minimum'=>0 ), 'opportunity_id'=>array( 'type'=>'integer','minimum'=>0 ) ),
 		) );
 		self::route( '/affiliate/account/summary', array(
 			'methods'=>'GET',
@@ -236,7 +236,7 @@ final class Routes {
 				'email'=>array( 'type'=>'string' ), 'city'=>array( 'type'=>'string' ), 'branch_id'=>array( 'type'=>'integer', 'minimum'=>0 ),
 				'source'=>array( 'type'=>'string' ), 'consent_marketing'=>array( 'type'=>'boolean' ),
 				'message'=>array( 'type'=>'string', 'maxLength'=>4000 ), 'request_kind'=>array( 'type'=>'string' ),
-				'car_id'=>array( 'type'=>'integer', 'minimum'=>0 ), 'date'=>array( 'type'=>'string' ), 'time'=>array( 'type'=>'string' ),
+				'car_id'=>array( 'type'=>'integer', 'minimum'=>0 ), 'vehicle_option'=>array( 'type'=>'string', 'pattern'=>'^[a-f0-9]{64}$' ), 'date'=>array( 'type'=>'string' ), 'time'=>array( 'type'=>'string' ),
 				'opportunity_type'=>array( 'type'=>'string', 'enum'=>array( 'general_inquiry', 'sales_opportunity' ) ),
 				'website'=>array( 'type'=>'string' ), 'idempotency_key'=>array( 'type'=>'string', 'maxLength'=>36 ),
 				'external_id'=>array( 'type'=>'string', 'maxLength'=>190 ), 'utm_source'=>array( 'type'=>'string', 'maxLength'=>120 ),
@@ -245,7 +245,7 @@ final class Routes {
 				'platform'=>array( 'type'=>'string', 'maxLength'=>80 ), 'landing_page'=>array( 'type'=>'string', 'maxLength'=>500 ),
 				'referrer_url'=>array( 'type'=>'string', 'maxLength'=>500 ),
 			) ),
-			array( 'methods' => 'GET', 'callback' => array( self::class, 'list_leads' ), 'permission_callback' => static fn() => \AutoDealership\Leads\LeadService::can_view_current_user(), 'args' => array( 'page' => array( 'type' => 'integer', 'minimum' => 1 ), 'per_page' => array( 'type' => 'integer', 'minimum' => 1, 'maximum' => 100 ) ) ),
+			array( 'methods' => 'GET', 'callback' => array( self::class, 'list_leads' ), 'permission_callback' => static fn() => \AutoDealership\Leads\LeadService::can_view_sales_opportunities() || \AutoDealership\Leads\LeadService::can_view_customer_requests(), 'args' => array( 'page' => array( 'type' => 'integer', 'minimum' => 1 ), 'per_page' => array( 'type' => 'integer', 'minimum' => 1, 'maximum' => 100 ) ) ),
 		) );
 		self::route( '/leads/(?P<id>\d+)/stage', array(
 			'methods' => 'POST', 'callback' => array( self::class, 'update_lead_stage' ), 'permission_callback' => static fn() => current_user_can( 'adc_manage_own_leads' ) || current_user_can( 'adc_manage_branch_leads' ) || current_user_can( 'manage_options' ), 'args' => array( 'id' => array( 'type' => 'integer', 'required' => true ), 'revision' => array( 'type' => 'integer', 'minimum' => 0 ), 'stage' => array( 'type' => 'string', 'required' => true ), 'reason' => array( 'type' => 'string' ), 'transition_code' => array( 'type' => 'string', 'maxLength' => 64 ), 'sale_amount' => array( 'type' => 'integer', 'minimum' => 0 ), 'vehicle_id' => array( 'type' => 'integer', 'minimum' => 0 ), 'payment_method' => array( 'type' => 'string', 'maxLength' => 40 ), 'invoice_reference' => array( 'type' => 'string', 'maxLength' => 190 ), 'next_action_at' => array( 'type' => 'string', 'maxLength' => 32 ), 'lost_competitor' => array( 'type' => 'string', 'maxLength' => 190 ), 'lost_comparative_price' => array( 'type' => 'integer', 'minimum' => 0 ), 'closure_reason_code' => array( 'type' => 'string', 'maxLength' => 64 ) ),
@@ -272,10 +272,10 @@ final class Routes {
 		) );
 		self::route( '/leads/(?P<id>\d+)/request', array(
 			array( 'methods'=>'GET', 'callback'=>static fn( \WP_REST_Request $r ) => rest_ensure_response( RequestWorkflow::read( (int) $r['id'] ) ),
-				'permission_callback'=>static fn() => current_user_can( 'adc_view_own_leads' ) || current_user_can( 'adc_view_branch_leads' ) || current_user_can( 'manage_options' ),
+				'permission_callback'=>static fn() => current_user_can( 'adc_view_own_leads' ) || current_user_can( 'adc_view_branch_leads' ) || current_user_can( 'adc_view_customer_requests' ) || current_user_can( 'manage_options' ),
 				'args'=>array( 'id'=>array( 'type'=>'integer', 'minimum'=>1 ) ) ),
 			array( 'methods'=>'PATCH', 'callback'=>static fn( \WP_REST_Request $r ) => rest_ensure_response( RequestWorkflow::update( (int) $r['id'], $r->get_params() ) ),
-				'permission_callback'=>static fn() => current_user_can( 'adc_manage_own_leads' ) || current_user_can( 'adc_manage_branch_leads' ) || current_user_can( 'manage_options' ),
+				'permission_callback'=>static fn() => current_user_can( 'adc_manage_own_leads' ) || current_user_can( 'adc_manage_branch_leads' ) || current_user_can( 'adc_manage_customer_requests' ) || current_user_can( 'manage_options' ),
 				'args'=>array( 'id'=>array( 'type'=>'integer', 'minimum'=>1 ), 'revision'=>array( 'type'=>'string', 'required'=>true, 'pattern'=>'^[a-f0-9]{64}$' ), 'status'=>array( 'type'=>'string' ), 'customer_reply'=>array( 'type'=>'string', 'maxLength'=>4000 ), 'requested_date'=>array( 'type'=>'string' ), 'requested_time'=>array( 'type'=>'string' ) ) ),
 		) );
 		self::route( '/bookings/(?P<id>\d+)/cancel', array(
@@ -302,7 +302,7 @@ final class Routes {
 			'args' => array( 'id'=>array( 'type'=>'integer', 'minimum'=>1 ), 'page'=>array( 'type'=>'integer', 'minimum'=>1 ), 'per_page'=>array( 'type'=>'integer', 'minimum'=>1, 'maximum'=>100 ) ),
 		) );
 		self::route( '/leads/(?P<id>\d+)/activities', array(
-			'methods' => 'POST', 'callback' => array( self::class, 'add_activity' ), 'permission_callback' => static fn() => current_user_can( 'adc_manage_own_leads' ) || current_user_can( 'adc_manage_branch_leads' ) || current_user_can( 'adc_add_marketing_activity' ) || current_user_can( 'manage_options' ), 'args' => array( 'id' => array( 'type' => 'integer', 'required' => true ), 'type' => array( 'type' => 'string', 'required' => true ), 'notes' => array( 'type' => 'string', 'required' => true ), 'next_action_at' => array( 'type' => 'string' ) ),
+			'methods' => 'POST', 'callback' => array( self::class, 'add_activity' ), 'permission_callback' => static fn() => current_user_can( 'adc_manage_own_leads' ) || current_user_can( 'adc_manage_branch_leads' ) || current_user_can( 'adc_manage_customer_requests' ) || current_user_can( 'adc_add_marketing_activity' ) || current_user_can( 'manage_options' ), 'args' => array( 'id' => array( 'type' => 'integer', 'required' => true ), 'type' => array( 'type' => 'string', 'required' => true ), 'notes' => array( 'type' => 'string', 'required' => true ), 'next_action_at' => array( 'type' => 'string' ) ),
 		) );
 	}
 
@@ -380,7 +380,7 @@ final class Routes {
 	public static function public_intake_permission(): bool { return true; }
 
 	public static function list_leads( \WP_REST_Request $request ): \WP_REST_Response {
-		return rest_ensure_response( LeadService::list_for_current_user( absint( $request->get_param( 'page' ) ) ?: 1, absint( $request->get_param( 'per_page' ) ) ?: 20 ) );
+		return rest_ensure_response( LeadService::list_for_current_user( absint( $request->get_param( 'page' ) ) ?: 1, absint( $request->get_param( 'per_page' ) ) ?: 20, array( 'work_type'=>'sales_opportunity' ) ) );
 	}
 
 	public static function update_lead_stage( \WP_REST_Request $request ) {
@@ -422,7 +422,7 @@ final class Routes {
 	}
 
 	public static function create_quote( \WP_REST_Request $request ) {
-		return rest_ensure_response( SalesService::create_quote( absint( $request['customer_id'] ), absint( $request['vehicle_id'] ), (string) $request['valid_until'], (string) $request->get_param( 'promotion_code' ), '', '', absint( $request->get_param( 'marketing_lead_id' ) ) ) );
+		return rest_ensure_response( SalesService::create_quote( absint( $request['customer_id'] ), absint( $request['vehicle_id'] ), (string) $request['valid_until'], (string) $request->get_param( 'promotion_code' ), '', '', absint( $request->get_param( 'marketing_lead_id' ) ), absint( $request->get_param( 'opportunity_id' ) ) ) );
 	}
 
 	public static function request_discount( \WP_REST_Request $request ) {

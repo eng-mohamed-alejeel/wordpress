@@ -59,6 +59,11 @@ final class SalesJourneyPage {
 		echo '</form>';
 	}
 
+	private static function quote_opportunity_id( int $quote_id ): int {
+		global $wpdb;
+		return (int) $wpdb->get_var( $wpdb->prepare( 'SELECT opportunity_id FROM ' . Schema::table( 'quotations' ) . ' WHERE id=%d LIMIT 1', $quote_id ) );
+	}
+
 	public static function render(): void {
 		if ( ! QuoteHistory::can_read() ) { wp_die( 'Forbidden', '', array( 'response'=>403 ) ); }
 		echo '<div class="wrap" dir="' . ( 'en' === \AutoDealership\Core\Localization::language() ? 'ltr' : 'rtl' ) . '"><h1>' . esc_html( self::text( 'دورة المبيعات', 'Sales journey' ) ) . '</h1>';
@@ -72,12 +77,35 @@ final class SalesJourneyPage {
 	}
 
 	private static function create_form(): void {
+		$opportunity_id = absint( $_GET['lead_id'] ?? $_GET['opportunity_id'] ?? 0 );
 		$customer_search = mb_substr( sanitize_text_field( wp_unslash( $_GET['customer_search'] ?? '' ) ), 0, 100 );
 		$vehicle_search = mb_substr( sanitize_text_field( wp_unslash( $_GET['vehicle_search'] ?? '' ) ), 0, 100 );
 		global $wpdb;
+		$opportunity = null;
+		$linked_vehicle_id = 0;
+		if ( $opportunity_id > 0 ) {
+			list( $opportunity_scope, $opportunity_args ) = self::scope( 'l', true );
+			$opportunity_args[] = $opportunity_id;
+			$opportunity = $wpdb->get_row( $wpdb->prepare( 'SELECT l.id,l.customer_id,l.branch_id,l.owner_user_id,l.stage,l.outcome,l.work_type,c.full_name FROM ' . Schema::table( 'leads' ) . ' l INNER JOIN ' . Schema::table( 'customers' ) . ' c ON c.id=l.customer_id WHERE ' . $opportunity_scope . ' AND l.id=%d LIMIT 1', $opportunity_args ), ARRAY_A );
+			if ( ! $opportunity || 'sales_opportunity' !== (string) $opportunity['work_type'] || 'open' !== (string) $opportunity['outcome'] || in_array( (string) $opportunity['stage'], array( 'won', 'lost' ), true ) ) {
+				wp_die( esc_html( self::text( 'الفرصة غير متاحة لإنشاء عرض سعر.', 'This opportunity is not available for a quotation.' ) ), '', array( 'response'=>409 ) );
+			}
+		}
 		echo '<form method="get"><input type="hidden" name="page" value="adc-sales-journey"><label>' . esc_html( self::text( 'بحث العميل', 'Customer search' ) ) . ' <input name="customer_search" value="' . esc_attr( $customer_search ) . '"></label> <label>' . esc_html( self::text( 'بحث المركبة / رقم المخزون', 'Vehicle / Stock number search' ) ) . ' <input name="vehicle_search" value="' . esc_attr( $vehicle_search ) . '"></label> <button class="button">' . esc_html( self::text( 'بحث', 'Search' ) ) . '</button></form>';
 		list( $scope, $args ) = BranchScope::predicate( 'v.branch_id' );
 		if ( '' !== $vehicle_search ) { $scope .= ' AND (v.stock_number LIKE %s OR v.brand LIKE %s OR v.model LIKE %s)'; $like = '%' . $wpdb->esc_like( $vehicle_search ) . '%'; $args = array_merge( $args, array( $like, $like, $like ) ); }
+		if ( $opportunity ) {
+			$opportunity_identity = $wpdb->get_row( $wpdb->prepare( 'SELECT requested_car_id,requested_variant_key,requested_vehicle_id,branch_id FROM ' . Schema::table( 'leads' ) . ' WHERE id=%d LIMIT 1', $opportunity_id ), ARRAY_A );
+			$linked_vehicle_id = (int) ( $opportunity_identity['requested_vehicle_id'] ?? 0 );
+			if ( $linked_vehicle_id < 1 ) {
+				$linked_vehicle_id = \AutoDealership\Leads\LeadService::matching_vehicle_id( (int) ( $opportunity_identity['requested_car_id'] ?? 0 ), (string) ( $opportunity_identity['requested_variant_key'] ?? '' ), (int) ( $opportunity_identity['branch_id'] ?? 0 ), array( 'available' ) );
+			}
+			if ( $linked_vehicle_id < 1 ) {
+				wp_die( esc_html( self::text( 'لا توجد مركبة تشغيلية متاحة مرتبطة بهذه الفرصة لإنشاء عرض سعر.', 'No available operational vehicle is linked to this opportunity.' ) ), '', array( 'response'=>409 ) );
+			}
+			$scope .= ' AND v.id=%d';
+			$args[] = $linked_vehicle_id;
+		}
 		$scope.=' AND '.\AutoDealership\Inventory\OnyxOperationalPolicy::predicate('v');
 		$vehicles = self::rows( 'SELECT v.id,v.stock_number,v.brand,v.model FROM ' . Schema::table( 'vehicles' ) . " v WHERE v.status='available' AND " . $scope . ' ORDER BY v.id DESC LIMIT 200', $args );
 		if ( BranchScope::is_global() ) {
@@ -87,9 +115,14 @@ final class SalesJourneyPage {
 			if ( '' !== $customer_search ) { $scope .= ' AND c.full_name LIKE %s'; $args[] = '%' . $wpdb->esc_like( $customer_search ) . '%'; }
 			$customers = self::rows( 'SELECT DISTINCT c.id,c.full_name FROM ' . Schema::table( 'customers' ) . ' c INNER JOIN ' . Schema::table( 'leads' ) . ' l ON l.customer_id=c.id WHERE c.merged_into_id IS NULL AND ' . $scope . ' ORDER BY c.id DESC LIMIT 200', $args );
 		}
-		self::form( 'preview' );
+		self::form( 'preview', $opportunity_id ? array( 'opportunity_id'=>$opportunity_id ) : array() );
+		if ( $opportunity ) { echo '<div class="notice notice-info"><p>Quotation linked to opportunity #' . absint( $opportunity_id ) . ' — ' . esc_html( $opportunity['full_name'] ) . '</p></div>'; }
 		echo '<p>' . esc_html( self::text( 'تظهر حتى 200 نتيجة لكل اختيار. استخدم البحث للوصول إلى السجلات الأقدم.', 'Up to 200 matching choices are shown. Use search to find older records.' ) ) . '</p>';
 		foreach ( array( 'customer_id'=>array( self::text( 'العميل', 'Customer' ), $customers ), 'vehicle_id'=>array( self::text( 'المركبة', 'Vehicle' ), $vehicles ) ) as $name => $data ) {
+			if ( $opportunity && 'customer_id' === $name ) {
+				echo '<input type="hidden" name="customer_id" value="' . absint( $opportunity['customer_id'] ) . '"><p><strong>' . esc_html( $data[0] ) . ':</strong> ' . esc_html( $opportunity['full_name'] ) . ' <span class="description">(' . esc_html( self::text( 'مثبتة من الفرصة', 'Locked from opportunity' ) ) . ')</span></p>';
+				continue;
+			}
 			echo '<p><label>' . esc_html( $data[0] ) . ' <select required name="' . esc_attr( $name ) . '"><option value="">—</option>';
 			foreach ( $data[1] as $row ) { echo '<option value="' . absint( $row['id'] ) . '">' . esc_html( $row['full_name'] ?? ( $row['stock_number'] . ' ' . $row['brand'] . ' ' . $row['model'] ) ) . '</option>'; }
 			echo '</select></label></p>';
@@ -117,6 +150,9 @@ final class SalesJourneyPage {
 		$versions = QuoteHistory::versions( $id );
 		if ( is_wp_error( $versions ) || ! $versions ) { wp_die( 'Quote unavailable', '', array( 'response'=>404 ) ); }
 		$q = $versions[0];
+		$opportunity_id = self::quote_opportunity_id( $id );
+		if ( $opportunity_id > 0 ) { echo '<p><a class="button" href="' . esc_url( add_query_arg( array( 'page'=>'adc-crm', 'lead_id'=>$opportunity_id ), admin_url( 'admin.php' ) ) ) . '">' . esc_html( self::text( 'فتح الفرصة المرتبطة', 'Open linked opportunity' ) ) . '</a></p>'; }
+		else { echo '<div class="notice notice-warning"><p>' . esc_html( self::text( 'هذا العرض غير مرتبط بفرصة مبيعات؛ لا يمكن استخدامه لإغلاق فرصة أو تجاوز متطلبات مسار البيع.', 'This quotation is not linked to a sales opportunity and cannot close an opportunity or bypass its sales journey.' ) ) . '</p></div>'; }
 		echo '<h2>' . esc_html( $q['quote_number'] . ' — ' . $q['customer_name'] . ' — ' . $q['vehicle_description'] ) . '</h2><p>' . esc_html( Money::display( $q['final_amount'] ) . ' / ' . \AutoDealership\Core\Localization::label( $q['status'] ) . ' / ' . $q['valid_until'] ) . '</p>';
 		echo '<p><a class="button" href="' . esc_url( add_query_arg( array( 'page'=>'adc-quotes', 'quote_id'=>$id ), admin_url( 'admin.php' ) ) ) . '">' . esc_html( self::text( 'النسخ والطباعة', 'Versions and print' ) ) . '</a></p>';
 		$discounts = self::rows( 'SELECT d.status,d.requested_amount,d.reason,(SELECT a.reason FROM ' . \AutoDealership\Audit\AuditLog::table_name() . " a WHERE a.subject_type='discount_request' AND a.subject_id=d.id AND a.event_key IN ('discount.approved','discount.rejected') ORDER BY a.id DESC LIMIT 1) decision_reason FROM " . Schema::table( 'discount_requests' ) . ' d WHERE d.quotation_id=%d ORDER BY d.id DESC LIMIT 50', array( $id ) );
@@ -195,13 +231,13 @@ final class SalesJourneyPage {
 			$q = $versions[0];
 		}
 		if ( 'preview' === $op ) { nocache_headers(); self::preview( $p ); exit; }
-		if ( 'create' === $op ) { $result = SalesService::create_quote( absint( $p['customer_id'] ?? 0 ), absint( $p['vehicle_id'] ?? 0 ), sanitize_text_field( $p['valid_until'] ?? '' ), sanitize_key( $p['promotion_code'] ?? '' ), sanitize_text_field( $p['idempotency_key'] ?? '' ), sanitize_text_field( $p['preview_signature'] ?? '' ), absint( $p['marketing_lead_id'] ?? 0 ) ); if ( ! is_wp_error( $result ) ) { $id = $result['id']; } }
+		if ( 'create' === $op ) { $result = SalesService::create_quote( absint( $p['customer_id'] ?? 0 ), absint( $p['vehicle_id'] ?? 0 ), sanitize_text_field( $p['valid_until'] ?? '' ), sanitize_key( $p['promotion_code'] ?? '' ), sanitize_text_field( $p['idempotency_key'] ?? '' ), sanitize_text_field( $p['preview_signature'] ?? '' ), absint( $p['marketing_lead_id'] ?? 0 ), absint( $p['opportunity_id'] ?? 0 ) ); if ( ! is_wp_error( $result ) ) { $id = $result['id']; } }
 		elseif ( 'discount' === $op || 'deposit' === $op ) {
 			Money::require_currency_form(); $amount = Money::from_major( $p['amount'] ?? '' );
 			if ( null === $amount ) { wp_die( 'Invalid amount in the configured base currency', '', array( 'response'=>400 ) ); }
 			$result = 'discount' === $op ? SalesService::request_discount( $id, $amount, sanitize_textarea_field( $p['reason'] ?? '' ) ) : ReservationService::record_deposit( absint( $p['reservation_id'] ?? 0 ), $amount, sanitize_key( $p['source'] ?? '' ), sanitize_text_field( $p['reference'] ?? '' ) );
 		}
-		elseif ( 'reserve' === $op ) { $result = ReservationService::create( array( 'lead_id'=>absint( $q['marketing_lead_id'] ?? 0 ), 'customer_id'=>$q['customer_id'], 'vehicle_id'=>$q['vehicle_id'], 'deposit_amount'=>0, 'idempotency_key'=>$p['idempotency_key'] ?? '' ) ); }
+		elseif ( 'reserve' === $op ) { $result = ReservationService::create( array( 'lead_id'=>self::quote_opportunity_id( $id ), 'customer_id'=>$q['customer_id'], 'vehicle_id'=>$q['vehicle_id'], 'deposit_amount'=>0, 'idempotency_key'=>$p['idempotency_key'] ?? '' ) ); }
 		elseif ( 'sale' === $op ) { $result = SalesService::create_sale( $id, absint( $p['reservation_id'] ?? 0 ) ); }
 		else { $result = ReservationService::cancel( absint( $p['reservation_id'] ?? 0 ), sanitize_textarea_field( $p['reason'] ?? '' ) ); }
 		if ( is_wp_error( $result ) ) { wp_die( esc_html( $result->get_error_message() ), '', array( 'response'=>(int) ( $result->get_error_data()['status'] ?? 400 ), 'back_link'=>true ) ); }
@@ -220,6 +256,6 @@ final class SalesJourneyPage {
 		echo '<!doctype html><html lang="' . ( 'en' === \AutoDealership\Core\Localization::language() ? 'en' : 'ar' ) . '"><meta charset="utf-8"><title>' . esc_html( self::text( 'معاينة عرض السعر', 'Quotation preview' ) ) . '</title><body><h1>' . esc_html( self::text( 'معاينة عرض السعر', 'Quotation preview' ) ) . '</h1><dl>';
 		foreach ( array( 'base_amount'=>self::text( 'السعر الأساسي', 'Base price' ), 'fee_amount'=>self::text( 'الرسوم', 'Fees' ), 'promotion_amount'=>self::text( 'العرض الترويجي', 'Promotion' ), 'subtotal_amount'=>self::text( 'قبل الضريبة', 'Subtotal' ), 'tax_amount'=>self::text( 'الضريبة', 'Tax' ), 'plate_amount'=>self::text('رسوم اللوحات','Plate fees'), 'final_amount'=>self::text( 'الإجمالي', 'Total' ) ) as $field => $label ) { echo '<dt>' . esc_html( $label ) . '</dt><dd>' . esc_html( Money::display( $amounts[$field] ) ) . '</dd>'; }
 		echo '</dl><p>' . esc_html( self::text( 'يعاد التحقق من السعر والتوفر عند الحفظ.', 'Pricing and availability are revalidated on save.' ) ) . '</p>';
-		self::form( 'create', array( 'customer_id'=>absint( $p['customer_id'] ), 'vehicle_id'=>$v['id'], 'marketing_lead_id'=>absint( $p['marketing_lead_id'] ?? 0 ), 'idempotency_key'=>wp_generate_uuid4(), 'preview_signature'=>hash_hmac( 'sha256', wp_json_encode( $amounts ), wp_salt( 'nonce' ) ), 'valid_until'=>sanitize_text_field( $p['valid_until'] ?? '' ), 'promotion_code'=>sanitize_key( $p['promotion_code'] ?? '' ) ) ); self::button( 'حفظ عرض السعر', 'Save quotation' ); echo '</body></html>';
+		self::form( 'create', array( 'customer_id'=>absint( $p['customer_id'] ), 'vehicle_id'=>$v['id'], 'opportunity_id'=>absint( $p['opportunity_id'] ?? 0 ), 'marketing_lead_id'=>absint( $p['marketing_lead_id'] ?? 0 ), 'idempotency_key'=>wp_generate_uuid4(), 'preview_signature'=>hash_hmac( 'sha256', wp_json_encode( $amounts ), wp_salt( 'nonce' ) ), 'valid_until'=>sanitize_text_field( $p['valid_until'] ?? '' ), 'promotion_code'=>sanitize_key( $p['promotion_code'] ?? '' ) ) ); self::button( 'حفظ عرض السعر', 'Save quotation' ); echo '</body></html>';
 	}
 }

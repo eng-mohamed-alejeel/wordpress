@@ -40,9 +40,9 @@ final class RequestWorkflow {
 		if ( ! preg_match( '/\A[a-z0-9_]+\.id\z/i', $column ) || ! self::table( $type ) ) { throw new \InvalidArgumentException( 'Invalid request scope column.' ); }
 		if ( ! Schema::is_ready() ) { return '1=0'; }
 		if ( current_user_can( 'manage_options' ) ) { return '1=1'; }
-		if ( ! current_user_can( 'adc_view_branch_leads' ) && ! current_user_can( 'adc_view_own_leads' ) ) { return '1=0'; }
+		if ( ! current_user_can( 'adc_view_branch_leads' ) && ! current_user_can( 'adc_view_own_leads' ) && ! current_user_can( 'adc_view_customer_requests' ) ) { return '1=0'; }
 		list( $scope, $args ) = BranchScope::predicate( 'request_lead.branch_id' );
-		if ( ! current_user_can( 'adc_view_branch_leads' ) ) { $scope .= ' AND request_lead.owner_user_id=%d'; $args[] = get_current_user_id(); }
+		if ( ! current_user_can( 'adc_view_branch_leads' ) && ! current_user_can( 'adc_view_customer_requests' ) ) { $scope .= ' AND request_lead.owner_user_id=%d'; $args[] = get_current_user_id(); }
 		$args[] = $type;
 		return $wpdb->prepare( 'EXISTS (SELECT 1 FROM ' . Schema::table( 'leads' ) . " request_lead WHERE $scope AND request_lead.legacy_request_type=%s AND request_lead.legacy_request_id=$column)", $args );
 	}
@@ -110,7 +110,7 @@ final class RequestWorkflow {
 			if(!$when||!$old||$when->getTimestamp()<time()+$policy['notice']*HOUR_IN_SECONDS||$old->getTimestamp()<time()+$policy['notice']*HOUR_IN_SECONDS||$when->getTimestamp()>time()+$policy['days']*DAY_IN_SECONDS||(int)$when->format('H')<$policy['start']||(int)$when->format('H')>=$policy['end']||!in_array($when->format('i'),array('00','30'),true)){return self::rollback('adc_request_date',400);}
 			// Serialize a car's appointment checks, including vehicles not migrated to operational stock.
 			$wpdb->get_var($wpdb->prepare("SELECT ID FROM {$wpdb->posts} WHERE ID=%d FOR UPDATE",$row['car_id']));
-			if(!self::vehicle_available((int)$row['car_id'],(int)$lead['branch_id'])){return self::rollback('adc_request_vehicle',409);}
+			if(!self::vehicle_available((int)$row['car_id'],(int)$lead['branch_id'],(string)($lead['requested_variant_key']??''))){return self::rollback('adc_request_vehicle',409);}
 			$busy=$wpdb->get_var($wpdb->prepare("SELECT id FROM $table WHERE car_id=%d AND id<>%d AND status IN ('pending','confirmed') AND requested_date=%s AND ABS(TIME_TO_SEC(requested_time)-TIME_TO_SEC(%s))<1800 LIMIT 1 FOR UPDATE",$row['car_id'],$row['id'],$date,$time));
 			if($wpdb->last_error||$busy){return self::rollback('adc_request_slot',409);}
 			if($date===$row['requested_date']&&$time===substr($row['requested_time'],0,5)){$wpdb->query('ROLLBACK');return array('updated'=>false,'status'=>$row['status']);}
@@ -134,7 +134,7 @@ final class RequestWorkflow {
 				if ( $rescheduled && ( in_array( $row['status'], array( 'completed','cancelled' ), true ) || in_array( $to, array( 'completed','cancelled' ), true ) ) ) { return self::rollback( 'adc_request_transition', 409 ); }
 				if ( ( $rescheduled || $entering_active ) && ! self::future_appointment( $date, $time ) ) { return self::rollback( 'adc_request_date', 400 ); }
 				if ( $rescheduled || ( 'confirmed' === $to && $to !== $row['status'] ) ) {
-					if ( ! self::vehicle_available( (int) $row['car_id'], (int) $lead['branch_id'] ) ) { return self::rollback( 'adc_request_vehicle', 409 ); }
+					if ( ! self::vehicle_available( (int) $row['car_id'], (int) $lead['branch_id'], (string) ( $lead['requested_variant_key'] ?? '' ) ) ) { return self::rollback( 'adc_request_vehicle', 409 ); }
 				}
 				if ( $rescheduled ) { $changes['requested_date'] = $date; $changes['requested_time'] = $time; }
 			}
@@ -170,12 +170,15 @@ final class RequestWorkflow {
 		return $when && $when->format( 'Y-m-d H:i' ) === "$date $time" && $when->getTimestamp() > time();
 	}
 
-	private static function vehicle_available( int $post_id, int $branch_id ): bool {
+	private static function vehicle_available( int $post_id, int $branch_id, string $variant_key = '' ): bool {
 		global $wpdb;
 		if ( 'car' !== get_post_type( $post_id ) || 'publish' !== get_post_status( $post_id ) ) { return false; }
-		$vehicle = $wpdb->get_row( $wpdb->prepare( 'SELECT branch_id,status FROM ' . Schema::table( 'vehicles' ) . ' WHERE public_post_id=%d FOR UPDATE', $post_id ), ARRAY_A );
+		if ( '' !== sanitize_key( $variant_key ) ) { return in_array( $branch_id, LeadService::available_branch_ids( $post_id, $variant_key, array( 'available' ) ), true ) && VehicleService::branch_exists( $branch_id ); }
+		$vehicle = $wpdb->get_row( $wpdb->prepare( 'SELECT branch_id,status FROM ' . Schema::table( 'vehicles' ) . ' WHERE public_post_id=%d AND branch_id=%d AND status=\'available\' LIMIT 1 FOR UPDATE', $post_id, $branch_id ), ARRAY_A );
 		if ( $wpdb->last_error ) { return false; }
-		return $vehicle ? ( 'available' === $vehicle['status'] && (int) $vehicle['branch_id'] === $branch_id && VehicleService::branch_exists( $branch_id ) ) : 'available' === get_post_meta( $post_id, '_car_inventory_status', true );
+		if ( $vehicle ) { return VehicleService::branch_exists( $branch_id ); }
+		if ( $wpdb->get_var( $wpdb->prepare( 'SELECT id FROM ' . Schema::table( 'vehicles' ) . ' WHERE public_post_id=%d LIMIT 1', $post_id ) ) ) { return false; }
+		return ! $wpdb->last_error && 'available' === get_post_meta( $post_id, '_car_inventory_status', true );
 	}
 
 	private static function rollback( string $code, int $status ): \WP_Error { global $wpdb; $wpdb->query( 'ROLLBACK' ); return self::error( $code, $status ); }

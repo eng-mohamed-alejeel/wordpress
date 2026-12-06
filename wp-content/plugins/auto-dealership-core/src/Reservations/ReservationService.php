@@ -51,11 +51,15 @@ final class ReservationService {
 			return new \WP_Error( 'adc_reservation_scope', __( 'العميل أو السيارة غير متاحين لهذه العملية.', 'auto-dealership-core' ), array( 'status' => 409 ) );
 		}
 		if ( $lead_id ) {
-			$lead = $wpdb->get_row( $wpdb->prepare( 'SELECT id,customer_id,branch_id FROM ' . Schema::table( 'leads' ) . ' WHERE id=%d FOR UPDATE', $lead_id ), ARRAY_A );
+			$lead = $wpdb->get_row( $wpdb->prepare( 'SELECT id,customer_id,branch_id,work_type FROM ' . Schema::table( 'leads' ) . ' WHERE id=%d FOR UPDATE', $lead_id ), ARRAY_A );
 			if ( ! $lead || (int) $lead['customer_id'] !== $customer_id || (int) $lead['branch_id'] !== (int) $vehicle['branch_id'] ) {
 				$wpdb->query( 'ROLLBACK' );
 				return new \WP_Error( 'adc_reservation_lead_mismatch', __( 'الحجز لا يتطابق مع العميل أو فرع الفرصة.', 'auto-dealership-core' ), array( 'status' => 409 ) );
 			}
+		}
+		if ( $lead_id && 'sales_opportunity' === (string) ( $lead['work_type'] ?? '' ) && ! $wpdb->get_var( $wpdb->prepare( "SELECT id FROM " . Schema::table( 'quotations' ) . " WHERE opportunity_id=%d AND customer_id=%d AND vehicle_id=%d AND status='approved' AND valid_until>=%s ORDER BY id DESC LIMIT 1 FOR UPDATE", $lead_id, $customer_id, $vehicle_id, gmdate( 'Y-m-d' ) ) ) ) {
+			$wpdb->query( 'ROLLBACK' );
+			return new \WP_Error( 'adc_reservation_quote_required', __( 'An approved quotation linked to this sales opportunity is required before confirming the reservation.', 'auto-dealership-core' ), array( 'status'=>409 ) );
 		}
 		$source=\AutoDealership\Inventory\OnyxOperationalPolicy::current($vehicle_id,true);if(is_wp_error($source)){$wpdb->query('ROLLBACK');return $source;}if($source){$vehicle['retail_price']=$source['listed_price'];}
 		try {

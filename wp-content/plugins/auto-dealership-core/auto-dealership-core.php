@@ -7,7 +7,7 @@
 	 * Copyright: Copyright (c) 2026 Mohamed Alejeel
 	 * License: GPL-2.0-or-later
 	 * License URI: https://www.gnu.org/licenses/gpl-2.0.html
-	 * Version: 1.78.0
+ * Version: 1.78.4
  * Requires at least: 6.7
  * Requires PHP: 8.0
  * Text Domain: auto-dealership-core
@@ -15,7 +15,7 @@
 
 defined( 'ABSPATH' ) || exit;
 
-define( 'ADC_VERSION', '1.78.0' );
+define( 'ADC_VERSION', '1.78.4' );
 define( 'ADC_FILE', __FILE__ );
 define( 'ADC_PATH', plugin_dir_path( __FILE__ ) );
 
@@ -519,6 +519,8 @@ add_action( 'plugins_loaded', static function (): void {
 	\AutoDealership\Core\Capabilities::migrate_marketing_team_permissions();
 	\AutoDealership\Core\Capabilities::migrate_affiliate_commission_permissions();
 	\AutoDealership\Core\Capabilities::migrate_affiliate_link_permissions();
+	\AutoDealership\Core\Capabilities::migrate_lead_queue_permissions();
+	\AutoDealership\Core\Capabilities::migrate_intake_permissions();
 	\AutoDealership\Portal\PortalAccess::migrate_permissions();
 	if ( ! wp_next_scheduled( 'adc_release_stale_lead_claims' ) ) { wp_schedule_event( time() + 10 * MINUTE_IN_SECONDS, 'adc_fifteen_minutes', 'adc_release_stale_lead_claims' ); }
 	if ( get_option( 'adc_roles_version' ) !== ADC_VERSION ) {

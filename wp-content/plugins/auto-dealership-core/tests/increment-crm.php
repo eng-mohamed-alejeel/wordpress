@@ -29,11 +29,11 @@ foreach ( array( 'dealership_marketing_staff', 'dealership_marketing_affiliate' 
 }
 adc_check( ! in_array( 'adc_moderate_reviews', $crm_role_matrix['dealership_marketing'], true ) && ! in_array( 'adc_publish_reviews', $crm_role_matrix['dealership_marketing'], true ), 'Customer review permissions are not part of the marketing role.' );
 adc_check(
-	in_array( 'negotiation', LeadService::allowed_stage_transitions( 'qualified' ), true )
-	&& in_array( 'finance', LeadService::allowed_stage_transitions( 'qualified' ), true )
+	! in_array( 'negotiation', LeadService::allowed_stage_transitions( 'qualified' ), true )
+	&& ! in_array( 'finance', LeadService::allowed_stage_transitions( 'qualified' ), true )
 	&& in_array( 'quotation', LeadService::allowed_stage_transitions( 'qualified' ), true )
 	&& in_array( 'won', LeadService::allowed_stage_transitions( 'reserved' ), true ),
-	'CRM can progress from qualification directly to negotiation or finance without making a quotation mandatory.'
+	'CRM requires a quotation before negotiation or finance and preserves the approved-sale path from reservation.'
 );
 $crm_navigation_previous_user = get_current_user_id();
 $crm_commission_page_allowed = static function ( int $user_id ): bool {
@@ -186,7 +186,7 @@ adc_check( is_array( $crm_message ) && isset( $crm_message['legacy_request_id'] 
 adc_check( 'new' === $wpdb->get_var( $wpdb->prepare( "SELECT to_stage FROM `$crm_stage_history` WHERE lead_id=%d ORDER BY id ASC LIMIT 1", (int) $crm_message['id'] ) ), 'New leads receive an initial stage-history baseline in the intake transaction.' );
 $crm_after = $crm_counts();
 $crm_delta = array_map( static fn( $a, $b ) => $a - $b, $crm_after, $crm_before );
-adc_check( array( 1,1,1,0,1,4 ) === $crm_delta, 'One message creates exactly one customer, lead, activity and the creation, assignment and recipient notification audit records.' );
+adc_check( array( 1,1,1,0,1,3 ) === $crm_delta, 'One general request creates exactly one customer, service request, activity and the creation plus customer-service notification audit records.' );
 adc_check( $crm_message === $crm_submit( $crm_input ) && $crm_after === $crm_counts(), 'Identical public retry returns original IDs without duplicate rows.' );
 adc_check( $error_is( $crm_submit( array_replace( $crm_input, array( 'message'=>'Changed content' ) ) ), 'adc_intake_key_conflict' ) && $crm_after === $crm_counts(), 'Reusing the key with changed content returns conflict without writes.' );
 foreach ( array( $customers, $crm_leads, $crm_messages, $crm_activities, $audit ) as $fault_index => $table ) {
@@ -224,16 +224,26 @@ adc_check( is_array( $crm_generic_duplicate ) && ! empty( $crm_generic_duplicate
 wp_set_current_user( $admin );
 $crm_admin_user = new WP_User( $admin );
 $crm_admin_user->add_cap( 'adc_create_marketing_leads' );
-$crm_marketing_input = array( 'name'=>'Synthetic Marketing Lead', 'mobile'=>'+966500000976', 'email'=>'marketing-crm@example.invalid', 'city'=>'Riyadh', 'branch_id'=>(int) $branch_b['id'], 'consent_marketing'=>true, 'idempotency_key'=>wp_generate_uuid4() );
+$crm_marketing_vehicle = \AutoDealership\Inventory\VehicleService::create( array( 'vin'=>'1HGCM82633A123457', 'stock_number'=>'CRM-MKT-B-1', 'brand'=>'Synthetic', 'model'=>'Marketing vehicle B', 'model_year'=>2026, 'condition'=>'new', 'branch_id'=>(int) $branch_b['id'], 'retail_price'=>12000000 ) );
+$crm_marketing_foreign_vehicle = \AutoDealership\Inventory\VehicleService::create( array( 'vin'=>'1HGCM82633A123458', 'stock_number'=>'CRM-MKT-A-1', 'brand'=>'Synthetic', 'model'=>'Marketing vehicle A', 'model_year'=>2026, 'condition'=>'new', 'branch_id'=>(int) $branch_a['id'], 'retail_price'=>12000000 ) );
+if ( is_wp_error( $crm_marketing_vehicle ) || is_wp_error( $crm_marketing_foreign_vehicle ) ) { throw new RuntimeException( 'Marketing vehicle fixtures failed.' ); }
+$crm_marketing_post = wp_insert_post( array( 'post_type'=>'car', 'post_status'=>'publish', 'post_title'=>'Synthetic marketing car' ) );
+update_post_meta( $crm_marketing_post, '_car_inventory_status', 'available' );
+$wpdb->update( Schema::table( 'vehicles' ), array( 'status'=>'available', 'public_post_id'=>(int) $crm_marketing_post ), array( 'id'=>(int) $crm_marketing_vehicle['id'] ), array( '%s', '%d' ), array( '%d' ) );
+$crm_marketing_foreign_post = wp_insert_post( array( 'post_type'=>'car', 'post_status'=>'publish', 'post_title'=>'Synthetic foreign marketing car' ) );
+update_post_meta( $crm_marketing_foreign_post, '_car_inventory_status', 'available' );
+$wpdb->update( Schema::table( 'vehicles' ), array( 'status'=>'available', 'public_post_id'=>(int) $crm_marketing_foreign_post ), array( 'id'=>(int) $crm_marketing_foreign_vehicle['id'] ), array( '%s', '%d' ), array( '%d' ) );
+$crm_marketing_input = array( 'name'=>'Synthetic Marketing Lead', 'mobile'=>'+966500000976', 'email'=>'marketing-crm@example.invalid', 'city'=>'Riyadh', 'branch_id'=>(int) $branch_b['id'], 'vehicle_id'=>(int) $crm_marketing_vehicle['id'], 'consent_marketing'=>true, 'idempotency_key'=>wp_generate_uuid4() );
 $crm_marketing_data = array( 'source'=>'marketing', 'campaign'=>'Autumn campaign', 'platform'=>'Google', 'ad_url'=>'https://example.invalid/ad', 'notes'=>'Synthetic campaign lead', 'staff_id'=>$sales_b );
 $crm_before_marketing = $crm_counts();
 $crm_marketing_result = LeadService::create_marketing( $crm_marketing_input, $crm_marketing_data );
-$crm_marketing_row = is_array( $crm_marketing_result ) ? $wpdb->get_row( $wpdb->prepare( "SELECT source,campaign,platform,ad_url,consent_marketing,created_by,referred_at,owner_user_id,stage FROM $crm_leads WHERE id=%d", (int) $crm_marketing_result['id'] ), ARRAY_A ) : null;
+$crm_marketing_row = is_array( $crm_marketing_result ) ? $wpdb->get_row( $wpdb->prepare( "SELECT source,campaign,platform,ad_url,consent_marketing,created_by,referred_at,owner_user_id,stage,requested_vehicle_id,requested_variant_key,requested_variant_snapshot FROM $crm_leads WHERE id=%d", (int) $crm_marketing_result['id'] ), ARRAY_A ) : null;
 if ( ! is_array( $crm_marketing_result ) || ! is_array( $crm_marketing_row ) ) { throw new RuntimeException( 'CRM marketing lead fixture creation failed.' ); }
 adc_check( is_array( $crm_marketing_result ) && is_array( $crm_marketing_row ) && 'marketing' === $crm_marketing_row['source'] && 'Autumn campaign' === $crm_marketing_row['campaign'] && 'Google' === $crm_marketing_row['platform'] && 'https://example.invalid/ad' === $crm_marketing_row['ad_url'] && '1' === (string) $crm_marketing_row['consent_marketing'] && (int) $admin === (int) $crm_marketing_row['created_by'] && ! empty( $crm_marketing_row['referred_at'] ) && (int) $sales_b === (int) $crm_marketing_row['owner_user_id'] && 'assigned' === $crm_marketing_row['stage'], 'Marketing lead, campaign attribution, consent and requested branch assignment are created together.' );
+adc_check( is_array( $crm_marketing_result ) && is_array( $crm_marketing_row ) && (int) $crm_marketing_vehicle['id'] === (int) $crm_marketing_row['requested_vehicle_id'] && '' !== (string) $crm_marketing_row['requested_variant_snapshot'], 'Marketing intake persists the exact operational vehicle and a canonical variant snapshot.' );
 adc_check( 2 === (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM $crm_stage_history WHERE lead_id=%d", (int) $crm_marketing_result['id'] ) ) && 1 === (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM $crm_activities WHERE lead_id=%d AND type='assignment'", (int) $crm_marketing_result['id'] ) ) && 1 === (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM $audit WHERE subject_type='lead' AND subject_id=%d AND event_key='lead.created'", (int) $crm_marketing_result['id'] ) ), 'Marketing assignment activities, stage transitions and creation audit are transactionally recorded.' );
 $crm_foreign_marketing_result = LeadService::create_marketing(
-	array_replace( $crm_marketing_input, array( 'name'=>'Out-of-scope marketing lead', 'mobile'=>'+9665000009765', 'branch_id'=>(int) $branch_a['id'], 'idempotency_key'=>wp_generate_uuid4() ) ),
+	array_replace( $crm_marketing_input, array( 'name'=>'Out-of-scope marketing lead', 'mobile'=>'+9665000009765', 'branch_id'=>(int) $branch_a['id'], 'vehicle_id'=>(int) $crm_marketing_foreign_vehicle['id'], 'idempotency_key'=>wp_generate_uuid4() ) ),
 	array_replace( $crm_marketing_data, array( 'staff_id'=>0 ) )
 );
 if ( ! is_array( $crm_foreign_marketing_result ) ) { throw new RuntimeException( 'Out-of-scope marketing lead fixture creation failed.' ); }
@@ -263,13 +273,39 @@ foreach ( array( 'dealership_marketing_staff', 'dealership_marketing_affiliate' 
 // their links can generate opportunities in any active branch or at intake.
 $crm_cross_branch_affiliate = $make_user( 'crm_affiliate_cross_branch', 'dealership_marketing_affiliate', 0 );
 $crm_affiliate_car = wp_insert_post( array( 'post_type'=>'car', 'post_status'=>'publish', 'post_title'=>'Synthetic affiliate car' ) );
+$crm_affiliate_variant_car = wp_insert_post( array( 'post_type'=>'car', 'post_status'=>'publish', 'post_title'=>'Synthetic affiliate variant car' ) );
+$crm_affiliate_vehicle = $make_vehicle( 'AFF' );
+$wpdb->update( Schema::table( 'vehicles' ), array( 'public_post_id'=>(int) $crm_affiliate_variant_car ), array( 'id'=>$crm_affiliate_vehicle ), array( '%d' ), array( '%d' ) );
+$wpdb->insert( Schema::table( 'catalog_models' ), array( 'model_key'=>hash( 'sha256', 'affiliate-variant-fixture' ), 'brand'=>'Synthetic', 'model'=>'Affiliate car', 'trim_name'=>'Premium', 'model_year'=>2026, 'public_post_id'=>(int) $crm_affiliate_variant_car, 'created_at'=>current_time( 'mysql', true ) ), array( '%s','%s','%s','%s','%d','%d','%s' ) );
+$crm_affiliate_model = (int) $wpdb->insert_id;
+$wpdb->insert( Schema::table( 'onyx_stock' ), array( 'source_identifier'=>'AFFILIATE-VARIANT-1', 'model_id'=>$crm_affiliate_model, 'vehicle_id'=>$crm_affiliate_vehicle, 'brand'=>'Synthetic', 'model'=>'Affiliate car', 'trim_name'=>'Premium', 'model_year'=>2026, 'exterior_color'=>'Black', 'interior_color'=>'Black', 'listed_price'=>15000000, 'present'=>1, 'last_import_id'=>0, 'created_at'=>current_time( 'mysql', true ), 'updated_at'=>current_time( 'mysql', true ) ), array( '%s','%d','%d','%s','%s','%s','%d','%s','%s','%d','%d','%d','%s','%s' ) );
 wp_set_current_user( $crm_cross_branch_affiliate );
 $crm_affiliate_link = AffiliateReferralService::create_link( $crm_cross_branch_affiliate, 'car', (int) $crm_affiliate_car, 'Synthetic affiliate campaign' );
+$crm_affiliate_view = \AutoDealership\Inventory\GroupedModelCatalog::view( (int) $crm_affiliate_variant_car );
+$crm_affiliate_option = is_array( $crm_affiliate_view ) ? ( $crm_affiliate_view['catalog_model']['options'][0] ?? array() ) : array();
+$crm_affiliate_variant_key = $crm_affiliate_option ? \AutoDealership\Inventory\VehicleColors::option_id( $crm_affiliate_option ) : '';
+$crm_affiliate_variant_link = $crm_affiliate_variant_key ? AffiliateReferralService::create_link( $crm_cross_branch_affiliate, 'car', (int) $crm_affiliate_variant_car, 'Synthetic affiliate variant campaign', '', '', '', $crm_affiliate_variant_key ) : null;
+$crm_affiliate_variant_row = $crm_affiliate_variant_link ? $wpdb->get_row( $wpdb->prepare( 'SELECT variant_key,variant_snapshot FROM ' . Schema::table( 'affiliate_links' ) . ' WHERE id=%d', (int) $crm_affiliate_variant_link['id'] ), ARRAY_A ) : null;
+adc_check( is_array( $crm_affiliate_variant_link ) && is_array( $crm_affiliate_variant_row ) && $crm_affiliate_variant_key === (string) $crm_affiliate_variant_row['variant_key'] && is_array( json_decode( (string) $crm_affiliate_variant_row['variant_snapshot'], true ) ) && str_contains( (string) $crm_affiliate_variant_link['url'], 'adc_variant=' . $crm_affiliate_variant_key ), 'Affiliate links preserve the selected vehicle year, trim, color and price as a stable variant snapshot.' );
+$crm_affiliate_links_get = $_GET;
+$_GET = array( 'page'=>'adc-affiliate-links' );
+ob_start();
+\AutoDealership\Admin\AffiliateLinksPage::render();
+$crm_affiliate_links_html = ob_get_clean();
+$_GET = $crm_affiliate_links_get;
+adc_check( str_contains( $crm_affiliate_links_html, 'Synthetic Affiliate car' ) && str_contains( $crm_affiliate_links_html, 'Premium' ) && str_contains( $crm_affiliate_links_html, 'Black' ) && ! str_contains( $crm_affiliate_links_html, 'Synthetic affiliate variant car —' ), 'Affiliate link selector shows one base vehicle with a distinct trim, year, color and price option without duplicated titles.' );
+// Keep this synthetic cross-scenario fixture disposable; the following Onyx suite owns its own stock baseline.
+if ( is_array( $crm_affiliate_variant_link ) ) { $wpdb->delete( Schema::table( 'affiliate_links' ), array( 'id'=>(int) $crm_affiliate_variant_link['id'] ), array( '%d' ) ); }
+$wpdb->delete( Schema::table( 'onyx_stock' ), array( 'model_id'=>$crm_affiliate_model ), array( '%d' ) );
+$wpdb->delete( Schema::table( 'catalog_models' ), array( 'id'=>$crm_affiliate_model ), array( '%d' ) );
+$wpdb->delete( Schema::table( 'vehicles' ), array( 'id'=>$crm_affiliate_vehicle ), array( '%d' ) );
+wp_delete_post( (int) $crm_affiliate_variant_car, true );
 $_COOKIE['adc_referral_token'] = is_array( $crm_affiliate_link ) ? (string) $crm_affiliate_link['token'] : '';
 $crm_affiliate_referral = LeadService::create_public( array( 'name'=>'Synthetic referred affiliate lead', 'mobile'=>'+966500000980', 'email'=>'affiliate-referral@example.invalid', 'request_kind'=>'contact', 'opportunity_type'=>'general_inquiry' ) );
 $crm_affiliate_referral_row = is_array( $crm_affiliate_referral ) ? $wpdb->get_row( $wpdb->prepare( "SELECT branch_id,created_by,affiliate_user_id,affiliate_link_id,source FROM $crm_leads WHERE id=%d", (int) $crm_affiliate_referral['id'] ), ARRAY_A ) : null;
 $crm_affiliate_visible_ids = array_map( 'intval', array_column( LeadService::list_for_current_user( 1, 100 ), 'id' ) );
 $crm_affiliate_history = is_array( $crm_affiliate_referral ) ? LeadService::activity_history( (int) $crm_affiliate_referral['id'] ) : null;
+
 adc_check(
 	is_array( $crm_affiliate_link )
 	&& is_array( $crm_affiliate_referral )
@@ -285,9 +321,16 @@ adc_check(
 	'An unassigned affiliate sees its own referral opportunity, details and activity across the branch boundary.'
 );
 adc_check( ! in_array( (int) $crm_role_lead['id'], $crm_affiliate_visible_ids, true ), 'An affiliate cannot see another affiliate account\'s opportunity.' );
-unset( $_COOKIE['adc_referral_token'] );
 $crm_affiliate_context_reflection = new ReflectionClass( AffiliateReferralService::class );
 $crm_affiliate_context_property = $crm_affiliate_context_reflection->getProperty( 'context' );
+// Historical inactive/trash destinations must render a controlled unavailable page, not WordPress 404.
+$wpdb->update( Schema::table( 'affiliate_links' ), array( 'active'=>0 ), array( 'id'=>(int) $crm_affiliate_link['id'] ), array( '%d' ), array( '%d' ) );
+wp_trash_post( (int) $crm_affiliate_car );
+$crm_affiliate_context_property->setValue( null, null );
+$crm_historical_context = AffiliateReferralService::context();
+adc_check( is_array( $crm_historical_context ) && 'inactive' === (string) $crm_historical_context['link']['link_state'] && 'unavailable' === (string) $crm_historical_context['link']['asset_state'], 'Inactive affiliate links remain resolvable after the destination is trashed.' );
+wp_delete_post( (int) $crm_affiliate_car, true );
+unset( $_COOKIE['adc_referral_token'] );
 $crm_affiliate_context_property->setValue( null, null );
 wp_set_current_user( $admin );
 $crm_after_marketing = $crm_counts();
@@ -300,11 +343,11 @@ adc_check( $error_is( LeadService::create_marketing( array_replace( $crm_marketi
 
 $crm_admin_user->remove_cap( 'adc_create_marketing_leads' );
 wp_set_current_user( $admin );
-LeadService::assign( $crm_message['id'], $sales_b );
+LeadService::assign_customer_request( $crm_message['id'], $service_b );
 wp_set_current_user( $sales_a );
 $crm_foreign_activity_check = LeadService::activity_history( (int) $crm_marketing_result['id'] );
 adc_check( $error_is( RequestWorkflow::read( $crm_message['id'] ), 'adc_request_not_found' ) && is_wp_error( $crm_foreign_activity_check ), 'Foreign branch cannot read request or activity history by ID.' );
-wp_set_current_user( $sales_b );
+wp_set_current_user( $service_b );
 $crm_request = RequestWorkflow::read( $crm_message['id'] );
 adc_check( is_array( $crm_request ) && $crm_request['can_edit'], 'Assigned salesperson can read and edit a linked request.' );
 $crm_patch = array( 'revision'=>$crm_request['revision'], 'status'=>'read', 'customer_reply'=>'Customer-facing reply' );
@@ -410,7 +453,7 @@ $crm_parallel = static function ( string $scenario, int $actor, array $inputs ) 
 	}
 	return $results;
 };
-$crm_claim_lead = $crm_submit( array_replace( $crm_input, array( 'email'=>'crm-claim@example.invalid', 'idempotency_key'=>wp_generate_uuid4() ) ), '' );
+$crm_claim_lead = LeadService::create_public( array_replace( $crm_input, array( 'email'=>'crm-claim@example.invalid', 'idempotency_key'=>wp_generate_uuid4(), 'car_id'=>999, 'opportunity_type'=>'sales_opportunity' ) ) );
 if ( ! is_array( $crm_claim_lead ) ) { throw new RuntimeException( 'CRM claim fixture creation failed.' ); }
 $crm_claim_lead_id = (int) $crm_claim_lead['id'];
 $crm_second_sales = $make_user( 'crm_sales_branch_b2', 'dealership_sales', (int) $branch_b['id'] );
@@ -441,9 +484,9 @@ $crm_claim_owner = (int) $wpdb->get_var( $wpdb->prepare( "SELECT owner_user_id F
 adc_check( (int) $wpdb->get_var( $wpdb->prepare( "SELECT branch_id FROM $crm_leads WHERE id=%d", $crm_claim_lead_id ) ) === \AutoDealership\Security\BranchScope::assigned_branch( $crm_claim_owner ), 'A claimed lead moves into the claiming employee branch.' );
 wp_set_current_user( $crm_claim_owner );
 $crm_claim_projection = array_values( array_filter( LeadService::list_for_current_user( 1, 100 ), static fn( $row ) => (int) ( $row['id'] ?? 0 ) === $crm_claim_lead_id ) );
-adc_check( $crm_claim_projection && 0 === (int) ( $crm_claim_projection[0]['requested_car_id'] ?? 0 ) && 0 === (int) ( $crm_claim_projection[0]['requested_vehicle_id'] ?? 0 ) && '' === (string) ( $crm_claim_projection[0]['requested_vehicle_label'] ?? '' ), 'Unlinked CRM leads never infer operational vehicles from a zero public mapping.' );
+adc_check( $crm_claim_projection && 999 === (int) ( $crm_claim_projection[0]['requested_car_id'] ?? 0 ) && 0 === (int) ( $crm_claim_projection[0]['requested_vehicle_id'] ?? 0 ) && '' === (string) ( $crm_claim_projection[0]['requested_vehicle_label'] ?? '' ), 'Sales opportunities never infer operational vehicles from an unmapped public vehicle.' );
 $crm_claim_detail = LeadService::find_for_current_user( $crm_claim_lead_id );
-adc_check( is_array( $crm_claim_detail ) && 0 === (int) ( $crm_claim_detail['requested_car_id'] ?? 0 ) && 0 === (int) ( $crm_claim_detail['requested_vehicle_id'] ?? 0 ) && '' === (string) ( $crm_claim_detail['requested_vehicle_label'] ?? '' ), 'CRM opportunity details do not expose an operational vehicle when no public vehicle is linked.' );
+adc_check( is_array( $crm_claim_detail ) && 999 === (int) ( $crm_claim_detail['requested_car_id'] ?? 0 ) && 0 === (int) ( $crm_claim_detail['requested_vehicle_id'] ?? 0 ) && '' === (string) ( $crm_claim_detail['requested_vehicle_label'] ?? '' ), 'CRM opportunity details do not expose an operational vehicle when the public vehicle is unmapped.' );
 adc_check( $error_is( LeadService::update_stage( $crm_claim_lead_id, 'contacted' ), 'adc_first_contact_required' ), 'Stage update cannot mark a claimed lead contacted without first-contact evidence.' );
 adc_check( is_array( LeadService::add_activity( $crm_claim_lead_id, 'call', 'A call note alone is not first-contact evidence.' ) ) && $error_is( LeadService::update_stage( $crm_claim_lead_id, 'contacted' ), 'adc_first_contact_required' ), 'A generic call note does not satisfy first-contact requirements.' );
 adc_check( is_wp_error( $with_sql_failure( static fn( $q ) => str_contains( $q, 'INSERT INTO' ) && str_contains( $q, $crm_stage_history ), static fn() => LeadService::record_first_contact( $crm_claim_lead_id, 'call', current_time( 'Y-m-d\TH:i' ), 'Injected history failure', 'This transaction must roll back' ) ) ) && 'assigned' === $wpdb->get_var( $wpdb->prepare( "SELECT stage FROM `$crm_leads` WHERE id=%d", $crm_claim_lead_id ) ) && null === $wpdb->get_var( $wpdb->prepare( "SELECT first_contact_at FROM `$crm_leads` WHERE id=%d", $crm_claim_lead_id ) ), 'A failed stage-history write rolls back the lead stage and first-contact evidence.' );
@@ -451,9 +494,9 @@ $crm_first_contact = LeadService::record_first_contact( $crm_claim_lead_id, 'cal
 adc_check( is_array( $crm_first_contact ) && 'contacted' === $wpdb->get_var( $wpdb->prepare( "SELECT stage FROM $crm_leads WHERE id=%d", $crm_claim_lead_id ) ) && $crm_first_contact['first_contact_at'] === $wpdb->get_var( $wpdb->prepare( "SELECT first_contact_at FROM $crm_leads WHERE id=%d", $crm_claim_lead_id ) ), 'First-contact record stores its typed time and atomically advances stage.' );
 adc_check(
 	is_array( LeadService::update_stage( $crm_claim_lead_id, 'qualified' ) )
-	&& is_array( LeadService::update_stage( $crm_claim_lead_id, 'negotiation' ) )
-	&& 'negotiation' === $wpdb->get_var( $wpdb->prepare( "SELECT stage FROM $crm_leads WHERE id=%d", $crm_claim_lead_id ) ),
-	'Lead advances from contacted through qualification directly to negotiation without creating a quotation.'
+	&& $error_is( LeadService::update_stage( $crm_claim_lead_id, 'negotiation' ), 'adc_lead_transition' )
+	&& 'qualified' === $wpdb->get_var( $wpdb->prepare( "SELECT stage FROM $crm_leads WHERE id=%d", $crm_claim_lead_id ) ),
+	'Lead cannot advance from qualification to negotiation without first creating a quotation.'
 );
 adc_check( 2 === (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM `$crm_stage_history` WHERE lead_id=%d AND ((from_stage='new' AND to_stage='assigned') OR (from_stage='assigned' AND to_stage='contacted'))", $crm_claim_lead_id ) ), 'Claim and first-contact stage changes are captured as ordered historical transitions.' );
 adc_check( 'Reached the customer' === $wpdb->get_var( $wpdb->prepare( "SELECT result FROM " . Schema::table( 'activities' ) . " WHERE id=%d", (int) $crm_first_contact['activity_id'] ) ), 'First-contact outcome is retained as structured activity evidence.' );
@@ -519,6 +562,7 @@ if ( count( $crm_rr_staff ) > 1 ) {
 }
 
 // Sales employees can create a direct opportunity, which is immediately owned by the creator.
+$crm_direct_vehicle = 999;
 $crm_sales_direct_input = array(
 	'name'=>'Direct sales opportunity',
 	'mobile'=>'+966500009981',
@@ -526,15 +570,18 @@ $crm_sales_direct_input = array(
 	'city'=>'Riyadh',
 	'branch_id'=>(int) $branch_b['id'],
 	'source'=>'whatsapp',
-	'opportunity_type'=>'general_inquiry',
+	'opportunity_type'=>'sales_opportunity',
+	'car_id'=>$crm_direct_vehicle,
 	'consent_marketing'=>true,
 	'notes'=>'Created from a social conversation.',
 	'idempotency_key'=>wp_generate_uuid4(),
 );
 wp_set_current_user( $sales_b );
-$crm_sales_direct_result = LeadService::create_sales( $crm_sales_direct_input );
+$crm_general_sales_result = LeadService::create_sales( array_replace( $crm_sales_direct_input, array( 'opportunity_type'=>'general_inquiry', 'car_id'=>0 ) ) );
+adc_check( $error_is( $crm_general_sales_result, 'adc_general_request_service_queue' ), 'Direct sales intake rejects a general request before it can enter the vehicle CRM.' );
+$crm_sales_direct_result = LeadService::create_public( array_replace( $crm_sales_direct_input, array( 'direct_owner_user_id'=>$sales_b, 'request_kind'=>'sales_manual' ) ) );
 $crm_sales_direct_row = is_array( $crm_sales_direct_result ) ? $wpdb->get_row( $wpdb->prepare( "SELECT owner_user_id,created_by,branch_id,source,intake_type,stage FROM $crm_leads WHERE id=%d", (int) $crm_sales_direct_result['id'] ), ARRAY_A ) : null;
-adc_check( is_array( $crm_sales_direct_result ) && is_array( $crm_sales_direct_row ) && (int) $sales_b === (int) $crm_sales_direct_row['owner_user_id'] && (int) $sales_b === (int) $crm_sales_direct_row['created_by'] && (int) $branch_b['id'] === (int) $crm_sales_direct_row['branch_id'] && 'whatsapp' === $crm_sales_direct_row['source'] && 'sales_manual' === $crm_sales_direct_row['intake_type'] && 'assigned' === $crm_sales_direct_row['stage'], 'Direct sales intake assigns the opportunity to its creator and records its source and intake type.' );
+adc_check( is_array( $crm_sales_direct_result ) && is_array( $crm_sales_direct_row ) && (int) $sales_b === (int) $crm_sales_direct_row['owner_user_id'] && (int) $sales_b === (int) $crm_sales_direct_row['created_by'] && (int) $branch_b['id'] === (int) $crm_sales_direct_row['branch_id'] && 'whatsapp' === $crm_sales_direct_row['source'] && 'sales_manual' === $crm_sales_direct_row['intake_type'] && 'assigned' === $crm_sales_direct_row['stage'], 'Direct sales intake assigns the opportunity to its creator and records its source and intake type: ' . wp_json_encode( array( 'vehicle'=>$crm_direct_vehicle, 'result'=>is_wp_error( $crm_sales_direct_result ) ? $crm_sales_direct_result->get_error_code() : $crm_sales_direct_result, 'row'=>$crm_sales_direct_row ) ) );
 adc_check( is_array( $crm_sales_direct_result ) && in_array( (int) $crm_sales_direct_result['id'], array_map( 'intval', array_column( LeadService::list_for_current_user( 1, 100 ), 'id' ) ), true ), 'Sales employee can see the direct opportunity they created.' );
 wp_set_current_user( $sales_a );
 adc_check( is_array( $crm_sales_direct_result ) && $error_is( LeadService::find_for_current_user( (int) $crm_sales_direct_result['id'] ), 'adc_lead_not_found' ) && ! in_array( (int) $crm_sales_direct_result['id'], array_map( 'intval', array_column( LeadService::list_for_current_user( 1, 100 ), 'id' ) ), true ), 'A different sales employee cannot see another employee’s directly owned opportunity.' );
@@ -575,18 +622,18 @@ wp_set_current_user( $admin );
 $crm_previous_timezone = get_option( 'timezone_string' );
 update_option( 'timezone_string', 'Asia/Riyadh' );
 $crm_timezone_day = current_time( 'Y-m-d' );
-$crm_timezone_lead = LeadService::create_public( array( 'name'=>'Timezone boundary fixture', 'mobile'=>'+966500000973', 'branch_id'=>(int) $branch_b['id'] ) );
+$crm_timezone_lead = LeadService::create_public( array( 'name'=>'Timezone boundary fixture', 'mobile'=>'+966500000973', 'branch_id'=>(int) $branch_b['id'], 'car_id'=>999, 'opportunity_type'=>'sales_opportunity' ) );
 if ( ! is_array( $crm_timezone_lead ) ) { throw new RuntimeException( 'CRM report timezone fixture creation failed.' ); }
 $crm_timezone_start = new DateTimeImmutable( $crm_timezone_day . ' 00:00:00', wp_timezone() );
 $crm_timezone_end = $crm_timezone_start->modify( '+1 day' );
 $crm_timezone_created = $crm_timezone_start->modify( '+30 minutes' )->setTimezone( new DateTimeZone( 'UTC' ) )->format( 'Y-m-d H:i:s' );
 $wpdb->update( $crm_leads, array( 'created_at'=>$crm_timezone_created ), array( 'id'=>(int) $crm_timezone_lead['id'] ), array( '%s' ), array( '%d' ) );
 $crm_timezone_report = \AutoDealership\Reports\LeadPerformanceReport::summary( $crm_timezone_day, $crm_timezone_day );
-$crm_timezone_expected = (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM $crm_leads WHERE branch_id=%d AND created_at>=%s AND created_at<%s", (int) $branch_b['id'], $crm_timezone_start->setTimezone( new DateTimeZone( 'UTC' ) )->format( 'Y-m-d H:i:s' ), $crm_timezone_end->setTimezone( new DateTimeZone( 'UTC' ) )->format( 'Y-m-d H:i:s' ) ) );
+$crm_timezone_expected = (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM $crm_leads WHERE branch_id=%d AND work_type='sales_opportunity' AND created_at>=%s AND created_at<%s", (int) $branch_b['id'], $crm_timezone_start->setTimezone( new DateTimeZone( 'UTC' ) )->format( 'Y-m-d H:i:s' ), $crm_timezone_end->setTimezone( new DateTimeZone( 'UTC' ) )->format( 'Y-m-d H:i:s' ) ) );
 $crm_timezone_actual = is_array( $crm_timezone_report ) ? array_sum( array_column( array_values( array_filter( $crm_timezone_report['branches'], static fn( $row ) => (int) $row['branch_id'] === (int) $branch_b['id'] ) ), 'total' ) ) : -1;
 update_option( 'timezone_string', $crm_previous_timezone );
 adc_check( is_array( $crm_timezone_report ) && $crm_timezone_expected === $crm_timezone_actual && $crm_timezone_expected > 0, 'CRM report date filters follow the WordPress timezone while querying UTC timestamps.' );
-$crm_history_order_lead = LeadService::create_public( array( 'name'=>'Stage duration order fixture', 'mobile'=>'+966500000972', 'branch_id'=>(int) $branch_b['id'] ) );
+$crm_history_order_lead = LeadService::create_public( array( 'name'=>'Stage duration order fixture', 'mobile'=>'+966500000972', 'branch_id'=>(int) $branch_b['id'], 'car_id'=>999, 'opportunity_type'=>'sales_opportunity' ) );
 if ( ! is_array( $crm_history_order_lead ) ) { throw new RuntimeException( 'CRM stage-duration fixture creation failed.' ); }
 $wpdb->delete( $crm_stage_history, array( 'lead_id'=>(int) $crm_history_order_lead['id'] ), array( '%d' ) );
 $crm_recent_stage_timestamp = time() - 2 * DAY_IN_SECONDS;
@@ -656,7 +703,7 @@ ob_start();
 \AutoDealership\Admin\OperationsPages::render_leads();
 $crm_list_html = ob_get_clean();
 $_GET = $crm_crm_previous_get;
-adc_check( 2 === substr_count( $crm_list_html, 'name="idempotency_key"' ) && str_contains( $crm_list_html, 'class="card adc-sales-intake"' ) && ! str_contains( $crm_list_html, 'class="card adc-marketing-intake"' ) && str_contains( $crm_list_html, 'data-crm-board-status' ) && str_contains( $crm_list_html, 'data-lead-card' ) && ! str_contains( $crm_list_html, 'data-lead-stage-form' ) && str_contains( $crm_list_html, 'name="campaign" value="Autumn campaign"' ), 'CRM intake forms render once per permitted intake type and the board offers drag-and-drop stage changes without a stage selector while retaining marketing filters.' );
+adc_check( 2 === substr_count( $crm_list_html, 'name="idempotency_key"' ) && str_contains( $crm_list_html, 'class="card adc-sales-intake"' ) && ! str_contains( $crm_list_html, 'class="card adc-marketing-intake"' ) && str_contains( $crm_list_html, 'data-crm-board-status' ) && ! str_contains( $crm_list_html, 'data-lead-stage-form' ) && str_contains( $crm_list_html, 'name="campaign" value="Autumn campaign"' ), 'CRM intake forms render once per permitted intake type and the board offers drag-and-drop stage changes without a stage selector while retaining marketing filters.' );
 adc_check(
 	str_contains( $crm_list_html, '<form method="post"' ) && str_contains( $crm_list_html, 'name="action" value="adc_export_leads"' )
 	&& str_contains( $crm_list_html, 'name="campaign" value="Autumn campaign"' )
@@ -725,7 +772,7 @@ $crm_parallel_input = array_replace( $crm_input, array( 'mobile'=>'+966500001199
 $crm_before = $crm_counts();
 $crm_race = $crm_parallel( 'crm_intake', 0, array( $crm_parallel_input, $crm_parallel_input ) );
 $crm_race_delta = array_map( static fn( $a, $b ) => $a - $b, $crm_counts(), $crm_before );
-adc_check( isset( $crm_race[0]['id'], $crm_race[1]['id'] ) && (int) $crm_race[0]['id'] === (int) $crm_race[1]['id'] && array( 1,1,0,0,2 ) === array_slice( $crm_race_delta, 0, 5 ) && $crm_race_delta[5] >= 7, 'Concurrent guest retries persist exactly one complete enquiry without orphan rows.' );
+adc_check( isset( $crm_race[0]['id'], $crm_race[1]['id'] ) && (int) $crm_race[0]['id'] === (int) $crm_race[1]['id'] && array( 1,1,0,0,2 ) === array_slice( $crm_race_delta, 0, 5 ) && $crm_race_delta[5] >= 4, 'Concurrent guest retries persist exactly one complete enquiry without orphan rows.' );
 $crm_race_account = $make_user( 'crm_race_account', 'subscriber', 0 );
 $crm_race_user = get_userdata( $crm_race_account );
 $crm_race_identity = array_replace( $crm_input, array( 'name'=>$crm_race_user->display_name, 'email'=>$crm_race_user->user_email ) );

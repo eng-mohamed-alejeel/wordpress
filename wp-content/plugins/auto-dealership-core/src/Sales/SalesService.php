@@ -5,6 +5,7 @@ use AutoDealership\Audit\AuditLog;
 use AutoDealership\Database\Schema;
 use AutoDealership\Database\Transaction;
 use AutoDealership\Security\CustomerScope;
+use AutoDealership\Security\BranchScope;
 use AutoDealership\Pricing\Money;
 use AutoDealership\Pricing\QuoteHistory;
 use AutoDealership\Pricing\PricingPolicy;
@@ -14,7 +15,7 @@ defined( 'ABSPATH' ) || exit;
 
 /** Quotes, separation-of-duties discount review and controlled sale approval. */
 final class SalesService {
-	public static function create_quote( int $customer_id, int $vehicle_id, string $valid_until, string $promotion_code = '', string $idempotency_key = '', string $preview_signature = '', int $marketing_lead_id = 0 ) {
+	public static function create_quote( int $customer_id, int $vehicle_id, string $valid_until, string $promotion_code = '', string $idempotency_key = '', string $preview_signature = '', int $marketing_lead_id = 0, int $opportunity_id = 0 ) {
 		global $wpdb;
 		if ( ! current_user_can( 'adc_create_quotes' ) && ! current_user_can( 'manage_options' ) ) {
 			return new \WP_Error( 'adc_forbidden', __( 'لا تملك صلاحية إنشاء عرض سعر.', 'auto-dealership-core' ), array( 'status' => 403 ) );
@@ -24,11 +25,19 @@ final class SalesService {
 			return new \WP_Error( 'adc_transaction_failed', __( 'تعذر بدء العملية.', 'auto-dealership-core' ), array( 'status' => 500 ) );
 		}
 		$vehicle = $wpdb->get_row( $wpdb->prepare( 'SELECT id,branch_id,status,retail_price,minimum_price FROM ' . Schema::table( 'vehicles' ) . ' WHERE id = %d FOR UPDATE', $vehicle_id ), ARRAY_A );
+		$opportunity = null;
+		if ( $opportunity_id > 0 ) {
+			$opportunity = $wpdb->get_row( $wpdb->prepare( 'SELECT id,customer_id,branch_id,owner_user_id,stage,outcome,work_type,requested_car_id,requested_vehicle_id,requested_variant_key FROM ' . Schema::table( 'leads' ) . ' WHERE id=%d FOR UPDATE', $opportunity_id ), ARRAY_A );
+			if ( ! $opportunity || 'sales_opportunity' !== (string) $opportunity['work_type'] || 'open' !== (string) $opportunity['outcome'] || in_array( (string) $opportunity['stage'], array( 'won', 'lost' ), true ) || ! BranchScope::can_manage_lead( $opportunity ) || (int) $opportunity['customer_id'] !== $customer_id || ! $vehicle || (int) $opportunity['branch_id'] !== (int) $vehicle['branch_id'] || ( (int) $opportunity['requested_car_id'] > 0 && (int) $opportunity['requested_car_id'] !== (int) $wpdb->get_var( $wpdb->prepare( 'SELECT public_post_id FROM ' . Schema::table( 'vehicles' ) . ' WHERE id=%d', $vehicle_id ) ) ) || ( (int) ( $opportunity['requested_vehicle_id'] ?? 0 ) > 0 && (int) $opportunity['requested_vehicle_id'] !== $vehicle_id ) ) {
+				$wpdb->query( 'ROLLBACK' );
+				return new \WP_Error( 'adc_quote_opportunity_mismatch', __( 'The quotation must be linked to the active sales opportunity, its customer and its requested vehicle.', 'auto-dealership-core' ), array( 'status'=>409 ) );
+			}
+		}
 		$quote_number = '' !== $idempotency_key ? 'Q-' . strtoupper( str_replace( '-', '', $idempotency_key ) ) : 'Q-' . gmdate( 'Ymd' ) . '-' . strtoupper( wp_generate_password( 8, false, false ) );
 		if ( '' !== $idempotency_key ) {
 			$existing = $wpdb->get_row( $wpdb->prepare( 'SELECT * FROM ' . Schema::table( 'quotations' ) . ' WHERE quote_number=%s FOR UPDATE', $quote_number ), ARRAY_A );
 			if ( $existing ) {
-				$allowed = $vehicle && CustomerScope::allows( $customer_id, (int) $vehicle['branch_id'] ) && (int) $existing['owner_user_id'] === get_current_user_id() && (int) $existing['customer_id'] === $customer_id && (int) $existing['vehicle_id'] === $vehicle_id && $existing['valid_until'] === $valid_until && $existing['promotion_code'] === sanitize_key( $promotion_code ) && (int) $existing['marketing_lead_id'] === $marketing_lead_id;
+				$allowed = $vehicle && CustomerScope::allows( $customer_id, (int) $vehicle['branch_id'] ) && (int) $existing['owner_user_id'] === get_current_user_id() && (int) $existing['customer_id'] === $customer_id && (int) $existing['vehicle_id'] === $vehicle_id && $existing['valid_until'] === $valid_until && $existing['promotion_code'] === sanitize_key( $promotion_code ) && (int) $existing['marketing_lead_id'] === $marketing_lead_id && (int) $existing['opportunity_id'] === $opportunity_id;
 				$wpdb->query( 'ROLLBACK' );
 				return $allowed ? array( 'id'=>(int) $existing['id'], 'quote_number'=>$quote_number, 'version'=>(int) $existing['version'], 'status'=>$existing['status'], 'currency'=>\AutoDealership\Core\CurrencySettings::base_code() ) : new \WP_Error( 'adc_quote_replay_conflict', 'Quotation request does not match the original submission.', array( 'status'=>409 ) );
 			}
@@ -41,10 +50,14 @@ final class SalesService {
 		$affiliate_user_id = 0;
 		$affiliate_commission_amount = 0;
 		if ( $marketing_lead_id > 0 ) {
-			$lead = $wpdb->get_row( $wpdb->prepare( 'SELECT customer_id,branch_id,created_by,affiliate_user_id,consent_marketing FROM ' . Schema::table( 'leads' ) . ' WHERE id=%d FOR UPDATE', $marketing_lead_id ), ARRAY_A );
+			$lead = $wpdb->get_row( $wpdb->prepare( 'SELECT customer_id,branch_id,created_by,affiliate_user_id,consent_marketing,work_type FROM ' . Schema::table( 'leads' ) . ' WHERE id=%d FOR UPDATE', $marketing_lead_id ), ARRAY_A );
 			if ( $wpdb->last_error ) {
 				$wpdb->query( 'ROLLBACK' );
 				return new \WP_Error( 'adc_affiliate_referral_unavailable', __( 'تعذر التحقق من الإحالة؛ أعد المحاولة.', 'auto-dealership-core' ), array( 'status'=>503 ) );
+			}
+			if ( $lead && 'sales_opportunity' === (string) $lead['work_type'] && $opportunity_id < 1 ) {
+				$wpdb->query( 'ROLLBACK' );
+				return new \WP_Error( 'adc_quote_opportunity_required', __( 'A quotation for a sales opportunity must include that opportunity.', 'auto-dealership-core' ), array( 'status'=>409 ) );
 			}
 			$affiliate_id = $lead && ! empty( $lead['affiliate_user_id'] ) ? (int) $lead['affiliate_user_id'] : (int) ( $lead['created_by'] ?? 0 );
 			$affiliate = $lead ? get_userdata( $affiliate_id ) : false;
@@ -74,16 +87,16 @@ final class SalesService {
 			return new \WP_Error( 'adc_quote_preview_changed', __( 'Pricing changed. Preview the quotation again before saving.', 'auto-dealership-core' ), array( 'status'=>409 ) );
 		}
 		$now = current_time( 'mysql', true );
-		$ok = $wpdb->insert( Schema::table( 'quotations' ), array_merge( $amounts, PricingPolicy::seller_snapshot(), array( 'quote_number' => $quote_number, 'customer_id' => $customer_id, 'vehicle_id' => $vehicle_id, 'branch_id' => (int) $vehicle['branch_id'], 'owner_user_id' => get_current_user_id(), 'marketing_lead_id' => $marketing_lead_id, 'affiliate_user_id' => $affiliate_user_id, 'affiliate_commission_amount' => $affiliate_commission_amount, 'currency_code' => \AutoDealership\Core\CurrencySettings::base_code(), 'valid_until' => $valid_until, 'status' => 'approved', 'version' => 1, 'created_at' => $now ) ) );
+		$ok = $wpdb->insert( Schema::table( 'quotations' ), array_merge( $amounts, PricingPolicy::seller_snapshot(), array( 'quote_number' => $quote_number, 'customer_id' => $customer_id, 'vehicle_id' => $vehicle_id, 'branch_id' => (int) $vehicle['branch_id'], 'owner_user_id' => get_current_user_id(), 'opportunity_id' => $opportunity_id, 'marketing_lead_id' => $marketing_lead_id, 'affiliate_user_id' => $affiliate_user_id, 'affiliate_commission_amount' => $affiliate_commission_amount, 'currency_code' => \AutoDealership\Core\CurrencySettings::base_code(), 'valid_until' => $valid_until, 'status' => 'approved', 'version' => 1, 'created_at' => $now ) ) );
 		if ( false === $ok ) {
 			$wpdb->query( 'ROLLBACK' );
 			return new \WP_Error( 'adc_quote_failed', __( 'تعذر إنشاء عرض السعر.', 'auto-dealership-core' ), array( 'status' => 500 ) );
 		}
 		$id = (int) $wpdb->insert_id;
-		if ( ! Transaction::commit( static fn() => QuoteHistory::capture( $id, 'quotation.created' ) && AuditLog::record( 'quotation.created', 'quotation', $id, '', null, array_merge( $amounts, array( 'vehicle_id' => $vehicle_id, 'customer_id' => $customer_id, 'version' => 1, 'currency' => \AutoDealership\Core\CurrencySettings::base_code(), 'marketing_lead_id'=>$marketing_lead_id, 'affiliate_user_id'=>$affiliate_user_id, 'affiliate_commission_amount'=>$affiliate_commission_amount ) ) ) ) ) {
+		if ( ! Transaction::commit( static fn() => QuoteHistory::capture( $id, 'quotation.created' ) && AuditLog::record( 'quotation.created', 'quotation', $id, '', null, array_merge( $amounts, array( 'vehicle_id' => $vehicle_id, 'customer_id' => $customer_id, 'version' => 1, 'currency' => \AutoDealership\Core\CurrencySettings::base_code(), 'marketing_lead_id'=>$marketing_lead_id, 'opportunity_id'=>$opportunity_id, 'affiliate_user_id'=>$affiliate_user_id, 'affiliate_commission_amount'=>$affiliate_commission_amount ) ) ) ) ) {
 			return new \WP_Error( 'adc_quote_failed', __( 'تعذر توثيق عرض السعر.', 'auto-dealership-core' ), array( 'status' => 500 ) );
 		}
-		return array_merge( $amounts, array( 'id' => $id, 'quote_number' => $quote_number, 'version' => 1, 'currency' => \AutoDealership\Core\CurrencySettings::base_code(), 'status' => 'approved' ) );
+		return array_merge( $amounts, array( 'id' => $id, 'quote_number' => $quote_number, 'version' => 1, 'currency' => \AutoDealership\Core\CurrencySettings::base_code(), 'status' => 'approved', 'opportunity_id' => $opportunity_id ) );
 	}
 
 	public static function request_discount( int $quote_id, int $amount, string $reason ) {
@@ -225,7 +238,7 @@ final class SalesService {
 		if ( ! Transaction::begin() ) {
 			return new \WP_Error( 'adc_transaction_failed', __( 'تعذر بدء العملية.', 'auto-dealership-core' ), array( 'status' => 500 ) );
 		}
-		$q = $wpdb->get_row( $wpdb->prepare( 'SELECT q.id,q.customer_id,q.vehicle_id,q.status,q.valid_until,q.owner_user_id,q.final_amount,v.branch_id FROM ' . Schema::table( 'quotations' ) . ' q INNER JOIN ' . Schema::table( 'vehicles' ) . ' v ON v.id=q.vehicle_id WHERE q.id = %d FOR UPDATE', $quote_id ), ARRAY_A );
+		$q = $wpdb->get_row( $wpdb->prepare( 'SELECT q.id,q.opportunity_id,q.customer_id,q.vehicle_id,q.status,q.valid_until,q.owner_user_id,q.final_amount,v.branch_id FROM ' . Schema::table( 'quotations' ) . ' q INNER JOIN ' . Schema::table( 'vehicles' ) . ' v ON v.id=q.vehicle_id WHERE q.id = %d FOR UPDATE', $quote_id ), ARRAY_A );
 		$r = $wpdb->get_row( $wpdb->prepare( 'SELECT id,customer_id,vehicle_id,owner_user_id,status,expires_at,deposit_required_amount,deposit_amount FROM ' . Schema::table( 'reservations' ) . ' WHERE id = %d FOR UPDATE', $reservation_id ), ARRAY_A );
 		if ( ! $q || ! $r || ! CustomerScope::allows( (int) $q['customer_id'], (int) $q['branch_id'] ) || ( (int) $r['owner_user_id'] !== get_current_user_id() && ! current_user_can( 'adc_manage_branch_leads' ) && ! current_user_can( 'manage_options' ) ) ) {
 			$wpdb->query( 'ROLLBACK' );
@@ -237,7 +250,7 @@ final class SalesService {
 		}
 		$source=\AutoDealership\Inventory\OnyxOperationalPolicy::current((int)$q['vehicle_id'],true);if(is_wp_error($source)){$wpdb->query('ROLLBACK');return $source;}
 		$now = current_time( 'mysql', true );
-		$ok = $wpdb->insert( Schema::table( 'sales' ), array( 'quotation_id' => $quote_id, 'reservation_id' => $reservation_id, 'customer_id' => (int) $q['customer_id'], 'vehicle_id' => (int) $q['vehicle_id'], 'status' => 'pending_approval', 'owner_user_id' => get_current_user_id(), 'created_at' => $now, 'updated_at' => $now ), array( '%d', '%d', '%d', '%d', '%s', '%d', '%s', '%s' ) );
+		$ok = $wpdb->insert( Schema::table( 'sales' ), array( 'quotation_id' => $quote_id, 'reservation_id' => $reservation_id, 'customer_id' => (int) $q['customer_id'], 'vehicle_id' => (int) $q['vehicle_id'], 'status' => 'pending_approval', 'owner_user_id' => get_current_user_id(), 'lead_id' => (int) $q['opportunity_id'], 'created_at' => $now, 'updated_at' => $now ), array( '%d', '%d', '%d', '%d', '%s', '%d', '%d', '%s', '%s' ) );
 		if ( false === $ok ) {
 			$wpdb->query( 'ROLLBACK' );
 			return new \WP_Error( 'adc_sale_failed', __( 'تعذر إنشاء عملية البيع.', 'auto-dealership-core' ), array( 'status' => 500 ) );
@@ -248,7 +261,7 @@ final class SalesService {
 			$wpdb->query( 'ROLLBACK' );
 			return new \WP_Error( 'adc_sale_failed', __( 'تعذر تحويل الحجز إلى عملية بيع.', 'auto-dealership-core' ), array( 'status' => 500 ) );
 		}
-		if ( ! Transaction::commit( static fn() => AuditLog::record( 'sale.created', 'sale', $sale_id, '', null, array( 'quotation_id' => $quote_id, 'reservation_id' => $reservation_id ) ) ) ) {
+		if ( ! Transaction::commit( static fn() => AuditLog::record( 'sale.created', 'sale', $sale_id, '', null, array( 'quotation_id' => $quote_id, 'reservation_id' => $reservation_id, 'opportunity_id' => (int) $q['opportunity_id'] ) ) ) ) {
 			return new \WP_Error( 'adc_sale_failed', __( 'تعذر توثيق عملية البيع.', 'auto-dealership-core' ), array( 'status' => 500 ) );
 		}
 		return array( 'id' => $sale_id, 'status' => 'pending_approval' );

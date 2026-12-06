@@ -135,10 +135,12 @@ final class VehicleService {
 
 	public static function transition( int $id, string $to, string $reason ) {
 		global $wpdb;
-		if ( ! current_user_can( 'adc_manage_inventory' ) ) {
+		$to = sanitize_key( $to );
+		$legacy = current_user_can( 'adc_manage_inventory' ) || current_user_can( 'manage_options' );
+		$allowed = $legacy || ( 'inspection' === $to && current_user_can( 'adc_inspect_vehicles' ) ) || ( 'available' === $to && current_user_can( 'adc_approve_vehicle_availability' ) );
+		if ( ! $allowed ) {
 			return new \WP_Error( 'adc_forbidden', __( 'لا تملك صلاحية إدارة المخزون.', 'auto-dealership-core' ), array( 'status' => 403 ) );
 		}
-		$to = sanitize_key( $to );
 		$reason = sanitize_textarea_field( $reason );
 		if ( ! in_array( $to, self::STATUSES, true ) || '' === $reason ) {
 			return new \WP_Error( 'adc_invalid_transition', __( 'الحالة أو سبب التغيير غير صالح.', 'auto-dealership-core' ), array( 'status' => 400 ) );
@@ -153,6 +155,12 @@ final class VehicleService {
 			return new \WP_Error( 'adc_vehicle_not_found', __( 'السيارة غير موجودة أو لا تملك صلاحية الوصول إليها.', 'auto-dealership-core' ), array( 'status' => 404 ) );
 		}
 		$from = $vehicle['status'];
+		if ( $from === $to ) {
+			if ( 'inspection' === $to && ! VehicleIntakeService::has_receipt( $id ) ) { $wpdb->query( 'ROLLBACK' ); return new \WP_Error( 'adc_intake_incomplete', __( 'Receipt evidence is required before inspection.', 'auto-dealership-core' ), array( 'status' => 409 ) ); }
+			if ( 'available' === $to && ! VehicleIntakeService::passed( $id ) ) { $wpdb->query( 'ROLLBACK' ); return new \WP_Error( 'adc_intake_incomplete', __( 'A passed inspection is required before availability.', 'auto-dealership-core' ), array( 'status' => 409 ) ); }
+			$wpdb->query( 'ROLLBACK' );
+			return array( 'id' => $id, 'updated' => false, 'already_recorded' => true );
+		}
 		if($to==='available'){$source=OnyxOperationalPolicy::current($id,true);if(is_wp_error($source)){$wpdb->query('ROLLBACK');return $source;}}
 		$active_transfer = $wpdb->get_var( $wpdb->prepare( 'SELECT id FROM ' . Schema::table( 'vehicle_transfers' ) . " WHERE vehicle_id = %d AND status IN ('requested','approved','dispatched') LIMIT 1", $id ) );
 		if ( $active_transfer ) {
@@ -195,7 +203,7 @@ final class VehicleService {
 	public static function move_location( int $id, int $location_id, string $reason ) {
 		global $wpdb;
 		$reason = sanitize_textarea_field( $reason );
-		if ( ! current_user_can( 'adc_manage_inventory' ) ) { return new \WP_Error( 'adc_forbidden', __( 'Inventory management permission is required.', 'auto-dealership-core' ), array( 'status' => 403 ) ); }
+		if ( ! current_user_can( 'adc_manage_inventory' ) && ! current_user_can( 'adc_move_vehicle_locations' ) && ! current_user_can( 'manage_options' ) ) { return new \WP_Error( 'adc_forbidden', __( 'Inventory management permission is required.', 'auto-dealership-core' ), array( 'status' => 403 ) ); }
 		if ( $id < 1 || $location_id < 1 || '' === trim( $reason ) ) { return new \WP_Error( 'adc_invalid_location_move', __( 'Choose a location and provide a reason.', 'auto-dealership-core' ), array( 'status' => 400 ) ); }
 		if ( ! Transaction::begin() ) { return new \WP_Error( 'adc_transaction_failed', '', array( 'status' => 500 ) ); }
 		$table = Schema::table( 'vehicles' );
@@ -232,7 +240,7 @@ final class VehicleService {
 
 	public static function get( int $id, bool $include_private = false ): ?array {
 		global $wpdb;
-		$inventory_access = current_user_can( 'adc_view_inventory' ) || current_user_can( 'adc_manage_inventory' );
+		$inventory_access = current_user_can( 'adc_view_inventory' ) || current_user_can( 'adc_manage_inventory' ) || current_user_can( 'adc_view_intake_history' );
 		if ( ! $inventory_access && ! current_user_can( 'adc_view_finance' ) && !current_user_can('adc_view_vehicle_costs') && !current_user_can('adc_manage_vehicle_costs') && ! BranchScope::is_global() ) {
 			return null;
 		}
@@ -278,13 +286,13 @@ final class VehicleService {
 	/** Explicit load result; filtering precedes pagination and totals share the same scope. */
 	public static function page_for_current_user(int $page=1,string $phase='') {
 		global $wpdb;
-		if(!current_user_can('adc_view_inventory')&&!current_user_can('adc_manage_inventory')&&!current_user_can('adc_view_finance')&&!current_user_can('adc_view_vehicle_costs')&&!current_user_can('adc_manage_vehicle_costs')&&!current_user_can('manage_options')){return new \WP_Error('adc_forbidden','Inventory access denied');}
+		if(!current_user_can('adc_view_inventory')&&!current_user_can('adc_manage_inventory')&&!current_user_can('adc_view_intake_history')&&!current_user_can('adc_view_finance')&&!current_user_can('adc_view_vehicle_costs')&&!current_user_can('adc_manage_vehicle_costs')&&!current_user_can('manage_options')){return new \WP_Error('adc_forbidden','Inventory access denied');}
 		$table=Schema::table('vehicles');list($scope,$args)=BranchScope::predicate('v.branch_id');$where=' WHERE '.$scope;
 		if(in_array($phase,array('received','inspection','available'),true)){$where.=' AND v.status=%s';$args[]=$phase;}
 		if($phase==='available'){$where.=' AND '.OnyxOperationalPolicy::predicate('v');}
 		$count='SELECT COUNT(*) FROM '.$table.' v'.$where;$total=(int)$wpdb->get_var($args?$wpdb->prepare($count,$args):$count);if($wpdb->last_error){return new \WP_Error('adc_inventory_load','Unable to load inventory');}
 		$pages=max(1,(int)ceil($total/50));$page=min(max(1,$page),$pages);
-		$vin=(current_user_can('adc_view_inventory')||current_user_can('adc_manage_inventory')||BranchScope::is_global())?'v.vin':'NULL AS vin';
+		$vin=(current_user_can('adc_view_inventory')||current_user_can('adc_manage_inventory')||current_user_can('adc_view_intake_history')||BranchScope::is_global())?'v.vin':'NULL AS vin';
 		$sql='SELECT v.id,'.$vin.',v.stock_number,v.brand,v.model,v.trim_name,v.model_year,v.condition_key,v.branch_id,v.location_id,v.status,v.mileage,v.retail_price,v.currency FROM '.$table.' v'.$where.' ORDER BY v.id DESC LIMIT 50 OFFSET %d';
 		$rows=$wpdb->get_results($wpdb->prepare($sql,array_merge($args,array(($page-1)*50))),ARRAY_A);if($wpdb->last_error){return new \WP_Error('adc_inventory_load','Unable to load inventory');}
 		return array('rows'=>$rows??array(),'total'=>$total,'pages'=>$pages,'page'=>$page,'phase'=>$phase);

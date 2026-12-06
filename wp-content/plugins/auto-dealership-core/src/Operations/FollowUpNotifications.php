@@ -15,6 +15,7 @@ final class FollowUpNotifications {
 	public static function label(string $type): string {
 		if('affiliate_commission'===$type){return \AutoDealership\Core\Localization::language()==='en'?'Affiliate commission update':'تحديث عمولة المسوق';}
 		if('lost_recontact'===$type){return \AutoDealership\Core\Localization::language()==='en'?'Lost lead recontact':'إعادة تواصل مع فرصة خاسرة';}
+		if('customer_request'===$type){return \AutoDealership\Core\Localization::language()==='en'?'New customer service request':'طلب خدمة عملاء جديد';}
 		if('lead_closed'===$type){return \AutoDealership\Core\Localization::language()==='en'?'Lead closed':'إغلاق فرصة';}
 		$labels=array('new_lead'=>array('فرصة جديدة من الموقع','New website opportunity'),'lead'=>array('متابعة فرصة','Lead follow-up'),'stale_lead'=>array('فرصة راكدة','Stale lead'),'claim_expired'=>array('انتهاء مهلة استلام فرصة','Lead claim expired'),'discount'=>array('اعتماد خصم','Discount approval'),'sale'=>array('اعتماد بيع','Sale approval'),'reservation'=>array('حجز منتهي','Expired reservation'),'refund'=>array('استرداد متأخر','Overdue refund'),'outbox'=>array('مهمة آلية متعثرة','Failed background job'));
 		return $labels[$type][\AutoDealership\Core\Localization::language()==='en'?1:0]??$type;
@@ -22,6 +23,7 @@ final class FollowUpNotifications {
 	public static function url(array $row): string {
 		if('affiliate_commission'===($row['source_type']??'')){return add_query_arg(array('page'=>'adc-affiliate-commissions','commission_id'=>(int)$row['source_id']),admin_url('admin.php'));}
 		if('lost_recontact'===($row['source_type']??'')){return add_query_arg(array('page'=>'adc-crm','lead_id'=>(int)$row['source_id']),admin_url('admin.php'));}
+		if('customer_request'===($row['source_type']??'')){return add_query_arg(array('page'=>'adc-customer-requests','request_id'=>(int)$row['source_id']),admin_url('admin.php'));}
 		if('lead_closed'===($row['source_type']??'')){return add_query_arg(array('page'=>'adc-crm','lead_id'=>(int)$row['source_id']),admin_url('admin.php'));}
 		$targets=array('new_lead'=>array('page'=>'adc-crm','lead_id'=>$row['source_id']),'lead'=>array('page'=>'adc-crm','lead_id'=>$row['source_id']),'stale_lead'=>array('page'=>'adc-crm','lead_id'=>$row['source_id']),'claim_expired'=>array('page'=>'adc-crm','lead_id'=>$row['source_id']),'discount'=>array('page'=>'adc-approvals','section'=>'discounts'),'sale'=>array('page'=>'adc-onyx-documents','sale_id'=>$row['source_id']),'reservation'=>array('page'=>'adc-sales-journey','section'=>'reservations','reservation_id'=>$row['source_id']),'refund'=>array('page'=>'adc-refunds'),'outbox'=>array('page'=>'adc-outbox'));
 		return add_query_arg($targets[$row['source_type']]??array('page'=>'adc-follow-ups'),admin_url('admin.php'));
@@ -77,6 +79,7 @@ final class FollowUpNotifications {
 			if($manager){return user_can($user_id,'adc_manage_affiliate_commissions')||user_can($user_id,'manage_options');}
 			return (int)$commission['affiliate_user_id']===$user_id&&user_can($user_id,'adc_view_own_affiliate_commissions');
 		}
+		if('customer_request'===(string)($row['source_type']??'')){return BranchScope::allows((int)$row['branch_id'],$user_id)&&($manager?user_can($user_id,'adc_manage_customer_requests'):((int)$row['owner_user_id']>0?((int)$row['owner_user_id']===$user_id&&user_can($user_id,'adc_manage_customer_requests')):user_can($user_id,'adc_view_customer_requests')));}
 		if('lead_closed'===(string)($row['source_type']??'')){return BranchScope::allows((int)$row['branch_id'],$user_id)&&($manager?user_can($user_id,'adc_view_branch_leads'):((int)$row['owner_user_id']===$user_id&&user_can($user_id,'adc_view_own_leads')));}
 		if('new_lead'===(string)($row['source_type']??'')){return BranchScope::allows((int)$row['branch_id'],$user_id)&&($manager?user_can($user_id,'adc_view_branch_leads'):((int)$row['owner_user_id']>0&&(int)$row['owner_user_id']===$user_id&&user_can($user_id,'adc_view_own_leads')));}
 		$source=self::sources()[$row['source_type']]??null;
@@ -97,20 +100,22 @@ final class FollowUpNotifications {
 	/** Queues a durable alert for a newly received public opportunity. */
 	public static function queue_lead_created(int $lead_id,int $branch_id,int $owner_user_id,string $created_at): bool {
 		global $wpdb;
-		$base=array('source_type'=>'new_lead','branch_id'=>$branch_id,'owner_user_id'=>$owner_user_id);
+		$work_type=(string)$wpdb->get_var($wpdb->prepare('SELECT work_type FROM '.Schema::table('leads').' WHERE id=%d LIMIT 1',$lead_id));
+		$source_type='service_request'===$work_type?'customer_request':'new_lead';
+		$base=array('source_type'=>$source_type,'branch_id'=>$branch_id,'owner_user_id'=>$owner_user_id);
 		$recipients=array();
 		if($owner_user_id>0&&self::allowed($base,$owner_user_id)){$recipients[$owner_user_id]=0;}
 		foreach(get_users(array('fields'=>'ID')) as $user_id){$user_id=(int)$user_id;if($user_id!==$owner_user_id&&self::allowed($base,$user_id,true)){$recipients[$user_id]=1;}}
 		if(!$recipients){return true;}
 		$table=Schema::table('followup_notifications');
 		foreach($recipients as $recipient=>$level){
-			$key=hash('sha256',implode('|',array('new_lead',$lead_id,$created_at,$recipient,$level)));
-			$insert=$wpdb->query($wpdb->prepare("INSERT IGNORE INTO $table (notification_key,source_type,source_id,branch_id,owner_user_id,recipient_id,level,due_at,created_at) VALUES (%s,'new_lead',%d,%d,%d,%d,%d,%s,%s)",$key,$lead_id,$branch_id,$owner_user_id,$recipient,$level,$created_at,current_time('mysql',true)));
+			$key=hash('sha256',implode('|',array($source_type,$lead_id,$created_at,$recipient,$level)));
+			$insert=$wpdb->query($wpdb->prepare("INSERT IGNORE INTO $table (notification_key,source_type,source_id,branch_id,owner_user_id,recipient_id,level,due_at,created_at) VALUES (%s,%s,%d,%d,%d,%d,%d,%s,%s)",$key,$source_type,$lead_id,$branch_id,$owner_user_id,$recipient,$level,$created_at,current_time('mysql',true)));
 			if(false===$insert){return false;}
 			if(0===$insert){continue;}
 			$id=(int)$wpdb->insert_id;
 			$queued=OutboxService::enqueue('followup.notify',array('subject_type'=>'followup_notification','subject_id'=>$id,'recipient_type'=>'user','recipient_id'=>$recipient,'branch_id'=>$branch_id),$key);
-			if(is_wp_error($queued)||!AuditLog::record('followup.queued','followup_notification',$id,'New public opportunity notification',null,array('recipient_id'=>$recipient,'level'=>$level,'lead_id'=>$lead_id))){return false;}
+			if(is_wp_error($queued)||!AuditLog::record('followup.queued','followup_notification',$id,'customer_request'===$source_type?'New customer service request notification':'New public opportunity notification',null,array('recipient_id'=>$recipient,'level'=>$level,'lead_id'=>$lead_id,'source_type'=>$source_type))){return false;}
 		}
 		return true;
 	}

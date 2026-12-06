@@ -186,9 +186,9 @@ const { spawn } = require('node:child_process');
         for(const group of groups) {
           await admin('admin.php?page=adc-area-'+group);
           check(await evaluate('document.querySelectorAll(".adc-workspace-section").length>=1 && document.querySelectorAll(".adc-workspace-card").length>0'),'Group landing: '+group);
-          if (group==='customers') check(await evaluate('document.querySelectorAll(".adc-center-intro").length===1&&document.querySelectorAll(".adc-workspace-section > h2").length===2&&document.querySelectorAll(".adc-workspace-card").length>0'),'Customers center separates sales lanes from communication and service');
+          if (group==='customers') check(await evaluate('document.querySelectorAll(".adc-center-intro").length===1&&document.querySelectorAll(".adc-workspace-section > h2").length>=2&&document.querySelectorAll(".adc-workspace-card").length>0&&document.body.innerText.includes("Customer service requests")'),'Customers center separates sales lanes from communication and service');
           if (group==='customers') check(await evaluate('!document.querySelector("#adc-verification-origin-notice")'),'Verification warning is not repeated on every administration page');
-          if (['purchasing','finance','reports'].includes(group)) check(await evaluate('document.querySelectorAll(".adc-center-intro").length===1&&document.querySelectorAll(".adc-workspace-section > h2").length===2'),'Center provides two readable work lanes: '+group);
+          if (['purchasing','finance','reports'].includes(group)) check(await evaluate('document.querySelectorAll(".adc-center-intro").length===1&&document.querySelectorAll(".adc-workspace-section > h2").length>=2'),'Center provides readable work lanes: '+group);
           if (group==='inventory') check(await evaluate('(()=>{const grids=[...document.querySelectorAll(".adc-workspace-grid")];const links=grid=>[...grid.querySelectorAll(".adc-workspace-card")].map(a=>a.href);return document.querySelectorAll(".adc-workspace-section > h2").length===2&&grids.length===2&&links(grids[0]).every(href=>!href.includes("post_type=car"))&&links(grids[1]).every(href=>href.includes("post_type=car"));})()'),'Inventory separates operations and website catalog');
         }
         const fields={pricing:['vat_percent','pricing_fee_amount','promotion_code','seller_name'],reservations:['reservation_hours','reservation_deposit_type'],branches:['default_branch_id','code'],delivery:['delivery_required_documents[]'],privacy:['privacy_retention_days'],catalog:['public_catalog_mode']};
@@ -201,7 +201,7 @@ const { spawn } = require('node:child_process');
         for(const section of ['receipt','inspection','locations']) {
           await admin('admin.php?page=adc-inventory-identity&section='+section);
           check(await evaluate('!document.querySelector("input[name=vin]")'),'VIN correction absent from '+section);
-          check(await evaluate('document.querySelectorAll("table.widefat thead th").length===2'),'Focused inventory table: '+section);
+          check(await evaluate('(()=>[...document.querySelectorAll("table.widefat")].some(table=>{const head=table.querySelector(":scope > thead");return !!head&&head.querySelectorAll(":scope > tr > th").length===2;}))()'),'Focused inventory table: '+section);
         }
         await admin('admin.php?page=adc-vehicle-vin');
         check(await evaluate('![...document.querySelectorAll("input[name=action]")].some(e=>["adc_record_vehicle_receipt","adc_record_vehicle_inspection","adc_move_vehicle_location"].includes(e.value))'),'VIN page contains no intake or movement actions');

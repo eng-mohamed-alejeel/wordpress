@@ -84,6 +84,7 @@ final class AreaReportsPage {
 		if ( $invalid_start || $invalid_end || $start_date > $end_date || $start_date->diff( $end_date )->days > 365 ) { return new \WP_Error( 'adc_area_report_dates', __( 'اختر فترة صحيحة لا تتجاوز 366 يومًا.', 'auto-dealership-core' ) ); }
 		$start = $start_date->format( 'Y-m-d 00:00:00' ); $end = $end_date->modify( '+1 day' )->format( 'Y-m-d 00:00:00' );
 		list( $scope, $args ) = BranchScope::predicate( 'l.branch_id' );
+		$scope .= " AND l.work_type='sales_opportunity'";
 		if ( $branch_id > 0 ) { if ( ! BranchScope::allows( $branch_id ) ) { return new \WP_Error( 'adc_area_report_branch' ); } $scope .= ' AND l.branch_id=%d'; $args[] = $branch_id; }
 		if ( $owner_id > 0 ) { $scope .= ' AND l.owner_user_id=%d'; $args[] = $owner_id; }
 		if ( '' !== $source ) { $scope .= ' AND l.source=%s'; $args[] = $source; }
