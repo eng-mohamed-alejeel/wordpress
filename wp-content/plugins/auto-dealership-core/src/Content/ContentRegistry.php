@@ -17,6 +17,7 @@ final class ContentRegistry {
 	private static bool $booted = false;
 	private static array $collisions = array();
 	private static array $registered = array();
+	private static array $disabled = array();
 
 	public static function boot(): void {
 		if ( self::$booted ) {
@@ -40,22 +41,33 @@ final class ContentRegistry {
 			return false;
 		}
 
-		return '' === $object || in_array( $object, array( 'car', 'car_offer', 'car_brand', 'car_category' ), true );
+		$objects = '' === $object ? array( 'car', 'car_offer', 'car_brand', 'car_category' ) : array( $object );
+		foreach ( $objects as $owned_object ) {
+			if ( isset( self::$disabled[ $owned_object ] ) ) {
+				return false;
+			}
+		}
+
+		return in_array( $object, array( '', 'car', 'car_offer', 'car_brand', 'car_category' ), true );
 	}
 
 	/** Registers public identifiers without creating or changing content records. */
 	public static function register(): void {
 		self::register_car();
 		self::register_offer();
-		add_rewrite_rule( '^cars/car-([0-9]+)/?$', 'index.php?post_type=car&p=$matches[1]', 'top' );
-		add_rewrite_rule( '^offers/offer-([0-9]+)/?$', 'index.php?post_type=car_offer&p=$matches[1]', 'top' );
+		if ( self::owns( 'car' ) ) {
+			add_rewrite_rule( '^cars/car-([0-9]+)/?$', 'index.php?post_type=car&p=$matches[1]', 'top' );
+		}
+		if ( self::owns( 'car_offer' ) ) {
+			add_rewrite_rule( '^offers/offer-([0-9]+)/?$', 'index.php?post_type=car_offer&p=$matches[1]', 'top' );
+		}
 		self::register_taxonomies();
 		self::register_meta_contracts();
 	}
 
 	/** Use short, stable ASCII URLs for generated vehicle and offer links. */
 	public static function content_permalink( string $url, \WP_Post $post, bool $leavename = false, $sample = null ): string {
-		if ( $post->ID < 1 || ! in_array( $post->post_type, array( 'car', 'car_offer' ), true ) ) {
+		if ( $post->ID < 1 || ! in_array( $post->post_type, array( 'car', 'car_offer' ), true ) || ! self::owns( $post->post_type ) ) {
 			return $url;
 		}
 
@@ -65,6 +77,10 @@ final class ContentRegistry {
 
 	/** Resolve the new public path without invalidating existing Arabic slugs. */
 	public static function resolve_clean_offer_request( array $vars ): array {
+		if ( ! self::owns( 'car_offer' ) ) {
+			return $vars;
+		}
+
 		$slug = $vars['car_offer'] ?? '';
 		if ( ! is_scalar( $slug ) || ! preg_match( '/\Aoffer-([0-9]+)\z/', (string) $slug, $matches ) ) {
 			return $vars;
@@ -83,6 +99,10 @@ final class ContentRegistry {
 
 	/** Resolve a stable vehicle path without invalidating existing Arabic slugs. */
 	public static function resolve_clean_car_request( array $vars ): array {
+		if ( ! self::owns( 'car' ) ) {
+			return $vars;
+		}
+
 		$slug = $vars['car'] ?? '';
 		if ( ! is_scalar( $slug ) || ! preg_match( '/\Acar-([0-9]+)\z/', (string) $slug, $matches ) ) {
 			return $vars;
@@ -101,7 +121,7 @@ final class ContentRegistry {
 
 	/** Canonicalize old vehicle slugs while preserving their public reachability. */
 	public static function redirect_legacy_car_request(): void {
-		if ( is_admin() || wp_doing_ajax() || is_preview() || is_feed() || ! is_singular( 'car' ) ) {
+		if ( ! self::owns( 'car' ) || is_admin() || wp_doing_ajax() || is_preview() || is_feed() || ! is_singular( 'car' ) ) {
 			return;
 		}
 
@@ -129,7 +149,7 @@ final class ContentRegistry {
 
 	/** Canonicalize old offer slugs while preserving their public reachability. */
 	public static function redirect_legacy_offer_request(): void {
-		if ( is_admin() || wp_doing_ajax() || is_preview() || is_feed() || ! is_singular( 'car_offer' ) ) {
+		if ( ! self::owns( 'car_offer' ) || is_admin() || wp_doing_ajax() || is_preview() || is_feed() || ! is_singular( 'car_offer' ) ) {
 			return;
 		}
 
@@ -162,9 +182,9 @@ final class ContentRegistry {
 		update_option( self::OPTION_VERSION, self::VERSION, false );
 	}
 
-	/** Flush once after a registry contract upgrade, and only from an administrator request. */
+	/** Flush once after a registry contract upgrade from a privileged admin request. */
 	public static function maybe_upgrade_rewrites(): void {
-		if ( ! current_user_can( 'manage_options' ) || self::VERSION === get_option( self::OPTION_VERSION ) ) {
+		if ( ! current_user_can( 'manage_options' ) || self::VERSION === get_option( self::OPTION_VERSION ) || ( ! self::owns( 'car' ) && ! self::owns( 'car_offer' ) ) ) {
 			return;
 		}
 
@@ -198,10 +218,13 @@ final class ContentRegistry {
 	}
 
 	private static function register_car(): void {
+		if ( ! empty( self::$registered['car'] ) ) {
+			return;
+		}
+
 		if ( post_type_exists( 'car' ) ) {
-			if ( empty( self::$registered['car'] ) ) {
-				self::$collisions[] = 'car';
-			}
+			self::$collisions[] = 'car';
+			self::$disabled['car'] = true;
 			return;
 		}
 
@@ -241,10 +264,13 @@ final class ContentRegistry {
 	}
 
 	private static function register_offer(): void {
+		if ( ! empty( self::$registered['car_offer'] ) ) {
+			return;
+		}
+
 		if ( post_type_exists( 'car_offer' ) ) {
-			if ( empty( self::$registered['car_offer'] ) ) {
-				self::$collisions[] = 'car_offer';
-			}
+			self::$collisions[] = 'car_offer';
+			self::$disabled['car_offer'] = true;
 			return;
 		}
 
@@ -284,9 +310,16 @@ final class ContentRegistry {
 	}
 
 	private static function register_taxonomies(): void {
+		if ( ! self::owns( 'car' ) ) {
+			self::$disabled['car_brand'] = true;
+			self::$disabled['car_category'] = true;
+			return;
+		}
+
 		if ( taxonomy_exists( 'car_brand' ) ) {
 			if ( empty( self::$registered['car_brand'] ) ) {
 				self::$collisions[] = 'car_brand';
+				self::$disabled['car_brand'] = true;
 			}
 		} else {
 			register_taxonomy( 'car_brand', 'car', array(
@@ -313,6 +346,7 @@ final class ContentRegistry {
 		if ( taxonomy_exists( 'car_category' ) ) {
 			if ( empty( self::$registered['car_category'] ) ) {
 				self::$collisions[] = 'car_category';
+				self::$disabled['car_category'] = true;
 			}
 		} else {
 			register_taxonomy( 'car_category', 'car', array(
@@ -340,6 +374,9 @@ final class ContentRegistry {
 
 	private static function register_meta_contracts(): void {
 		foreach ( self::meta_contracts() as $post_type => $keys ) {
+			if ( ! self::owns( $post_type ) ) {
+				continue;
+			}
 			foreach ( $keys as $key ) {
 				register_post_meta( $post_type, $key, array(
 					'type'         => 'string',

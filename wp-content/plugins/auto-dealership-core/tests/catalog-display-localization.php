@@ -3,7 +3,7 @@
 namespace AutoDealership\Database { final class Schema { public const VERSION='display-test';public static function table($name){return $name;} } }
 namespace AutoDealership\Inventory { final class CatalogPresentation {public static string $language='en';public static function language(){return self::$language;}} }
 namespace {
-define('ABSPATH',__DIR__.'/');define('ARRAY_A','ARRAY_A');$GLOBALS['admin']=false;$GLOBALS['ajax']=false;$GLOBALS['meta']=array();$GLOBALS['post']=(object)array('post_title'=>'جيتور داشينج لكجري 1.6 سي سي 2025','post_content'=>'');
+define('ABSPATH',__DIR__.'/');define('ARRAY_A','ARRAY_A');$GLOBALS['admin']=false;$GLOBALS['ajax']=false;$GLOBALS['meta']=array();$GLOBALS['post']=(object)array('post_type'=>'car','post_title'=>'جيتور داشينج لكجري 1.6 سي سي 2025','post_content'=>'');
 function is_admin(){return $GLOBALS['admin'];}function wp_doing_ajax(){return $GLOBALS['ajax'];}function add_action(...$args){}function add_filter($hook,$callback,...$args){$GLOBALS['filters'][$hook]=$callback;}
 function get_option($key){return 'adc_db_version'===$key?'display-test':false;}function get_post_type($id){return 'car';}function get_post($id){return $GLOBALS['post'];}function get_post_meta($id,$key,$single=true){return $GLOBALS['meta'][$key]??'';}function strip_shortcodes($text){return $text;}function wp_strip_all_tags($text){return strip_tags($text);}
 function __($text,$domain=''){static $catalog=null;if(null===$catalog){$catalog=require dirname(__DIR__).'/languages/ui.php';}return $catalog[\AutoDealership\Inventory\CatalogPresentation::language()][$text]??$text;}

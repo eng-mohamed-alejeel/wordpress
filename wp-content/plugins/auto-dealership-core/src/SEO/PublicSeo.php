@@ -245,22 +245,15 @@ final class PublicSeo {
 			$excluded[] = $comparison->ID;
 		}
 
-		$pages = get_posts(
-			array(
-				'post_type'              => 'page',
-				'post_status'            => 'publish',
-				'posts_per_page'         => -1,
-				'fields'                 => 'ids',
-				'no_found_rows'          => true,
-				'update_post_meta_cache' => false,
-				'update_post_term_cache' => false,
-			)
-		);
+		global $wpdb;
+		$slug_patterns = array( '%sample%', '%example%', '%مثال%' );
+		$like_sql = implode( ' OR ', array_fill( 0, count( $slug_patterns ), 'post_name LIKE %s' ) );
+		$pages = $wpdb->get_col( $wpdb->prepare(
+			"SELECT ID FROM {$wpdb->posts} WHERE post_type='page' AND post_status='publish' AND ($like_sql)",
+			$slug_patterns
+		) );
 		foreach ( $pages as $page_id ) {
-			$slug = (string) get_post_field( 'post_name', $page_id );
-			if ( preg_match( '/(?:sample|example|مثال)/iu', $slug ) ) {
-				$excluded[] = absint( $page_id );
-			}
+			$excluded[] = absint( $page_id );
 		}
 
 		if ( $excluded ) {

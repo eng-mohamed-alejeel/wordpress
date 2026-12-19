@@ -253,29 +253,7 @@ function car_dealer_context_navigation( array $links, string $current = '' ): vo
 
 /** Return currently publishable offers connected to one public vehicle. */
 function car_dealer_related_offers( int $car_id, int $limit = 3 ): array {
-	if ( $car_id < 1 || ! post_type_exists( 'car_offer' ) || ! function_exists( 'car_dealer_offer_view' ) ) { return array(); }
-	$limit = max( 1, min( 6, $limit ) );
-	$offer_ids = get_posts( array(
-		'post_type'              => 'car_offer',
-		'post_status'            => 'publish',
-		'posts_per_page'         => max( 8, $limit * 2 ),
-		'fields'                 => 'ids',
-		'no_found_rows'          => true,
-		'ignore_sticky_posts'    => true,
-		'orderby'                => 'date',
-		'order'                  => 'DESC',
-		'meta_key'               => '_offer_car_id',
-		'meta_value'             => (string) $car_id,
-		'suppress_filters'       => true,
-	) );
-	$related = array();
-	foreach ( $offer_ids as $offer_id ) {
-		if ( car_dealer_offer_view( (int) $offer_id ) ) {
-			$related[] = (int) $offer_id;
-		}
-		if ( count( $related ) >= $limit ) { break; }
-	}
-	return $related;
+	return function_exists( 'adc_public_related_offer_ids' ) ? adc_public_related_offer_ids( $car_id, $limit ) : array();
 }
 
 add_filter( 'nav_menu_link_attributes', static function ( array $atts ): array {

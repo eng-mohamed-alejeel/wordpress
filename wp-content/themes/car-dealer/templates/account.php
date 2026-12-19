@@ -1,17 +1,22 @@
 <?php
 defined( 'ABSPATH' ) || exit;
 $view = car_dealer_account_view(); $error = $GLOBALS['cd_account_error'] ?? '';
-$core_available = function_exists( 'adc_customer_account_process' ) && function_exists( 'adc_core_owns_customer_account_actions' ) && adc_core_owns_customer_account_actions();
+$core_available = function_exists( 'adc_customer_account_process' ) && function_exists( 'adc_core_owns_customer_account_actions' ) && adc_core_owns_customer_account_actions() && class_exists( '\AutoDealership\Accounts\CustomerAccount' ) && class_exists( '\AutoDealership\Accounts\EmailVerification' );
+$customer_account_available = class_exists( '\AutoDealership\Accounts\CustomerAccount' );
+$email_verification_available = class_exists( '\AutoDealership\Accounts\EmailVerification' );
+$account_dashboard_available = class_exists( '\AutoDealership\Portal\AccountDashboard' );
+$work_dashboard_available = $account_dashboard_available && class_exists( '\AutoDealership\Portal\WorkDashboardView' );
+$portal_dashboard_available = class_exists( '\AutoDealership\Portal\PortalView' ) && class_exists( '\AutoDealership\Portal\PortalAccess' );
 $catalog_url = car_dealer_archive_url( 'car' );
-$activation_notice = 'login'===$view && class_exists('\\AutoDealership\\Accounts\\EmailVerification') ? \AutoDealership\Accounts\EmailVerification::consume_login_notice() : '';
+$activation_notice = 'login' === $view && $email_verification_available ? \AutoDealership\Accounts\EmailVerification::consume_login_notice() : '';
 get_header();
 if(in_array($view,array('lostpassword','resetpass'),true)&&$core_available&&class_exists('\\AutoDealership\\Accounts\\PasswordRecovery')){
 	include __DIR__.'/account-recovery.php';get_footer();return;
 }
-if('dashboard'===$view && is_user_logged_in() && class_exists('\\AutoDealership\\Portal\\AccountDashboard') && \AutoDealership\Portal\AccountDashboard::work()) {
+if ( 'dashboard' === $view && is_user_logged_in() && $work_dashboard_available && \AutoDealership\Portal\AccountDashboard::work() ) {
 	\AutoDealership\Portal\WorkDashboardView::render();get_footer();return;
 }
-if('dashboard'===$view && is_user_logged_in() && class_exists('\\AutoDealership\\Portal\\PortalView') && (\AutoDealership\Portal\PortalAccess::ready() || (class_exists('\\AutoDealership\\Portal\\AccountDashboard') && \AutoDealership\Portal\AccountDashboard::has_work_capability(wp_get_current_user())))) {
+if ( 'dashboard' === $view && is_user_logged_in() && $portal_dashboard_available && ( \AutoDealership\Portal\PortalAccess::ready() || ( $account_dashboard_available && \AutoDealership\Portal\AccountDashboard::has_work_capability( wp_get_current_user() ) ) ) ) {
 	\AutoDealership\Portal\PortalView::render();get_footer();return;
 }
 ob_start();

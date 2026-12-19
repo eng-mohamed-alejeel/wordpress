@@ -35,6 +35,9 @@ final class VehiclePostEditor {
 	}
 
 	public static function add_meta_box(): void {
+		if ( ! ContentRegistry::owns( 'car' ) ) {
+			return;
+		}
 		add_meta_box( 'car-details', __( 'تفاصيل السيارة', 'auto-dealership-core' ), array( self::class, 'render' ), 'car', 'normal', 'high' );
 	}
 
@@ -93,7 +96,7 @@ final class VehiclePostEditor {
 
 	public static function save( int $post_id, \WP_Post $post, bool $update ): void {
 		unset( $update );
-		if ( ! self::can_save( $post_id, $post ) ) {
+		if ( ! ContentRegistry::owns( 'car' ) || ! self::can_save( $post_id, $post ) ) {
 			return;
 		}
 

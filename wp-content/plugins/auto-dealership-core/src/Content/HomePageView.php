@@ -7,6 +7,16 @@ defined( 'ABSPATH' ) || exit;
 final class HomePageView {
 	/** @return array<string,mixed> */
 	public static function view(): array {
+		if ( ! ContentRegistry::owns( 'car' ) || ! ContentRegistry::owns( 'car_offer' ) ) {
+			return array(
+				'featured_ids' => array(),
+				'latest_ids'   => array(),
+				'demand_ids'   => array(),
+				'offer_ids'    => array(),
+				'published_car_count' => 0,
+				'available_car_count' => 0,
+			);
+		}
 		$settings = SiteContent::data()['home'];
 		$featured = self::cars( (int)$settings['featured']['count'], array( 'key' => '_car_featured', 'value' => '1' ) );
 		$latest = self::cars( (int)$settings['latest']['count'] );
@@ -16,11 +26,9 @@ final class HomePageView {
 			$offers = new \WP_Query( array(
 				'post_type' => 'car_offer', 'post_status' => 'publish', 'posts_per_page' => 48,
 				'fields' => 'ids', 'no_found_rows' => true, 'ignore_sticky_posts' => true,
+				'adc_public_offer_query' => '1', 'orderby' => 'date', 'order' => 'DESC',
 			) );
-			foreach ( $offers->posts as $post_id ) {
-				if ( PublicOfferView::for_post( (int) $post_id ) ) { $offer_ids[] = (int) $post_id; }
-				if ( (int)$settings['offers']['count'] === count( $offer_ids ) ) { break; }
-			}
+			$offer_ids = array_slice( array_map( 'intval', $offers->posts ), 0, (int) $settings['offers']['count'] );
 		}
 		$count = new \WP_Query( array(
 			'post_type' => 'car', 'post_status' => 'publish', 'posts_per_page' => 1,

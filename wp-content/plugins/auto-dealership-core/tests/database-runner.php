@@ -113,6 +113,7 @@ if ( '--worker' === ( $argv[1] ?? '' ) ) {
 	require $verification_plugin_file;
 	// The isolated worker loads the plugin after wp-settings.php has already fired
 	// plugins_loaded and init. Boot those runtime integrations explicitly here.
+	\AutoDealership\Content\ContentRegistry::register();
 	\AutoDealership\Leads\LegacyCrmBridge::boot();
 	\AutoDealership\Leads\LegacyCrmBridge::register();
 	\AutoDealership\Leads\CustomerIdentity::boot();

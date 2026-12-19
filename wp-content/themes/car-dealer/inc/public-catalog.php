@@ -294,8 +294,7 @@ function car_dealer_catalog_format_price( $price ): string {
 	if ( ! $price ) {
 		return '';
 	}
-	$amount = (float) $price;
-	return 'en' === car_dealer_catalog_language() ? car_dealer_format_price( $price ) : car_dealer_format_price( $price );
+	return car_dealer_format_price( $price );
 }
 
 /**

@@ -36,6 +36,9 @@ final class OfferPostEditor {
 	}
 
 	public static function add_meta_box(): void {
+		if ( ! ContentRegistry::owns( 'car_offer' ) ) {
+			return;
+		}
 		add_meta_box( 'car-offer-details', __( 'تفاصيل العرض', 'auto-dealership-core' ), array( self::class, 'render' ), 'car_offer', 'normal', 'high' );
 	}
 
@@ -63,7 +66,7 @@ final class OfferPostEditor {
 
 	public static function save( int $post_id, \WP_Post $post, bool $update ): void {
 		unset( $update );
-		if ( ! self::can_save( $post_id, $post ) ) {
+		if ( ! ContentRegistry::owns( 'car_offer' ) || ! self::can_save( $post_id, $post ) ) {
 			return;
 		}
 
@@ -110,6 +113,9 @@ final class OfferPostEditor {
 	/** Prevents an invalid offer from becoming publicly visible before metadata is saved. */
 	public static function enforce_publish_eligibility( array $data, array $postarr, array $unsanitized_postarr, bool $update ): array {
 		unset( $postarr, $update );
+		if ( ! ContentRegistry::owns( 'car_offer' ) ) {
+			return $data;
+		}
 		$nonce = isset( $_POST[ self::NONCE_NAME ] ) ? sanitize_text_field( wp_unslash( $_POST[ self::NONCE_NAME ] ) ) : '';
 		if ( 'car_offer' !== ( $data['post_type'] ?? '' ) || ! $nonce || ! wp_verify_nonce( $nonce, self::NONCE_ACTION ) ) {
 			return $data;
@@ -136,6 +142,9 @@ final class OfferPostEditor {
 	}
 
 	public static function columns( array $columns ): array {
+		if ( ! ContentRegistry::owns( 'car_offer' ) ) {
+			return $columns;
+		}
 		$updated = array();
 		foreach ( $columns as $key => $label ) {
 			$updated[ $key ] = $label;
@@ -147,7 +156,7 @@ final class OfferPostEditor {
 	}
 
 	public static function column( string $column, int $post_id ): void {
-		if ( 'offer_car' !== $column ) {
+		if ( ! ContentRegistry::owns( 'car_offer' ) || 'offer_car' !== $column ) {
 			return;
 		}
 		$car_id = absint( get_post_meta( $post_id, '_offer_car_id', true ) );

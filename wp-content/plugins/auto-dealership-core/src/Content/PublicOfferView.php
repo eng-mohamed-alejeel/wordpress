@@ -21,10 +21,16 @@ final class PublicOfferView {
 
 	/** Keep the archive's found_posts and pagination aligned with the public offer model. */
 	public static function filter_archive_query( array $clauses, \WP_Query $query ): array {
+		if ( ! ContentRegistry::owns( 'car_offer' ) ) {
+			return $clauses;
+		}
+
 		$is_sitemap_query = '1' === (string) $query->get( 'adc_public_sitemap' )
 			&& 'car_offer' === $query->get( 'post_type' );
+		$is_public_offer_query = '1' === (string) $query->get( 'adc_public_offer_query' )
+			&& 'car_offer' === $query->get( 'post_type' );
 		$is_archive_query = $query->is_main_query() && $query->is_post_type_archive( 'car_offer' );
-		if ( is_admin() || ( ! $is_archive_query && ! $is_sitemap_query ) || $query->is_preview() ) {
+		if ( ( is_admin() && ! $is_public_offer_query ) || ( ! $is_archive_query && ! $is_sitemap_query && ! $is_public_offer_query ) || $query->is_preview() ) {
 			return $clauses;
 		}
 
@@ -73,7 +79,7 @@ final class PublicOfferView {
 	}
 
 	public static function hide_invalid_single(): void {
-		if ( ! is_singular( 'car_offer' ) || is_preview() || self::for_display( get_queried_object_id() ) ) {
+		if ( ! ContentRegistry::owns( 'car_offer' ) || ! is_singular( 'car_offer' ) || is_preview() || self::for_display( get_queried_object_id() ) ) {
 			return;
 		}
 		global $wp_query;
@@ -85,6 +91,44 @@ final class PublicOfferView {
 	/** @return array<string,mixed>|null */
 	public static function for_post( int $post_id ): ?array {
 		return self::build_model( $post_id, false );
+	}
+
+	/**
+	 * Return active public offer IDs for one eligible vehicle.
+	 *
+	 * The theme should use this boundary instead of rebuilding the offer query.
+	 * Candidate reads are deliberately bounded; final eligibility is still decided
+	 * by the same read model used by offer cards and single pages.
+	 *
+	 * @return int[]
+	 */
+	public static function related_ids( int $car_id, int $limit = 3 ): array {
+		if ( ! self::enabled() || $car_id < 1 || ! PublicCatalog::is_post_publicly_eligible( $car_id ) ) {
+			return array();
+		}
+
+		$limit = max( 1, min( 6, $limit ) );
+		$candidate_ids   = get_posts( array(
+			'post_type'           => 'car_offer',
+			'post_status'         => 'publish',
+			'posts_per_page'      => $limit,
+			'fields'              => 'ids',
+			'no_found_rows'       => true,
+			'ignore_sticky_posts' => true,
+			'orderby'             => 'date',
+			'order'               => 'DESC',
+			'adc_public_offer_query' => '1',
+			'meta_query'          => array(
+				array(
+					'key'     => '_offer_car_id',
+					'value'   => (string) $car_id,
+					'compare' => '=',
+				),
+			),
+			'suppress_filters'    => false,
+		) );
+
+		return array_map( 'intval', $candidate_ids );
 	}
 
 	/**
@@ -103,7 +147,7 @@ final class PublicOfferView {
 	 * @return array<string,mixed>|null
 	 */
 	private static function build_model( int $post_id, bool $include_expired ): ?array {
-		if ( $post_id < 1 || 'car_offer' !== get_post_type( $post_id ) || 'publish' !== get_post_status( $post_id ) ) {
+		if ( ! ContentRegistry::owns( 'car_offer' ) || $post_id < 1 || 'car_offer' !== get_post_type( $post_id ) || 'publish' !== get_post_status( $post_id ) ) {
 			return null;
 		}
 		$raw_car_id = get_post_meta( $post_id, '_offer_car_id', true );

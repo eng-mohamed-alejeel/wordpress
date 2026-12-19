@@ -9,7 +9,7 @@ defined( 'ABSPATH' ) || exit;
 final class PublicVehicleView {
 	/** @return array<string,mixed>|null */
 	public static function for_post( int $post_id, bool $preview = false ): ?array {
-		if ( $post_id < 1 || 'car' !== get_post_type( $post_id ) ) {
+		if ( ! ContentRegistry::owns( 'car' ) || $post_id < 1 || 'car' !== get_post_type( $post_id ) ) {
 			return null;
 		}
 		if ( $preview ) {

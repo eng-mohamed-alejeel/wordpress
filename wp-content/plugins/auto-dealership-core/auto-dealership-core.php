@@ -380,6 +380,12 @@ if ( ! function_exists( 'adc_public_offer_view' ) ) {
 		return \AutoDealership\Content\PublicOfferView::enabled() ? \AutoDealership\Content\PublicOfferView::for_post( $post_id ) : null;
 	}
 }
+if ( ! function_exists( 'adc_public_related_offer_ids' ) ) {
+	/** @return int[] */
+	function adc_public_related_offer_ids( int $car_id, int $limit = 3 ): array {
+		return \AutoDealership\Content\PublicOfferView::related_ids( $car_id, $limit );
+	}
+}
 if ( ! function_exists( 'adc_public_offer_display' ) ) {
 	function adc_public_offer_display( int $post_id ): ?array {
 		return \AutoDealership\Content\PublicOfferView::enabled() ? \AutoDealership\Content\PublicOfferView::for_display( $post_id ) : null;

@@ -51,7 +51,7 @@ final class PublicCatalog {
 
 	/** Marks the public car archive for database-backed filtering and sorting. */
 	public static function prepare_theme_query( \WP_Query $query ): void {
-		if ( is_admin() || ! $query->is_main_query() || ! $query->is_post_type_archive( 'car' ) ) {
+		if ( ! \AutoDealership\Content\ContentRegistry::owns( 'car' ) || is_admin() || ! $query->is_main_query() || ! $query->is_post_type_archive( 'car' ) ) {
 			return;
 		}
 
@@ -73,7 +73,7 @@ final class PublicCatalog {
 
 	/** Applies central availability to every car query and full filters to opted-in queries. */
 	public static function filter_car_queries( array $clauses, \WP_Query $query ): array {
-		if ( is_admin() || $query->is_preview() || ! self::is_car_query( $query ) ) {
+		if ( ! \AutoDealership\Content\ContentRegistry::owns( 'car' ) || is_admin() || $query->is_preview() || ! self::is_car_query( $query ) ) {
 			return $clauses;
 		}
 
@@ -125,7 +125,7 @@ final class PublicCatalog {
 	/** Returns an eligible public vehicle by its WordPress post mapping. */
 	public static function vehicle_for_post( int $post_id ): ?array {
 		static $cache = array();
-		if ( $post_id < 1 || get_option( 'adc_db_version' ) !== Schema::VERSION ) {
+		if ( ! \AutoDealership\Content\ContentRegistry::owns( 'car' ) || $post_id < 1 || get_option( 'adc_db_version' ) !== Schema::VERSION ) {
 			return null;
 		}
 		$cache_key = $post_id . ':' . \AutoDealership\Core\Localization::language();
@@ -145,7 +145,7 @@ final class PublicCatalog {
 
 	/** Matches the catalog query's public-visibility rule for comparison and other adapters. */
 	public static function is_post_publicly_eligible( int $post_id ): bool {
-		if ( $post_id < 1 || 'car' !== get_post_type( $post_id ) || 'publish' !== get_post_status( $post_id ) ) {
+		if ( ! \AutoDealership\Content\ContentRegistry::owns( 'car' ) || $post_id < 1 || 'car' !== get_post_type( $post_id ) || 'publish' !== get_post_status( $post_id ) ) {
 			return false;
 		}
 		if ( GroupedModelCatalog::enabled() || GroupedModelCatalog::is_mapped( $post_id ) ) { return null !== GroupedModelCatalog::view( $post_id ); }

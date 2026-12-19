@@ -322,7 +322,11 @@ final class OperationsPages {
 		$vehicles = array();
 		foreach ( BranchService::public_list() as $branch ) {
 			if ( ! BranchScope::allows( (int) $branch['id'] ) && ! current_user_can( 'manage_options' ) ) { continue; }
-			foreach ( LeadService::public_inventory_options( (int) $branch['id'] ) as $vehicle ) { $vehicles[] = $vehicle; }
+			foreach ( LeadService::public_inventory_options( (int) $branch['id'] ) as $vehicle ) {
+				$vehicle['public_post_id'] = absint( $vehicle['public_post_id'] ?? $vehicle['id'] ?? 0 );
+				$vehicle['id'] = absint( $vehicle['id'] ?? 0 );
+				$vehicles[] = $vehicle;
+			}
 		}
 		$vehicle_options = '<option value="">' . esc_html__( 'اختر سيارة لتحويل الطلب', 'auto-dealership-core' ) . '</option>';
 		foreach ( $vehicles as $vehicle ) { $vehicle_options .= '<option value="' . absint( $vehicle['public_post_id'] ) . '">' . esc_html( trim( $vehicle['stock_number'] . ' — ' . $vehicle['brand'] . ' ' . $vehicle['model'] . ' (' . $vehicle['model_year'] . ')' ) ) . '</option>'; }

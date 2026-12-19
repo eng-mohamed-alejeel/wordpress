@@ -77,8 +77,8 @@ final class Routes {
 			),
 		) );
 		self::route( '/vehicles/(?P<id>\d+)/acquisition', array(
-			array( 'methods'=>'GET', 'permission_callback'=>static fn()=>current_user_can( 'adc_view_vehicle_costs' ) || current_user_can( 'adc_manage_vehicle_costs' ), 'callback'=>static fn( \WP_REST_Request $r )=>rest_ensure_response( VehicleAcquisitionService::get( absint( $r['id'] ) ) ), 'args'=>array( 'id'=>array( 'type'=>'integer','minimum'=>1,'required'=>true ) ) ),
-			array( 'methods'=>'PATCH', 'permission_callback'=>static fn()=>current_user_can( 'adc_manage_vehicle_costs' ), 'callback'=>static fn( \WP_REST_Request $r )=>rest_ensure_response( VehicleAcquisitionService::update( absint( $r['id'] ), (array) $r['acquisition'], (string) $r['reason'] ) ), 'args'=>array( 'id'=>array( 'type'=>'integer','minimum'=>1,'required'=>true ), 'acquisition'=>array( 'type'=>'object','required'=>true ), 'reason'=>array( 'type'=>'string','minLength'=>1,'maxLength'=>2000,'required'=>true ) ) ),
+			array( 'adc_requires_currency'=>true, 'methods'=>'GET', 'permission_callback'=>static fn()=>current_user_can( 'adc_view_vehicle_costs' ) || current_user_can( 'adc_manage_vehicle_costs' ), 'callback'=>static fn( \WP_REST_Request $r )=>rest_ensure_response( VehicleAcquisitionService::get( absint( $r['id'] ) ) ), 'args'=>array( 'id'=>array( 'type'=>'integer','minimum'=>1,'required'=>true ) ) ),
+			array( 'adc_requires_currency'=>true, 'methods'=>'PATCH', 'permission_callback'=>static fn()=>current_user_can( 'adc_manage_vehicle_costs' ), 'callback'=>static fn( \WP_REST_Request $r )=>rest_ensure_response( VehicleAcquisitionService::update( absint( $r['id'] ), (array) $r['acquisition'], (string) $r['reason'] ) ), 'args'=>array( 'id'=>array( 'type'=>'integer','minimum'=>1,'required'=>true ), 'acquisition'=>array( 'type'=>'object','required'=>true ), 'reason'=>array( 'type'=>'string','minLength'=>1,'maxLength'=>2000,'required'=>true ) ) ),
 		) );
 		self::route( '/suppliers', array(
 			array( 'methods'=>'GET', 'permission_callback'=>static fn()=>current_user_can( 'adc_view_suppliers' ) || current_user_can( 'adc_manage_suppliers' ), 'callback'=>static fn( \WP_REST_Request $r )=>rest_ensure_response( SupplierService::all( (bool) $r['active_only'] ) ), 'args'=>array( 'active_only'=>array( 'type'=>'boolean','default'=>false ) ) ),
@@ -150,6 +150,7 @@ final class Routes {
 			'permission_callback'=>static fn()=>current_user_can( 'adc_view_finance' ) || current_user_can( 'adc_record_payments' ) || current_user_can( 'adc_verify_payments' ),
 		) );
 		self::route( '/quotations', array(
+			'adc_requires_currency' => true,
 			'methods' => 'POST', 'callback' => array( self::class, 'create_quote' ), 'permission_callback' => static fn() => current_user_can( 'adc_create_quotes' ) || current_user_can( 'manage_options' ), 'args' => array( 'customer_id' => array( 'type' => 'integer', 'required' => true ), 'vehicle_id' => array( 'type' => 'integer', 'required' => true ), 'valid_until' => array( 'type' => 'string', 'required' => true, 'format' => 'date' ), 'promotion_code'=>array( 'type'=>'string','maxLength'=>64 ), 'marketing_lead_id'=>array( 'type'=>'integer','minimum'=>0 ), 'opportunity_id'=>array( 'type'=>'integer','minimum'=>0 ) ),
 		) );
 		self::route( '/affiliate/account/summary', array(
@@ -185,6 +186,7 @@ final class Routes {
 			),
 		) );
 		self::route( '/affiliate/commissions/(?P<id>\\d+)/transition', array(
+			'adc_requires_currency' => true,
 			'methods'=>'POST',
 			'callback'=>static fn( \WP_REST_Request $r ) => rest_ensure_response( AffiliateCommissionService::transition( absint( $r['id'] ), (string) $r['target'], (string) $r->get_param( 'reason' ), (string) $r->get_param( 'payment_reference' ) ) ),
 			'permission_callback'=>static fn()=>current_user_can( 'adc_manage_affiliate_commissions' ) || current_user_can( 'manage_options' ),
@@ -200,9 +202,11 @@ final class Routes {
 			'methods' => 'POST', 'callback' => array( self::class, 'decide_discount' ), 'permission_callback' => static fn() => current_user_can( 'adc_review_discounts' ), 'args' => array( 'id' => array( 'type' => 'integer', 'required' => true ), 'approve' => array( 'type' => 'boolean', 'required' => true ), 'reason' => array( 'type' => 'string' ) ),
 		) );
 		self::route( '/sales', array(
+			'adc_requires_currency' => true,
 			'methods' => 'POST', 'callback' => array( self::class, 'create_sale' ), 'permission_callback' => static fn() => current_user_can( 'adc_start_sales' ) || current_user_can( 'manage_options' ), 'args' => array( 'quotation_id' => array( 'type' => 'integer', 'required' => true ), 'reservation_id' => array( 'type' => 'integer', 'required' => true ) ),
 		) );
 		self::route( '/sales/(?P<id>\d+)/approval', array(
+			'adc_requires_currency' => true,
 			'methods' => 'POST', 'callback' => array( self::class, 'approve_sale' ), 'permission_callback' => static fn() => current_user_can( 'adc_approve_sales' ), 'args' => array( 'id' => array( 'type' => 'integer', 'required' => true ), 'invoice_reference' => array( 'type' => 'string', 'required' => true ) ),
 		) );
 		self::route( '/finance-requests', array(
