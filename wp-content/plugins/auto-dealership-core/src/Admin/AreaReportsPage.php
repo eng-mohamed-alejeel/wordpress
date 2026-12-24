@@ -25,23 +25,31 @@ final class AreaReportsPage {
 
 	public static function render(): void {
 		if ( ! current_user_can( 'adc_view_reports' ) && ! current_user_can( 'manage_options' ) ) { wp_die( esc_html__( 'لا تملك صلاحية عرض التقارير.', 'auto-dealership-core' ), '', array( 'response'=>403 ) ); }
-		$today = current_time( 'Y-m-d' );
-		$from = isset( $_GET['from'] ) && is_scalar( $_GET['from'] ) ? sanitize_text_field( wp_unslash( $_GET['from'] ) ) : gmdate( 'Y-m-d', strtotime( $today . ' -29 days' ) );
-		$to = isset( $_GET['to'] ) && is_scalar( $_GET['to'] ) ? sanitize_text_field( wp_unslash( $_GET['to'] ) ) : $today;
+		$today = new \DateTimeImmutable( 'today', wp_timezone() );
+		$from = isset( $_GET['from'] ) ? ( is_string( $_GET['from'] ) ? sanitize_text_field( wp_unslash( $_GET['from'] ) ) : '' ) : $today->modify( '-29 days' )->format( 'Y-m-d' );
+		$to = isset( $_GET['to'] ) ? ( is_string( $_GET['to'] ) ? sanitize_text_field( wp_unslash( $_GET['to'] ) ) : '' ) : $today->format( 'Y-m-d' );
 		$branch_id = absint( $_GET['branch_id'] ?? 0 ); $owner_id = absint( $_GET['owner_id'] ?? 0 ); $source = sanitize_key( (string) ( $_GET['source'] ?? '' ) ); $commission_status = sanitize_key( (string) ( $_GET['commission_status'] ?? '' ) );
 		$can_view_employee_breakdown = self::can_view_employee_breakdown();
 		if ( ! $can_view_employee_breakdown ) { $owner_id = 0; }
+		global $wpdb;
+		$all_branches = BranchService::public_list();
+		$branches_error = (bool) $wpdb->last_error;
+		if ( $branches_error ) { $branch_id = 0; }
+		$branches = $branches_error ? array() : array_values( array_filter( $all_branches, static fn( $branch ) => BranchScope::allows( (int) $branch['id'] ) ) );
 		$report = self::query( $from, $to, $branch_id, $owner_id, $source, $commission_status );
-		$branches = array_values( array_filter( BranchService::public_list(), static fn( $branch ) => BranchScope::allows( (int) $branch['id'] ) ) );
 		$staff = $can_view_employee_breakdown ? get_users( array( 'role'=>'dealership_sales', 'number'=>100, 'orderby'=>'display_name' ) ) : array();
 		$sources = array( 'website'=>'الموقع', 'whatsapp'=>'واتساب', 'phone'=>'هاتف', 'walk_in'=>'زيارة مباشرة', 'instagram'=>'إنستغرام', 'tiktok'=>'تيك توك', 'snapchat'=>'سناب شات', 'google'=>'جوجل', 'referral'=>'إحالة', 'campaign'=>'حملة', 'other'=>'أخرى' );
 		$dir = 'en' === \AutoDealership\Core\Localization::language() ? 'ltr' : 'rtl';
-		echo '<div class="wrap" dir="' . esc_attr( $dir ) . '"><h1>' . esc_html__( 'تقارير CRM التفصيلية', 'auto-dealership-core' ) . '</h1><p>' . esc_html__( 'تحليل أداء الفرص حسب الموظف والفرع والمصدر وأسباب الخسارة.', 'auto-dealership-core' ) . '</p>';
+		echo '<div class="wrap" dir="' . esc_attr( $dir ) . '"><h1>' . esc_html__( 'تقارير CRM التفصيلية', 'auto-dealership-core' ) . '</h1><p>' . esc_html__( 'تحليل أداء الفرص حسب الموظف والفرع والمصدر وأسباب الخسارة.', 'auto-dealership-core' ) . '</p><p class="description">' . esc_html( sprintf( __( 'تُفسر التواريخ حسب المنطقة الزمنية للموقع (%s).', 'auto-dealership-core' ), wp_timezone_string() ) ) . '</p>';
 		if ( ! $can_view_employee_breakdown ) { echo '<div class="notice notice-info"><p>' . esc_html__( 'تظهر لك المؤشرات المجمعة فقط. تفاصيل الموظفين وبيانات العملاء محجوبة عن هذا الدور.', 'auto-dealership-core' ) . '</p></div>'; }
+		if ( $branches_error ) { echo '<div class="notice notice-error inline" role="alert"><p>' . esc_html__( 'تعذر تحميل قائمة الفروع؛ أُخفي مرشح الفرع وتُعرض النتائج دون تقييد بهذا المرشح.', 'auto-dealership-core' ) . '</p></div>'; }
 		ReportView::print_button();
-		echo '<form method="get" class="adc-marketing-filters"><input type="hidden" name="page" value="adc-crm-reports"><label>' . esc_html__( 'من تاريخ', 'auto-dealership-core' ) . ' <input type="date" name="from" value="' . esc_attr( $from ) . '" required></label> <label>' . esc_html__( 'إلى تاريخ', 'auto-dealership-core' ) . ' <input type="date" name="to" value="' . esc_attr( $to ) . '" required></label> <label>' . esc_html__( 'الفرع', 'auto-dealership-core' ) . ' <select name="branch_id"><option value="0">' . esc_html__( 'كل الفروع', 'auto-dealership-core' ) . '</option>';
-		foreach ( $branches as $branch ) { echo '<option value="' . absint( $branch['id'] ) . '" ' . selected( $branch_id, (int) $branch['id'], false ) . '>' . esc_html( $branch['name'] ) . '</option>'; }
-		echo '</select></label>';
+		echo '<form method="get" class="adc-marketing-filters"><input type="hidden" name="page" value="adc-crm-reports"><label>' . esc_html__( 'من تاريخ', 'auto-dealership-core' ) . ' <input type="date" name="from" value="' . esc_attr( $from ) . '" required></label> <label>' . esc_html__( 'إلى تاريخ', 'auto-dealership-core' ) . ' <input type="date" name="to" value="' . esc_attr( $to ) . '" required></label>';
+		if ( ! $branches_error ) {
+			echo ' <label>' . esc_html__( 'الفرع', 'auto-dealership-core' ) . ' <select name="branch_id"><option value="0">' . esc_html__( 'كل الفروع', 'auto-dealership-core' ) . '</option>';
+			foreach ( $branches as $branch ) { echo '<option value="' . absint( $branch['id'] ) . '" ' . selected( $branch_id, (int) $branch['id'], false ) . '>' . esc_html( $branch['name'] ) . '</option>'; }
+			echo '</select></label>';
+		}
 		if ( $can_view_employee_breakdown ) {
 			echo ' <label>' . esc_html__( 'الموظف', 'auto-dealership-core' ) . ' <select name="owner_id"><option value="0">' . esc_html__( 'كل الموظفين', 'auto-dealership-core' ) . '</option>';
 			foreach ( $staff as $user ) { echo '<option value="' . absint( $user->ID ) . '" ' . selected( $owner_id, (int) $user->ID, false ) . '>' . esc_html( $user->display_name ) . '</option>'; }
@@ -58,7 +66,11 @@ final class AreaReportsPage {
 		echo '<div class="adc-crm-summary">';
 		foreach ( array( 'total'=>'إجمالي الفرص', 'won'=>'ناجحة', 'lost'=>'خاسرة', 'sales_amount'=>'قيمة المبيعات', 'commission_amount'=>'إجمالي العمولات', 'avg_close_days'=>'متوسط مدة الإغلاق', 'duplicate_count'=>'إعادات الطلب' ) as $key => $label ) { $value = in_array( $key, array( 'sales_amount', 'commission_amount' ), true ) ? self::amount( $totals[ $key ] ) : ( 'avg_close_days' === $key ? number_format_i18n( $totals[ $key ], 1 ) . ' يوم' : number_format_i18n( $totals[ $key ] ) ); echo '<div class="card"><strong>' . esc_html( $value ) . '</strong><br>' . esc_html__( $label, 'auto-dealership-core' ) . '</div>'; }
 		echo '</div>';
-		if ( ! is_wp_error( $previous_report ) ) { self::comparison_cards( $totals, $previous_report['totals'], $previous[0], $previous[1] ); }
+		if ( ! is_wp_error( $previous_report ) ) {
+			self::comparison_cards( $totals, $previous_report['totals'], $previous[0], $previous[1] );
+		} else {
+			echo '<div class="notice notice-warning inline"><p>' . esc_html__( 'تعذر تحميل بيانات الفترة السابقة؛ تظهر نتائج الفترة المحددة فقط.', 'auto-dealership-core' ) . '</p></div>';
+		}
 		if ( $can_view_employee_breakdown ) {
 			self::render_charts( $report );
 			self::table( 'أداء الموظفين', array( 'الموظف', 'الفرص', 'ناجحة', 'خاسرة', 'قيمة المبيعات', 'العمولات', 'متوسط الإغلاق' ), $report['employees'], 'employee_name', false, false, true );
@@ -79,10 +91,12 @@ final class AreaReportsPage {
 
 	private static function query( string $from, string $to, int $branch_id, int $owner_id, string $source, string $commission_status = '' ) {
 		global $wpdb;
-		$start_date = \DateTimeImmutable::createFromFormat( '!Y-m-d', $from ); $end_date = \DateTimeImmutable::createFromFormat( '!Y-m-d', $to ); $start_errors = \DateTimeImmutable::getLastErrors(); $end_errors = \DateTimeImmutable::getLastErrors();
-		$invalid_start = ! $start_date || ( is_array( $start_errors ) && ( $start_errors['warning_count'] || $start_errors['error_count'] ) ) || ( $start_date && $start_date->format( 'Y-m-d' ) !== $from ); $invalid_end = ! $end_date || ( is_array( $end_errors ) && ( $end_errors['warning_count'] || $end_errors['error_count'] ) ) || ( $end_date && $end_date->format( 'Y-m-d' ) !== $to );
-		if ( $invalid_start || $invalid_end || $start_date > $end_date || $start_date->diff( $end_date )->days > 365 ) { return new \WP_Error( 'adc_area_report_dates', __( 'اختر فترة صحيحة لا تتجاوز 366 يومًا.', 'auto-dealership-core' ) ); }
-		$start = $start_date->format( 'Y-m-d 00:00:00' ); $end = $end_date->modify( '+1 day' )->format( 'Y-m-d 00:00:00' );
+		if ( '' === $from || '' === $to ) { return new \WP_Error( 'adc_area_report_dates', __( 'اختر فترة صحيحة لا تتجاوز 366 يومًا.', 'auto-dealership-core' ) ); }
+		$range = \AutoDealership\Reports\ReportDateRange::normalize( array( 'from'=>$from, 'to'=>$to ), 365 );
+		if ( is_wp_error( $range ) ) { return new \WP_Error( 'adc_area_report_dates', __( 'اختر فترة صحيحة لا تتجاوز 366 يومًا.', 'auto-dealership-core' ) ); }
+		$start_date = \DateTimeImmutable::createFromFormat( '!Y-m-d', $from, wp_timezone() ); $end_date = \DateTimeImmutable::createFromFormat( '!Y-m-d', $to, wp_timezone() );
+		if ( ! $start_date || ! $end_date || $start_date->diff( $end_date )->days > 365 ) { return new \WP_Error( 'adc_area_report_dates', __( 'اختر فترة صحيحة لا تتجاوز 366 يومًا.', 'auto-dealership-core' ) ); }
+		$start = $range['from_utc']; $end = $range['to_utc'];
 		list( $scope, $args ) = BranchScope::predicate( 'l.branch_id' );
 		$scope .= " AND l.work_type='sales_opportunity'";
 		if ( $branch_id > 0 ) { if ( ! BranchScope::allows( $branch_id ) ) { return new \WP_Error( 'adc_area_report_branch' ); } $scope .= ' AND l.branch_id=%d'; $args[] = $branch_id; }
@@ -96,7 +110,15 @@ final class AreaReportsPage {
 		$source_sql = "SELECT l.source source_name,COUNT(*) total,SUM(l.outcome='won') won,SUM(l.outcome NOT IN ('open','won')) lost,COALESCE(SUM(CASE WHEN l.outcome='won' THEN l.sale_amount ELSE 0 END),0) sales_amount FROM $lead l WHERE $scope AND l.created_at>=%s AND l.created_at<%s GROUP BY l.source ORDER BY total DESC";
 		$campaign_sql = "SELECT COALESCE(NULLIF(l.campaign,''),'غير محددة') campaign_name,COALESCE(NULLIF(l.platform,''),'غير محددة') platform,COUNT(*) total,SUM(l.outcome='won') won,SUM(l.outcome NOT IN ('open','won')) lost,COALESCE(SUM(CASE WHEN l.outcome='won' THEN l.sale_amount ELSE 0 END),0) sales_amount FROM $lead l WHERE $scope AND l.created_at>=%s AND l.created_at<%s GROUP BY campaign_name,platform ORDER BY total DESC";
 		$loss_sql = "SELECT COALESCE(NULLIF(l.closure_reason_code,''),'other') reason,COUNT(*) total FROM $lead l WHERE $scope AND l.outcome NOT IN ('open','won') AND l.created_at>=%s AND l.created_at<%s GROUP BY reason ORDER BY total DESC";
-		$employees = $wpdb->get_results( $wpdb->prepare( $employee_sql, $employee_args ), ARRAY_A ); $branch_rows = $wpdb->get_results( $wpdb->prepare( $branch_sql, $base_args ), ARRAY_A ); $source_rows = $wpdb->get_results( $wpdb->prepare( $source_sql, $base_args ), ARRAY_A ); $campaigns = $wpdb->get_results( $wpdb->prepare( $campaign_sql, $base_args ), ARRAY_A ); $losses = $wpdb->get_results( $wpdb->prepare( $loss_sql, $base_args ), ARRAY_A );
+		$employees = $wpdb->get_results( $wpdb->prepare( $employee_sql, $employee_args ), ARRAY_A );
+		if ( $wpdb->last_error ) { return new \WP_Error( 'adc_area_report_query', __( 'تعذر تحميل التقرير.', 'auto-dealership-core' ) ); }
+		$branch_rows = $wpdb->get_results( $wpdb->prepare( $branch_sql, $base_args ), ARRAY_A );
+		if ( $wpdb->last_error ) { return new \WP_Error( 'adc_area_report_query', __( 'تعذر تحميل التقرير.', 'auto-dealership-core' ) ); }
+		$source_rows = $wpdb->get_results( $wpdb->prepare( $source_sql, $base_args ), ARRAY_A );
+		if ( $wpdb->last_error ) { return new \WP_Error( 'adc_area_report_query', __( 'تعذر تحميل التقرير.', 'auto-dealership-core' ) ); }
+		$campaigns = $wpdb->get_results( $wpdb->prepare( $campaign_sql, $base_args ), ARRAY_A );
+		if ( $wpdb->last_error ) { return new \WP_Error( 'adc_area_report_query', __( 'تعذر تحميل التقرير.', 'auto-dealership-core' ) ); }
+		$losses = $wpdb->get_results( $wpdb->prepare( $loss_sql, $base_args ), ARRAY_A );
 		if ( $wpdb->last_error ) { return new \WP_Error( 'adc_area_report_query', __( 'تعذر تحميل التقرير.', 'auto-dealership-core' ) ); }
 		$totals = array( 'total'=>0, 'won'=>0, 'lost'=>0, 'sales_amount'=>0, 'commission_amount'=>0, 'avg_close_days'=>0 ); $weighted=0; $count=0;
 		foreach ( $employees as &$row ) { foreach ( array( 'total','won','lost','sales_amount','commission_amount' ) as $key ) { $row[$key]=(int)$row[$key]; } $row['avg_close_days']=(float)$row['avg_close_days']; foreach(array('total','won','lost','sales_amount','commission_amount') as $key){$totals[$key]+=$row[$key];} if($row['won']>0){$weighted+=$row['avg_close_days']*$row['won'];$count+=$row['won'];} }
@@ -122,7 +144,7 @@ final class AreaReportsPage {
 	}
 
 	private static function previous_period( string $from, string $to ): ?array {
-		$start = \DateTimeImmutable::createFromFormat( '!Y-m-d', $from ); $end = \DateTimeImmutable::createFromFormat( '!Y-m-d', $to );
+		$start = \DateTimeImmutable::createFromFormat( '!Y-m-d', $from, wp_timezone() ); $end = \DateTimeImmutable::createFromFormat( '!Y-m-d', $to, wp_timezone() );
 		if ( ! $start || ! $end || $start > $end ) { return null; }
 		$days = $start->diff( $end )->days + 1; $previous_end = $start->modify( '-1 day' ); $previous_start = $previous_end->modify( '-' . ( $days - 1 ) . ' days' );
 		return array( $previous_start->format( 'Y-m-d' ), $previous_end->format( 'Y-m-d' ) );
@@ -165,7 +187,7 @@ final class AreaReportsPage {
 	private static function export_csv( array $report, string $from, string $to, string $type = 'employees' ): void {
 		$allowed = array( 'employees', 'branches', 'sources', 'campaigns', 'losses', 'duplicates', 'intake_types' ); $type = in_array( $type, $allowed, true ) ? $type : 'employees';
 		nocache_headers(); header( 'Content-Type: text/csv; charset=utf-8' ); header( 'Content-Disposition: attachment; filename=adc-crm-' . $type . '-' . sanitize_file_name( $from . '-' . $to ) . '.csv' );
-		$out = fopen( 'php://output', 'w' ); fwrite( $out, "\xEF\xBB\xBF" ); $csv = static function ( array $row ) use ( $out ): void { fputcsv( $out, $row, ',', '"', '\\', "\r\n" ); };
+		$out = fopen( 'php://output', 'w' ); fwrite( $out, "\xEF\xBB\xBF" ); $csv = static function ( array $row ) use ( $out ): void { fputcsv( $out, array_map( array( self::class, 'safe_csv_cell' ), $row ), ',', '"', '\\', "\r\n" ); };
 		if ( 'employees' === $type ) { $csv( array( 'الموظف', 'إجمالي الفرص', 'الفرص الناجحة', 'الفرص الخاسرة', 'قيمة المبيعات (' . \AutoDealership\Core\CurrencySettings::ui_unit() . ')', 'العمولات (' . \AutoDealership\Core\CurrencySettings::ui_unit() . ')', 'متوسط الإغلاق (يوم)' ) ); foreach ( $report['employees'] as $row ) { $csv( array( $row['employee_name'], $row['total'], $row['won'], $row['lost'], \AutoDealership\Pricing\Money::decimal( $row['sales_amount'] ), \AutoDealership\Pricing\Money::decimal( $row['commission_amount'] ), number_format( $row['avg_close_days'], 1, '.', '' ) ) ); } }
 		if ( 'branches' === $type ) { $csv( array( 'الفرع', 'إجمالي الفرص', 'الفرص الناجحة', 'الفرص الخاسرة', 'قيمة المبيعات (' . \AutoDealership\Core\CurrencySettings::ui_unit() . ')', 'متوسط الإغلاق (يوم)' ) ); foreach ( $report['branches'] as $row ) { $csv( array( $row['branch_name'], $row['total'], $row['won'], $row['lost'], \AutoDealership\Pricing\Money::decimal( $row['sales_amount'] ), number_format( (float) $row['avg_close_days'], 1, '.', '' ) ) ); } }
 		if ( 'sources' === $type ) { $csv( array( 'المصدر', 'إجمالي الفرص', 'الفرص الناجحة', 'الفرص الخاسرة', 'قيمة المبيعات (' . \AutoDealership\Core\CurrencySettings::ui_unit() . ')', 'نسبة الفوز (%)' ) ); foreach ( $report['sources'] as $row ) { $csv( array( \AutoDealership\Core\Localization::label( (string) $row['source_name'] ), $row['total'], $row['won'], $row['lost'], \AutoDealership\Pricing\Money::decimal( $row['sales_amount'] ), number_format( $row['win_percent'], 1, '.', '' ) ) ); } }
@@ -174,6 +196,11 @@ final class AreaReportsPage {
 		if ( 'duplicates' === $type ) { $csv( array( 'نوع الطلب', 'المصدر', 'عدد الإعادات', 'الفرص المتأثرة' ) ); foreach ( $report['duplicates'] as $row ) { $csv( array( $row['intake_type_name'], \AutoDealership\Core\Localization::label( (string) $row['source_name'] ), $row['duplicate_count'], $row['affected_leads'] ) ); } }
 		if ( 'intake_types' === $type ) { $csv( array( 'نوع الطلب', 'إجمالي الطلبات', 'الفرص الناجحة', 'الفرص الخاسرة', 'قيمة المبيعات (' . \AutoDealership\Core\CurrencySettings::ui_unit() . ')', 'نسبة الفوز (%)', 'متوسط الإغلاق (يوم)' ) ); foreach ( $report['intake_types'] as $row ) { $csv( array( $row['intake_type_name'], $row['total'], $row['won'], $row['lost'], \AutoDealership\Pricing\Money::decimal( $row['sales_amount'] ), number_format( $row['win_percent'], 1, '.', '' ), number_format( $row['avg_close_days'], 1, '.', '' ) ) ); } }
 		fclose( $out ); exit;
+	}
+
+	private static function safe_csv_cell( $value ): string {
+		$value = (string) $value;
+		return preg_match( '/^(?:\s*[=+\-@]|\t|\r)/', $value ) ? "'" . $value : $value;
 	}
 
 	private static function duplicate_table( array $rows ): void {

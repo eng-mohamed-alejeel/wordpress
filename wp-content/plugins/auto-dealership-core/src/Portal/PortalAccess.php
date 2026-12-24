@@ -47,7 +47,17 @@ final class PortalAccess {
 		$marketing=get_role('dealership_marketing');if($marketing&&!isset($definitions['dealership_marketing'])){foreach(array('adc_moderate_reviews','adc_publish_reviews') as $cap){$marketing->remove_cap($cap);}}
 		$admin=get_role('administrator');if($admin){foreach(self::CAPS as $cap){$admin->add_cap($cap);}}update_option('adc_portal_roles','3',false);
 	}
-	public static function branches():array {global $wpdb;$rows=$wpdb->get_results('SELECT id,name FROM '.Schema::table('branches').' WHERE active=1 ORDER BY name',ARRAY_A)?:array();$mapping=(array)get_option('adc_chat_branch_mapping',array());foreach(\AutoDealership\Core\BranchLocations::all() as $location){$id=(int)($mapping[$location['id']]??0);foreach($rows as &$row){if($id&&(int)$row['id']===$id){$row['name']=self::t($location['name_ar'],$location['name_en']);}}unset($row);}return $rows?:array(array('id'=>0,'name'=>self::t('خدمة العملاء','Customer care')));}
+	/** Returns a customer-care fallback only for a successful read with no active branches. */
+	public static function branches_result():array|\WP_Error {
+		global $wpdb;
+		$rows=$wpdb->get_results('SELECT id,name FROM '.Schema::table('branches').' WHERE active=1 ORDER BY name',ARRAY_A);
+		if($wpdb->last_error){return self::error('adc_portal_unavailable',503);}
+		$rows=$rows?:array();$mapping=(array)get_option('adc_chat_branch_mapping',array());foreach(\AutoDealership\Core\BranchLocations::all() as $location){$id=(int)($mapping[$location['id']]??0);foreach($rows as &$row){if($id&&(int)$row['id']===$id){$row['name']=self::t($location['name_ar'],$location['name_en']);}}unset($row);}return $rows?:array(array('id'=>0,'name'=>self::t('خدمة العملاء','Customer care')));
+	}
+	public static function branches():array {
+		$branches=self::branches_result();
+		return is_wp_error($branches)?array(array('id'=>0,'name'=>self::t('خدمة العملاء','Customer care'))):$branches;
+	}
 	public static function label(string $key):string {$labels=array('staff'=>["\u{0645}\u{0641}\u{062a}\u{0648}\u{062d}\u{0629}",'Open'],'customer'=>["\u{0645}\u{0641}\u{062a}\u{0648}\u{062d}\u{0629}",'Open'],'closed'=>['مغلقة','Closed'],'pending'=>['بانتظار المراجعة','Under review'],'published'=>['منشور','Published'],'rejected'=>['لم يُعتمد','Not approved'],'hidden'=>['مخفي','Hidden'],'withdrawn'=>['سُحبت موافقة النشر','Publication consent withdrawn']);return isset($labels[$key])?self::t(...$labels[$key]):$key;}
 	public static function notify(int $user,string $kind,int $object,string $event):bool {
 		if(!$user){return true;}global $wpdb;$key=hash('sha256',$event);

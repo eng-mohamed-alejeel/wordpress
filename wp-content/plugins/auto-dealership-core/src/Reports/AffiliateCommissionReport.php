@@ -64,23 +64,29 @@ final class AffiliateCommissionReport {
 		$items = array();
 
 		$missing = $wpdb->get_results( $wpdb->prepare( "SELECT c.id,'commission_without_ledger' issue_type,'Commission has no ledger entry.' reason FROM $commissions c LEFT JOIN $entries e ON e.commission_id=c.id WHERE $where GROUP BY c.id HAVING COUNT(e.id)=0 LIMIT 100", $args ), ARRAY_A );
+		if ( $wpdb->last_error ) { return new \WP_Error( 'adc_affiliate_report_query' ); }
 		$invalid_args = array_merge( $args, array( $currency ) );
 		$invalid = $wpdb->get_results( $wpdb->prepare( "SELECT c.id,'invalid_commission' issue_type,'Commission has an invalid state, amount, or currency.' reason FROM $commissions c WHERE $where AND (c.currency_code<>%s OR c.status NOT IN ('pending_review','approved','paid','void','paid_sale_returned') OR c.amount<0 OR (c.amount<1 AND c.status NOT IN ('void','paid_sale_returned'))) LIMIT 100", $invalid_args ), ARRAY_A );
+		if ( $wpdb->last_error ) { return new \WP_Error( 'adc_affiliate_report_query' ); }
 
 		$issue_args = array();
 		$issue_where = self::where( $filters, $issue_args, 'c' );
 		$migration = $wpdb->get_results( $wpdb->prepare( "SELECT i.commission_id id,CONCAT('migration_',i.issue_type) issue_type,i.reason FROM $issues i INNER JOIN $commissions c ON c.id=i.commission_id WHERE i.status='open' AND $issue_where ORDER BY i.id DESC LIMIT 100", $issue_args ), ARRAY_A );
+		if ( $wpdb->last_error ) { return new \WP_Error( 'adc_affiliate_report_query' ); }
 
 		list( $orphan_scope, $orphan_scope_args ) = BranchScope::predicate( 'e.branch_id' );
 		$orphan_sql = "SELECT e.commission_id id,'orphan_ledger_entry' issue_type,'Ledger entry has no commission record.' reason FROM $entries e LEFT JOIN $commissions c ON c.id=e.commission_id WHERE c.id IS NULL AND $orphan_scope LIMIT 100";
 		$orphan = $wpdb->get_results( $orphan_scope_args ? $wpdb->prepare( $orphan_sql, $orphan_scope_args ) : $orphan_sql, ARRAY_A );
+		if ( $wpdb->last_error ) { return new \WP_Error( 'adc_affiliate_report_query' ); }
 
 		$inconsistent_args = array_merge( $args, array( $currency ) );
 		$inconsistent = $wpdb->get_results( $wpdb->prepare( "SELECT c.id,'inconsistent_ledger_entry' issue_type,'Ledger movement does not match its commission or reversal source.' reason FROM $entries e INNER JOIN $commissions c ON c.id=e.commission_id WHERE $where AND (e.sale_id<>c.sale_id OR e.affiliate_user_id<>c.affiliate_user_id OR e.branch_id<>c.branch_id OR e.currency_code<>%s OR e.entry_type NOT IN ('accrual','legacy_opening','void_reversal','return_reversal') OR (e.entry_type IN ('accrual','legacy_opening') AND (e.amount<0 OR (e.amount<1 AND c.status NOT IN ('void','paid_sale_returned')))) OR (e.entry_type IN ('void_reversal','return_reversal') AND (e.amount>=0 OR e.reverses_entry_id=0 OR NOT EXISTS (SELECT 1 FROM $entries source WHERE source.id=e.reverses_entry_id AND source.commission_id=e.commission_id AND source.entry_type IN ('accrual','legacy_opening') AND source.amount>0)))) LIMIT 100", $inconsistent_args ), ARRAY_A );
+		if ( $wpdb->last_error ) { return new \WP_Error( 'adc_affiliate_report_query' ); }
 
 		$duplicate_args = array();
 		$duplicate_where = self::where( $filters, $duplicate_args, 'c' );
 		$duplicates = $wpdb->get_results( $wpdb->prepare( "SELECT c.id,'duplicate_payment_reference' issue_type,'Payment reference is used by more than one commission.' reason FROM $commissions c WHERE $duplicate_where AND c.payment_reference<>'' AND EXISTS (SELECT 1 FROM $commissions duplicate WHERE duplicate.id<>c.id AND duplicate.payment_reference=c.payment_reference) LIMIT 100", $duplicate_args ), ARRAY_A );
+		if ( $wpdb->last_error ) { return new \WP_Error( 'adc_affiliate_report_query' ); }
 
 		foreach ( array( $missing, $invalid, $migration, $orphan, $inconsistent, $duplicates ) as $group ) {
 			foreach ( $group ?: array() as $item ) {

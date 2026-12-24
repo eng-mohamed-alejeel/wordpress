@@ -9,6 +9,10 @@
 .adc-admin .form-table input.regular-text,.adc-admin .form-table select{max-width:100%;min-height:40px;border-radius:8px}
 .adc-admin .adc-setup-tools{margin-block:28px;padding:20px;border:1px solid var(--adc-border);border-radius:14px;background:var(--adc-surface)}
 .adc-admin .adc-setup-tools summary{cursor:pointer;font-weight:700;font-size:15px;line-height:1.7}
+.adc-readiness-table .adc-readiness-row.is-blocked>td:nth-child(2){color:var(--ab-warning,#92400e)}
+.adc-readiness-table .adc-readiness-row.is-ready>td:nth-child(2){color:var(--ab-success,#166534)}
+.adc-readiness-table td,.adc-readiness-table th{vertical-align:top}
+.adc-readiness-table td:nth-child(3){max-width:34rem;line-height:1.7}
 .adc-area-directory{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:14px;margin-block:28px}
 .adc-area-directory-header{grid-column:1/-1;display:flex;align-items:end;justify-content:space-between;gap:18px;padding:4px 2px 8px;border-bottom:1px solid var(--adc-border)}
 .adc-area-directory-header h2{margin:0;color:var(--adc-heading);font-size:20px;line-height:1.5}

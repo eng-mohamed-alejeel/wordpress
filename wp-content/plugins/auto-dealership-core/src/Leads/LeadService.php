@@ -1334,12 +1334,27 @@ final class LeadService {
 		}
 	}
 
+	private static function month_start_utc(): string {
+		return ( new \DateTimeImmutable( 'now', wp_timezone() ) )
+			->modify( 'first day of this month' )
+			->setTime( 0, 0, 0 )
+			->setTimezone( new \DateTimeZone( 'UTC' ) )
+			->format( 'Y-m-d H:i:s' );
+	}
+
+	private static function summary_query_error(): \WP_Error {
+		return new \WP_Error( 'adc_lead_summary_query', __( 'Unable to load CRM summary metrics.', 'auto-dealership-core' ) );
+	}
+
 	/** Aggregate-only pipeline summary for report users without opportunity detail access. */
-	private static function aggregate_pipeline_summary(): array {
+	private static function aggregate_pipeline_summary(): array|\WP_Error {
 		global $wpdb;
 		list( $scope, $scope_args ) = BranchScope::predicate( 'l.branch_id' );
 		$now = current_time( 'mysql', true );
-		$month_start = gmdate( 'Y-m-01 00:00:00' );
+		$month_start = self::month_start_utc();
+		$where = " WHERE $scope AND l.work_type='sales_opportunity'";
+		$where_args = $scope_args;
+		self::append_lifecycle_filters( $where, $where_args, array() );
 		$sql = "SELECT COUNT(*) total,
 				COALESCE(SUM(CASE WHEN l.stage='new' AND l.outcome='open' THEN 1 ELSE 0 END),0) new_count,
 				COALESCE(SUM(CASE WHEN l.next_action_at IS NOT NULL AND l.next_action_at<=%s AND l.outcome='open' THEN 1 ELSE 0 END),0) overdue,
@@ -1348,8 +1363,9 @@ final class LeadService {
 				COALESCE(SUM(CASE WHEN l.outcome='open' THEN l.sale_amount ELSE 0 END),0) open_value,
 				COALESCE(SUM(CASE WHEN l.outcome='won' THEN 1 ELSE 0 END),0) won_count,
 				COALESCE(SUM(CASE WHEN l.outcome<>'open' THEN 1 ELSE 0 END),0) closed_count
-				FROM " . Schema::table( 'leads' ) . " l WHERE $scope AND l.work_type='sales_opportunity'";
-		$row = $wpdb->get_row( $wpdb->prepare( $sql, array_merge( array( $now, $month_start ), $scope_args ) ), ARRAY_A );
+				FROM " . Schema::table( 'leads' ) . " l$where";
+		$row = $wpdb->get_row( $wpdb->prepare( $sql, array_merge( array( $now, $month_start ), $where_args ) ), ARRAY_A );
+		if ( $wpdb->last_error || ! is_array( $row ) ) { return self::summary_query_error(); }
 		$closed = (int) ( $row['closed_count'] ?? 0 );
 		return array(
 			'total' => (int) ( $row['total'] ?? 0 ),
@@ -1362,22 +1378,27 @@ final class LeadService {
 		);
 	}
 
-	public static function pipeline_summary(): array {
+	public static function pipeline_summary(): array|\WP_Error {
 		global $wpdb;
 		if ( ! self::can_view_current_user() ) {
 			return ( current_user_can( 'adc_view_reports' ) || current_user_can( 'manage_options' ) ) ? self::aggregate_pipeline_summary() : array( 'total'=>0, 'new'=>0, 'overdue'=>0, 'unassigned'=>0, 'month_sales_amount'=>0, 'open_value'=>0, 'conversion_percent'=>0 );
 		}
 		$base = array();
 		$total = self::count_for_current_user( array( 'work_type'=>'sales_opportunity' ) );
+		if ( $wpdb->last_error ) { return self::summary_query_error(); }
 		$base['total'] = $total;
 		$base['new'] = self::count_for_current_user( array( 'stage' => 'new', 'work_type'=>'sales_opportunity' ) );
+		if ( $wpdb->last_error ) { return self::summary_query_error(); }
 		$base['overdue'] = self::count_for_current_user( array( 'overdue' => true, 'work_type'=>'sales_opportunity' ) );
+		if ( $wpdb->last_error ) { return self::summary_query_error(); }
 		$base['unassigned'] = self::count_for_current_user( array( 'owner' => 0, 'work_type'=>'sales_opportunity' ) );
+		if ( $wpdb->last_error ) { return self::summary_query_error(); }
 		list( $scope, $args ) = self::lead_branch_predicate( 'l.branch_id' );
 		self::append_marketing_visibility_scope( $scope, $args );
-		$month_start = gmdate( 'Y-m-01 00:00:00' );
+		$month_start = self::month_start_utc();
 		$metric_where = " WHERE $scope AND l.work_type='sales_opportunity'"; $metric_args = $args; self::append_lifecycle_filters( $metric_where, $metric_args, array() );
 		$metrics = $wpdb->get_row( $wpdb->prepare( "SELECT COALESCE(SUM(CASE WHEN l.outcome='won' AND l.closed_at>=%s THEN l.sale_amount ELSE 0 END),0) month_sales_amount,COALESCE(SUM(CASE WHEN l.outcome='open' THEN l.sale_amount ELSE 0 END),0) open_value,SUM(l.outcome='won') won_count,SUM(l.outcome<>'open') closed_count FROM " . Schema::table( 'leads' ) . " l$metric_where", array_merge( array( $month_start ), $metric_args ) ), ARRAY_A );
+		if ( $wpdb->last_error || ! is_array( $metrics ) ) { return self::summary_query_error(); }
 		$base['month_sales_amount'] = (int) ( $metrics['month_sales_amount'] ?? 0 );
 		$base['open_value'] = (int) ( $metrics['open_value'] ?? 0 );
 		$base['conversion_percent'] = ( (int) ( $metrics['closed_count'] ?? 0 ) > 0 ) ? round( 100 * (int) ( $metrics['won_count'] ?? 0 ) / (int) $metrics['closed_count'], 1 ) : 0;

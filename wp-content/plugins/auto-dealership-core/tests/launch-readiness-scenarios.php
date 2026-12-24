@@ -14,6 +14,7 @@ global $wpdb;
 $launch_checks=0;
 $assert=static function(bool $ok,string $label)use(&$launch_checks):void{if(!$ok){throw new RuntimeException($label);}++$launch_checks;echo "PASS $label\n";};
 $admin=(int)get_user_by('login','verify_admin')->ID;wp_set_current_user($admin);
+$assert( ! is_wp_error( \AutoDealership\Core\CurrencySettings::set_base( 'SAR' ) ), 'Configure the isolated currency before testing shared pricing readiness.' );
 $assert(Schema::verify()===array(),'Launch schema verifies financial snapshots, private PDFs and staff inbox');
 $branch=\AutoDealership\Branches\BranchService::create(array('code'=>'LAUNCH-A','name'=>'Launch A'));
 $other_branch=\AutoDealership\Branches\BranchService::create(array('code'=>'LAUNCH-B','name'=>'Launch B'));

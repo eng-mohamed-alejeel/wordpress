@@ -97,6 +97,7 @@ try {
 	wp_set_current_user( $admin );
 	ob_start(); OutboxPage::render(); $outbox_html = ob_get_clean();
 	adc_check( str_contains( $outbox_html, 'adc_retry_outbox' ) && str_contains( $outbox_html, 'adc_process_outbox' ) && ! str_contains( $outbox_html, 'SECRET-OUTBOX-VALUE' ), 'Operations monitor exposes protected controls and job health without rendering payload content.' );
+	adc_check( str_contains( $outbox_html, 'data-job-monitor-timezone="' . esc_attr( wp_timezone_string() ) . '"' ) && str_contains( $outbox_html, 'data-job-last-age="adc_process_outbox"' ) && str_contains( $outbox_html, 'توقيت الموقع' ), 'Operations monitor shows site timezone, last-run age and a safe failure/status field.' );
 
 	$concurrent = OutboxService::enqueue( 'test.concurrent', array( 'subject_type'=>'vehicle', 'subject_id'=>77 ), 'concurrent-77' );
 	$barrier = 'adc_gate_' . bin2hex( random_bytes( 8 ) );

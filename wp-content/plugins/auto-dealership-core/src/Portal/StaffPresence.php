@@ -70,7 +70,8 @@ final class StaffPresence {
     }
     public static function branches(): string {
         if(current_user_can('manage_options')){return PortalAccess::t('جميع الفروع النشطة','All active branches');}
-        $names=array();foreach(PortalAccess::branches() as $branch){if(BranchScope::allows((int)$branch['id'])){$names[]=$branch['name'];}}
+        $branches=PortalAccess::branches_result();if(is_wp_error($branches)){return $branches->get_error_message();}
+        $names=array();foreach($branches as $branch){if(BranchScope::allows((int)$branch['id'])){$names[]=$branch['name'];}}
         return implode('، ',$names) ?: PortalAccess::t('لا يوجد فرع نشط مرتبط بحسابك','No active branch is assigned to your account');
     }
     public static function control(string $place='page'): void {

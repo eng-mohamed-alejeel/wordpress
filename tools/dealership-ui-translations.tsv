@@ -440,6 +440,9 @@ T10 استندر	T10 Standard
 تعذر حفظ تعديل المورد.	Supplier change could not be saved.
 تم حفظ تعديل المورد وتدقيقه.	Supplier change saved and audited.
 تعذر حفظ بيانات المورد. راجع القيم والصلاحيات وتفرّد رمز المورد.	Supplier data could not be saved. Check the values, permissions and unique supplier code.
+تعذر تحميل بيانات الموردين. أعد المحاولة قبل استخدام الدليل.	Supplier records could not be loaded. Retry before using the directory.
+تعذر تحميل الموردين الآن.	Unable to load suppliers right now.
+تعذر تحميل بيانات المرجع. أعد المحاولة.	Reference data could not be loaded. Please retry.
 دليل الموردين	Supplier directory
 الموردون	Suppliers
 النظام	System
@@ -495,6 +498,9 @@ T10 استندر	T10 Standard
 اقتناء المركبات	Vehicle acquisition
 بيانات اقتناء المركبة	Vehicle acquisition data
 تعذر حفظ بيانات اقتناء المركبة. راجع الصلاحيات وحالة المورد والقيم وحالة المركبة.	Vehicle acquisition data could not be saved. Check permissions, supplier status, values and vehicle state.
+تعذر تحميل خيارات الموردين. لن يتغير المورد المسند، ويمكن تعديل بقية بيانات الاقتناء.	Supplier options could not be loaded. Supplier assignments are unchanged; other acquisition fields remain editable.
+لا تملك صلاحية تغيير المورد المسند. يمكنك تعديل بقية بيانات الاقتناء.	You do not have permission to change supplier assignments. Other acquisition fields remain editable.
+المورد الحالي غير نشط أو غير متاح؛ سيبقى كما هو ما لم تستبدله.	Current supplier is inactive or unavailable; assignment will stay unless replaced.
 تعذر تنفيذ استلام المركبة.	Vehicle intake operation could not be completed.
 المركبة خارج نطاق فرعك.	Vehicle is not in your branch scope.
 تعذر تنفيذ عملية حالة المركبة.	Vehicle issue operation could not be completed.
@@ -725,6 +731,7 @@ VIN الجديد	New VIN
 العروض	Offers
 العروض المنشورة	Published offers
 العلامات التجارية والمواقع	Brands and locations
+تعذر تحميل قائمة العلامات التجارية؛ لم تُعرض القائمة على أنها فارغة. أعد المحاولة.	Unable to load the brand list; it was not presented as empty. Please retry.
 العميل / السيارة	Customer / vehicle
 العميل أو السيارة غير متاحين لهذه العملية.	The customer or vehicle is unavailable for this operation.
 الفئات	Categories

@@ -24,8 +24,8 @@ $unassigned=wp_insert_user(array('user_login'=>'overview_unassigned','user_pass'
 $now=current_time('mysql',true);$past=gmdate('Y-m-d H:i:s',time()-3600);$future=gmdate('Y-m-d H:i:s',time()+3600);
 $c=$insert('customers',array('full_name'=>'Overview <script>alert(1)</script> client','created_at'=>$now,'updated_at'=>$now));
 $foreign=$insert('customers',array('full_name'=>'FOREIGN_CUSTOMER_SECRET','created_at'=>$now,'updated_at'=>$now));
-for($i=0;$i<33;$i++){$insert('leads',array('customer_id'=>$i<30?$c:$foreign,'branch_id'=>$i<30?$a['id']:$b['id'],'owner_user_id'=>$i<25?$sales:$other,'lost_reason'=>'','next_action_at'=>$past,'created_at'=>$now,'updated_at'=>$now));}
-$old=$insert('leads',array('customer_id'=>$c,'branch_id'=>$a['id'],'owner_user_id'=>$sales,'lost_reason'=>'','next_action_at'=>$future,'created_at'=>gmdate('Y-m-d H:i:s',time()-2*DAY_IN_SECONDS),'updated_at'=>$now));
+for($i=0;$i<33;$i++){$insert('leads',array('customer_id'=>$i<30?$c:$foreign,'branch_id'=>$i<30?$a['id']:$b['id'],'owner_user_id'=>$i<25?$sales:$other,'work_type'=>'sales_opportunity','lost_reason'=>'','next_action_at'=>$past,'created_at'=>$now,'updated_at'=>$now));}
+$old=$insert('leads',array('customer_id'=>$c,'branch_id'=>$a['id'],'owner_user_id'=>$sales,'work_type'=>'sales_opportunity','lost_reason'=>'','next_action_at'=>$future,'created_at'=>gmdate('Y-m-d H:i:s',time()-2*DAY_IN_SECONDS),'updated_at'=>$now));
 $vehicle=static function($n,$branch)use($insert,$now){return$insert('vehicles',array('vin'=>'1M8GDM9AX'.str_pad((string)$n,8,'0',STR_PAD_LEFT),'stock_number'=>'OV-'.$n,'brand'=>'Fixture','model'=>'Overview','model_year'=>2026,'condition_key'=>'new','branch_id'=>$branch,'status'=>'reserved','gallery_media_ids'=>'','document_media_ids'=>'','internal_notes'=>'','created_at'=>$now,'updated_at'=>$now));};
 $va=$vehicle(1,$a['id']);$vb=$vehicle(2,$b['id']);
 $quote=static function($n,$v,$branch,$customer,$status='approved')use($insert,$now,$other){return$insert('quotations',array('quote_number'=>'OV-Q-'.$n,'customer_id'=>$customer,'vehicle_id'=>$v,'branch_id'=>$branch,'owner_user_id'=>$other,'base_amount'=>100000,'final_amount'=>100000,'valid_until'=>gmdate('Y-m-d',time()+DAY_IN_SECONDS),'status'=>$status,'seller_address'=>'','created_at'=>$now));};
@@ -77,6 +77,7 @@ require_once ABSPATH.'wp-admin/includes/template.php';$_SERVER['REQUEST_URI']='/
 ob_start();WorkspaceOverviewView::render();$html=ob_get_clean();
 $check(str_contains($html,'&lt;script&gt;')&&!str_contains($html,'<script>alert(1)</script>'),'Task labels are escaped');
 $check(str_contains($html,'workspace_page')&&str_contains($html,'workspace_branch'),'Paging links preserve overview filters');
+$check(str_contains($html,'data-queue-source="workspace-overview"')&&str_contains($html,'data-queue-status="ready"'),'Overview cards identify their server-side source and ready state');
 $groups=Navigation::groups();$items=array();foreach($groups as$g){foreach($g['items']as$item){$items[$item['slug']][]=array($g['id'],$item);}}
 $check(count($items['adc-profit-margin'])===1&&$items['adc-profit-margin'][0][0]==='settings','Profit-margin destination has one canonical settings entry');
 $check(count($items['adc-onyx-documents'])===1&&$items['adc-onyx-documents'][0][0]==='finance','Onyx documents have one canonical finance entry');
@@ -101,11 +102,12 @@ $check(false!==has_action('load-'.get_plugin_page_hookname('adc-customer-workspa
 wp_set_current_user($admin);$_GET=array('workspace_task'=>'overdue');
 $table=Schema::table('leads');$wpdb->query("RENAME TABLE $table TO {$table}_unavailable");$wpdb->suppress_errors(true);
 try{$data=Overview::snapshot();$check(null===$data['queues']['overdue']['count']&&null===$data['queues']['new_leads']['count'],'Failed query is not reported as zero');ob_start();WorkspaceOverviewView::render();$failed=ob_get_clean();$check(str_contains($failed,'role="alert"'),'Queue failure is visible as an alert');}finally{$wpdb->query("RENAME TABLE {$table}_unavailable TO $table");$wpdb->suppress_errors(false);}
+wp_set_current_user($sales);$_GET=array('workspace_task'=>'overdue','workspace_search'=>'FOREIGN_CUSTOMER_SECRET');ob_start();WorkspaceOverviewView::render();$empty=ob_get_clean();$check(str_contains($empty,'data-queue-status="zero"')&&!str_contains($empty,'data-queue-status="error"'),'A valid empty result is visibly distinct from a loading error');
 $_GET=array('workspace_task'=>'overdue');wp_set_current_user(0);$check(is_wp_error(Overview::snapshot()),'Anonymous overview access is denied');wp_set_current_user($admin);
 // Local-day boundaries must be converted to UTC rather than using server midnight.
 $old_zone=get_option('timezone_string');update_option('timezone_string','Asia/Riyadh');
 $midnight=current_datetime()->setTime(0,0)->setTimezone(new DateTimeZone('UTC'));
-foreach(array(-1,0)as$offset){$insert('leads',array('customer_id'=>$c,'branch_id'=>$a['id'],'owner_user_id'=>$sales,'lost_reason'=>'','next_action_at'=>$future,'created_at'=>$midnight->modify(($offset>=0?'+':'').$offset.' seconds')->format('Y-m-d H:i:s'),'updated_at'=>$now));}
+foreach(array(-1,0)as$offset){$insert('leads',array('customer_id'=>$c,'branch_id'=>$a['id'],'owner_user_id'=>$sales,'work_type'=>'sales_opportunity','lost_reason'=>'','next_action_at'=>$future,'created_at'=>$midnight->modify(($offset>=0?'+':'').$offset.' seconds')->format('Y-m-d H:i:s'),'updated_at'=>$now));}
 wp_set_current_user($sales);$_GET=array('workspace_task'=>'new_leads','workspace_period'=>'today');$local=Overview::snapshot();$check(26===$local['queues']['new_leads']['count'],'Local day includes exact Riyadh midnight and excludes the second before it');
 update_option('timezone_string',$old_zone);wp_set_current_user($admin);
 wp_set_current_user($sales);$_GET=array('workspace_task'=>'overdue','workspace_search'=>'Overview');$searched=Overview::snapshot();
@@ -113,6 +115,7 @@ $check(25===$searched['queues']['overdue']['count']&&20===count($searched['rows'
 $_GET['workspace_page']=2;$check(5===count(Overview::snapshot()['rows']),'Follow-up name search reaches the remaining page');
 ob_start();WorkspaceOverviewView::render();$searched_html=ob_get_clean();
 $check(str_contains($searched_html,'workspace_search=Overview')&&str_contains($searched_html,'name="workspace_search"')&&str_contains($searched_html,'customer_id='.$c),'Search persists in navigation and customer workspace links remain available');
+$check(str_contains($searched_html,wp_timezone_string())&&str_contains($searched_html,get_userdata($sales)->display_name),'Work details show a local timezone and responsible employee name');
 foreach(array('FOREIGN_CUSTOMER_SECRET',"' OR 1=1 --",'Overview%_')as$needle){$_GET=array('workspace_task'=>'overdue','workspace_search'=>$needle);$result=Overview::snapshot();$check(0===$result['queues']['overdue']['count']&&!$result['rows'],'Follow-up search preserves branch/owner restrictions and literal matching: '.$needle);}
 wp_set_current_user($admin);$_GET=array();
 require __DIR__.'/account-work-scenarios.php';

@@ -53,8 +53,10 @@ final class VehicleService {
 		if ( $retail_price < 1 || ( $minimum_price && $minimum_price > $retail_price ) ) {
 			return new \WP_Error( 'adc_invalid_vehicle_price', __( 'السعر أو الحد الأدنى المعتمد غير صالح.', 'auto-dealership-core' ), array( 'status' => 400 ) );
 		}
-		$brand_row = $brand_id ? ReferenceService::active_brand( $brand_id ) : null;
-		$location_row = $location_id ? ReferenceService::active_location( $location_id, $branch_id ) : null;
+		$brand_row = $brand_id ? ReferenceService::active_brand_result( $brand_id ) : null;
+		if ( is_wp_error( $brand_row ) ) { return $brand_row; }
+		$location_row = $location_id ? ReferenceService::active_location_result( $location_id, $branch_id ) : null;
+		if ( is_wp_error( $location_row ) ) { return $location_row; }
 		if ( ( $brand_id && ! $brand_row ) || ( $location_id && ! $location_row ) ) {
 			return new \WP_Error( 'adc_invalid_vehicle_reference', __( 'The selected brand or location is inactive or outside the vehicle branch.', 'auto-dealership-core' ), array( 'status' => 400 ) );
 		}
@@ -150,19 +152,35 @@ final class VehicleService {
 		}
 		$table = Schema::table( 'vehicles' );
 		$vehicle = $wpdb->get_row( $wpdb->prepare( "SELECT id, branch_id, status FROM $table WHERE id = %d FOR UPDATE", $id ), ARRAY_A );
+		if ( $wpdb->last_error ) {
+			$wpdb->query( 'ROLLBACK' );
+			return new \WP_Error( 'adc_transition_failed', __( 'تعذر التحقق من حالة السيارة. أعد المحاولة.', 'auto-dealership-core' ), array( 'status' => 500 ) );
+		}
 		if ( ! $vehicle || ! self::user_can_access_branch( (int) $vehicle['branch_id'] ) ) {
 			$wpdb->query( 'ROLLBACK' );
 			return new \WP_Error( 'adc_vehicle_not_found', __( 'السيارة غير موجودة أو لا تملك صلاحية الوصول إليها.', 'auto-dealership-core' ), array( 'status' => 404 ) );
 		}
 		$from = $vehicle['status'];
 		if ( $from === $to ) {
-			if ( 'inspection' === $to && ! VehicleIntakeService::has_receipt( $id ) ) { $wpdb->query( 'ROLLBACK' ); return new \WP_Error( 'adc_intake_incomplete', __( 'Receipt evidence is required before inspection.', 'auto-dealership-core' ), array( 'status' => 409 ) ); }
-			if ( 'available' === $to && ! VehicleIntakeService::passed( $id ) ) { $wpdb->query( 'ROLLBACK' ); return new \WP_Error( 'adc_intake_incomplete', __( 'A passed inspection is required before availability.', 'auto-dealership-core' ), array( 'status' => 409 ) ); }
+			if ( 'inspection' === $to ) {
+				$has_receipt = VehicleIntakeService::has_receipt( $id );
+				if ( is_wp_error( $has_receipt ) ) { $wpdb->query( 'ROLLBACK' ); return $has_receipt; }
+				if ( ! $has_receipt ) { $wpdb->query( 'ROLLBACK' ); return new \WP_Error( 'adc_intake_incomplete', __( 'Receipt evidence is required before inspection.', 'auto-dealership-core' ), array( 'status' => 409 ) ); }
+			}
+			if ( 'available' === $to ) {
+				$passed = VehicleIntakeService::passed( $id );
+				if ( is_wp_error( $passed ) ) { $wpdb->query( 'ROLLBACK' ); return $passed; }
+				if ( ! $passed ) { $wpdb->query( 'ROLLBACK' ); return new \WP_Error( 'adc_intake_incomplete', __( 'A passed inspection is required before availability.', 'auto-dealership-core' ), array( 'status' => 409 ) ); }
+			}
 			$wpdb->query( 'ROLLBACK' );
 			return array( 'id' => $id, 'updated' => false, 'already_recorded' => true );
 		}
 		if($to==='available'){$source=OnyxOperationalPolicy::current($id,true);if(is_wp_error($source)){$wpdb->query('ROLLBACK');return $source;}}
 		$active_transfer = $wpdb->get_var( $wpdb->prepare( 'SELECT id FROM ' . Schema::table( 'vehicle_transfers' ) . " WHERE vehicle_id = %d AND status IN ('requested','approved','dispatched') LIMIT 1", $id ) );
+		if ( $wpdb->last_error ) {
+			$wpdb->query( 'ROLLBACK' );
+			return new \WP_Error( 'adc_transition_failed', __( 'تعذر التحقق من حركة نقل السيارة. أعد المحاولة.', 'auto-dealership-core' ), array( 'status' => 500 ) );
+		}
 		if ( $active_transfer ) {
 			$wpdb->query( 'ROLLBACK' );
 			return new \WP_Error( 'adc_transfer_in_progress', __( 'Vehicle status is controlled by an active branch transfer.', 'auto-dealership-core' ), array( 'status' => 409 ) );
@@ -173,6 +191,10 @@ final class VehicleService {
 		}
 		if ( in_array( $from, array( 'hold', 'maintenance' ), true ) ) {
 			$open_issue = $wpdb->get_var( $wpdb->prepare( 'SELECT id FROM ' . Schema::table( 'vehicle_issues' ) . " WHERE vehicle_id = %d AND status = 'open' LIMIT 1", $id ) );
+			if ( $wpdb->last_error ) {
+				$wpdb->query( 'ROLLBACK' );
+				return new \WP_Error( 'adc_transition_failed', __( 'تعذر التحقق من الحالة التشغيلية للسيارة. أعد المحاولة.', 'auto-dealership-core' ), array( 'status' => 500 ) );
+			}
 			if ( $open_issue ) {
 				$wpdb->query( 'ROLLBACK' );
 				return new \WP_Error( 'adc_issue_resolution_required', __( 'Resolve the open operational issue before changing the vehicle status.', 'auto-dealership-core' ), array( 'status' => 409 ) );
@@ -183,9 +205,21 @@ final class VehicleService {
 			return new \WP_Error( 'adc_transition_not_allowed', __( 'الانتقال بين حالتي السيارة غير مسموح.', 'auto-dealership-core' ), array( 'status' => 409 ) );
 		}
 		if ( in_array( $to, array( 'hold','maintenance' ), true ) ) { $wpdb->query( 'ROLLBACK' ); return new \WP_Error( 'adc_issue_record_required', __( 'Open a documented operational issue for hold or maintenance.', 'auto-dealership-core' ), array( 'status'=>409 ) ); }
-		if ( ( 'received' === $from && 'inspection' === $to && ! VehicleIntakeService::has_receipt( $id ) ) || ( 'inspection' === $from && 'available' === $to && ! VehicleIntakeService::passed( $id ) ) ) {
-			$wpdb->query( 'ROLLBACK' );
-			return new \WP_Error( 'adc_intake_incomplete', __( 'Receipt and a passed mandatory inspection are required before this transition.', 'auto-dealership-core' ), array( 'status' => 409 ) );
+		if ( 'received' === $from && 'inspection' === $to ) {
+			$has_receipt = VehicleIntakeService::has_receipt( $id );
+			if ( is_wp_error( $has_receipt ) ) { $wpdb->query( 'ROLLBACK' ); return $has_receipt; }
+			if ( ! $has_receipt ) {
+				$wpdb->query( 'ROLLBACK' );
+				return new \WP_Error( 'adc_intake_incomplete', __( 'Receipt evidence is required before inspection.', 'auto-dealership-core' ), array( 'status' => 409 ) );
+			}
+		}
+		if ( 'inspection' === $from && 'available' === $to ) {
+			$passed = VehicleIntakeService::passed( $id );
+			if ( is_wp_error( $passed ) ) { $wpdb->query( 'ROLLBACK' ); return $passed; }
+			if ( ! $passed ) {
+				$wpdb->query( 'ROLLBACK' );
+				return new \WP_Error( 'adc_intake_incomplete', __( 'A passed inspection is required before availability.', 'auto-dealership-core' ), array( 'status' => 409 ) );
+			}
 		}
 		$updated = $wpdb->update( $table, array( 'status' => $to, 'updated_at' => current_time( 'mysql', true ) ), array( 'id' => $id ), array( '%s', '%s' ), array( '%d' ) );
 		$movement = $wpdb->insert( Schema::table( 'vehicle_movements' ), array( 'vehicle_id' => $id, 'from_branch_id' => (int) $vehicle['branch_id'], 'to_branch_id' => (int) $vehicle['branch_id'], 'from_status' => $from, 'to_status' => $to, 'actor_user_id' => get_current_user_id(), 'reason' => $reason, 'created_at' => current_time( 'mysql', true ) ), array( '%d', '%d', '%d', '%s', '%s', '%d', '%s', '%s' ) );
@@ -209,7 +243,10 @@ final class VehicleService {
 		$table = Schema::table( 'vehicles' );
 		$row = $wpdb->get_row( $wpdb->prepare( "SELECT id,branch_id,location_id,status FROM $table WHERE id=%d FOR UPDATE", $id ), ARRAY_A );
 		if ( ! $row || ! self::user_can_access_branch( (int) $row['branch_id'] ) ) { $wpdb->query( 'ROLLBACK' ); return new \WP_Error( 'adc_vehicle_not_found', '', array( 'status' => 404 ) ); }
-		if ( in_array( $row['status'], array( 'in_transit','transferred','delivered','cancelled' ), true ) || ! ReferenceService::active_location( $location_id, (int) $row['branch_id'] ) ) { $wpdb->query( 'ROLLBACK' ); return new \WP_Error( 'adc_location_move_denied', '', array( 'status' => 409 ) ); }
+		if ( in_array( $row['status'], array( 'in_transit','transferred','delivered','cancelled' ), true ) ) { $wpdb->query( 'ROLLBACK' ); return new \WP_Error( 'adc_location_move_denied', '', array( 'status' => 409 ) ); }
+		$location = ReferenceService::active_location_result( $location_id, (int) $row['branch_id'] );
+		if ( is_wp_error( $location ) ) { $wpdb->query( 'ROLLBACK' ); return $location; }
+		if ( ! $location ) { $wpdb->query( 'ROLLBACK' ); return new \WP_Error( 'adc_location_move_denied', '', array( 'status' => 409 ) ); }
 		$from = (int) $row['location_id'];
 		if ( $from === $location_id ) { $wpdb->query( 'ROLLBACK' ); return array( 'id' => $id, 'location_id' => $location_id, 'updated' => false ); }
 		$now = current_time( 'mysql', true );

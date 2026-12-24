@@ -15,6 +15,7 @@ use AutoDealership\Admin\AccessReviewPage;
 use AutoDealership\Admin\RoleManager;
 use AutoDealership\Admin\SettingsPage;
 use AutoDealership\Audit\AuditLog;
+use AutoDealership\Database\Schema;
 
 $checks = 0;
 $check = static function ( bool $ok, string $message ) use ( &$checks ): void { if ( ! $ok ) { throw new RuntimeException( $message ); } ++$checks; echo "PASS $message\n"; };
@@ -36,6 +37,124 @@ try {
 	$id = wp_insert_user( array( 'user_login' => $prefix, 'user_pass' => $password, 'role' => 'dealership_finance' ) );
 	if ( is_wp_error( $id ) ) { throw new RuntimeException( $id->get_error_message() ); } $users[] = $id;
 	$user = get_userdata( $id );
+	$render_access_page = static function ( array $get ): string {
+		$previous_get = $_GET;
+		$_GET = $get;
+		ob_start();
+		try {
+			AccessReviewPage::render();
+			return (string) ob_get_contents();
+		} finally {
+			ob_end_clean();
+			$_GET = $previous_get;
+		}
+	};
+	$branch_query_prefix = 'SELECT id,code,name,city FROM ' . Schema::table( 'branches' ) . ' WHERE active = 1';
+	$with_branch_read_failure = static function ( callable $operation ) use ( $branch_query_prefix, $wpdb ): array {
+		$hits = 0;
+		$filter = static function ( string $query ) use ( &$hits, $branch_query_prefix ): string {
+			if ( str_starts_with( $query, $branch_query_prefix ) ) { ++$hits; return 'SELECT * FROM missing_access_review_branch'; }
+			return $query;
+		};
+		$suppressed = $wpdb->suppress_errors( true );
+		add_filter( 'query', $filter );
+		try {
+			$html = $operation();
+		} finally {
+			remove_filter( 'query', $filter );
+			$wpdb->suppress_errors( $suppressed );
+		}
+		return array( $html, $hits );
+	};
+	$render_with_branch_failure = static fn( array $get ): array => $with_branch_read_failure( static fn(): string => $render_access_page( $get ) );
+	$accounts_page = $render_access_page( array( 'page'=>'adc-access-review' ) );
+	$check( str_contains( $accounts_page, '<select name="branch_id"' ) && str_contains( $accounts_page, $prefix ), 'Account review retains its branch filter and account list when branch references load.' );
+	list( $failed_accounts_page, $failed_accounts_queries ) = $render_with_branch_failure( array( 'page'=>'adc-access-review', 'branch_id'=>'1' ) );
+	$failed_account_checks = array(
+		'one_branch_query'=>( 1 === $failed_accounts_queries ),
+		'failure_message'=>str_contains( $failed_accounts_page, esc_html__( 'Branch data could not be loaded. The branch filter is unavailable; account records and other filters remain available.', 'auto-dealership-core' ) ),
+	'filter_hidden'=>! str_contains( $failed_accounts_page, '<select name="branch_id"' ),
+		'account_retained'=>str_contains( $failed_accounts_page, $prefix ),
+		'scope_labeled'=>str_contains( $failed_accounts_page, esc_html__( 'Branch data unavailable', 'auto-dealership-core' ) ),
+	);
+	$check(
+		! in_array( false, $failed_account_checks, true ),
+		'Account review reports failed branch reads, disables only that filter, and does not mislabel scopes as empty: ' . wp_json_encode( $failed_account_checks )
+	);
+	$failed_user_report = $render_with_branch_failure( array( 'page'=>'adc-access-review', 'user_id'=>(string) $id ) );
+	$check(
+		1 === $failed_user_report[1]
+		&& str_contains( $failed_user_report[0], esc_html__( 'Branch data could not be loaded. The account permission report remains available, but branch information may be incomplete.', 'auto-dealership-core' ) )
+		&& str_contains( $failed_user_report[0], esc_html__( 'Branch data unavailable', 'auto-dealership-core' ) )
+		&& str_contains( $failed_user_report[0], 'class="adc-permission-report"' )
+		&& str_contains( $failed_user_report[0], 'class="adc-access-operation"' ),
+		'Individual access report identifies unavailable branch scope while keeping permission details and account actions available.'
+	);
+	$workspace_context_method = new ReflectionMethod( \AutoDealership\Admin\WorkspacePage::class, 'context' );
+	$workspace_context_method->setAccessible( true );
+	list( $failed_workspace_context, $failed_workspace_queries ) = $with_branch_read_failure( static function () use ( $workspace_context_method, $user ): array {
+		return $workspace_context_method->invoke( null, $user );
+	} );
+	$unavailable_branch_label = \AutoDealership\Core\ProductSetup::t( 'بيانات الفروع غير متاحة', 'Branch data unavailable' );
+	$workspace_scope_error = \AutoDealership\Core\ProductSetup::t( 'الحساب نشط، لكن تعذر التحقق من نطاق الفروع.', 'The account is active, but branch scope could not be verified.' );
+	$check(
+		1 === $failed_workspace_queries
+		&& ! empty( $failed_workspace_context['branch_data_error'] )
+		&& $unavailable_branch_label === $failed_workspace_context['scope']
+		&& $unavailable_branch_label === $failed_workspace_context['primary_branch']
+		&& $workspace_scope_error === $failed_workspace_context['status']['detail'],
+		'Workspace access context distinguishes branch-read failure from a user with no active branch.'
+	);
+	$render_branch_settings = static function (): string {
+		$previous_get = $_GET;
+		$_GET = array( 'page'=>'adc-settings', 'section'=>'branches' );
+		ob_start();
+		try {
+			SettingsPage::render();
+			return (string) ob_get_contents();
+		} finally {
+			ob_end_clean();
+			$_GET = $previous_get;
+		}
+	};
+	$normal_branch_settings = $render_branch_settings();
+	$check(
+		str_contains( $normal_branch_settings, 'name="default_branch_id"' )
+		&& str_contains( $normal_branch_settings, 'name="action" value="adc_create_branch"' ),
+		'Branch settings retain the default-branch selector and branch-creation form when references load.'
+	);
+	list( $failed_branch_settings, $failed_branch_settings_queries ) = $with_branch_read_failure( $render_branch_settings );
+	$check(
+		1 === $failed_branch_settings_queries
+		&& str_contains( $failed_branch_settings, 'تعذر تحميل بيانات الفروع' )
+		&& ! str_contains( $failed_branch_settings, 'name="default_branch_id"' )
+		&& str_contains( $failed_branch_settings, 'name="action" value="adc_create_branch"' )
+		&& str_contains( $failed_branch_settings, 'قائمة الفروع غير متاحة حاليًا' ),
+		'Branch settings show read failures, preserve other settings and branch creation, and omit only unsafe branch selection.'
+	);
+	$render_branch_field = static function () use ( $user ): string {
+		ob_start();
+		try {
+			SettingsPage::branch_field( $user );
+			return (string) ob_get_contents();
+		} finally {
+			ob_end_clean();
+		}
+	};
+	$normal_branch_field = $render_branch_field();
+	$check(
+		str_contains( $normal_branch_field, 'data-branch-assignment' )
+		&& str_contains( $normal_branch_field, 'adc_branch_scope_present' ),
+		'User profile retains branch assignment controls when references load.'
+	);
+	list( $failed_branch_field, $failed_branch_field_queries ) = $with_branch_read_failure( $render_branch_field );
+	$check(
+		1 === $failed_branch_field_queries
+		&& str_contains( $failed_branch_field, 'تعذر تحميل الفروع النشطة' )
+		&& ! str_contains( $failed_branch_field, 'adc_branch_scope_present' )
+		&& ! str_contains( $failed_branch_field, 'data-branch-assignment' ),
+		'User profile withholds branch assignment controls on a read failure so saving other profile fields cannot clear branch scope.'
+	);
 	$check( count( AccessPolicy::financial_flags( $user ) ) === 2, 'Review detects payment and refund dual duties.' );
 	$user->add_cap( 'adc_view_inventory', false );
 	$check( 'Denied by an individual permission override.' === AccessReviewPage::report( get_userdata( $id ) )['adc_view_inventory']['reason'], 'Identify individual denial separately from site restrictions.' );

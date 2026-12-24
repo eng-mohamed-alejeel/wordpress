@@ -63,6 +63,7 @@ final class AccessReviewPage {
 	}
 
 	private static function accounts(): void {
+		global $wpdb;
 		$summary = get_option( 'adc_access_review_summary', array() );
 		if ( ! empty( $summary['generated_at'] ) ) { echo '<p>' . esc_html__( 'Last scheduled review', 'auto-dealership-core' ) . ': ' . esc_html( wp_date( 'Y-m-d H:i', $summary['generated_at'] ) ) . ' — ' . absint( $summary['accounts'] ) . ' / ' . absint( $summary['flagged'] ) . ' ' . esc_html__( 'Accounts needing review', 'auto-dealership-core' ) . '</p>'; }
 		echo '<p>' . esc_html__( 'Reviews run daily. Flags indicate items to review, not confirmed violations. Last login tracking starts when this feature is enabled.', 'auto-dealership-core' ) . '</p>';
@@ -72,12 +73,24 @@ final class AccessReviewPage {
 		if ( $role && ! isset( $role_names[ $role ] ) ) { $role = ''; }
 		$branch_id = absint( is_scalar( $_GET['branch_id'] ?? null ) ? $_GET['branch_id'] : 0 );
 		$branches = BranchService::public_list();
+		$branches_error = (bool) $wpdb->last_error;
+		$available_branches = array();
+		if ( ! $branches_error ) {
+			foreach ( $branches as $branch ) { $available_branches[ (int) $branch['id'] ] = (string) $branch['name']; }
+		} else {
+			$branch_id = 0;
+			echo '<div class="notice notice-error inline" role="alert"><p>' . esc_html__( 'Branch data could not be loaded. The branch filter is unavailable; account records and other filters remain available.', 'auto-dealership-core' ) . '</p></div>';
+		}
 		$page = max( 1, absint( is_scalar( $_GET['paged'] ?? null ) ? $_GET['paged'] : 1 ) );
 		echo '<form class="adc-access-filters" method="get"><input type="hidden" name="page" value="adc-access-review"><label>' . esc_html__( 'Search users', 'auto-dealership-core' ) . ' <input type="search" name="s" value="' . esc_attr( $search ) . '"></label><label>' . esc_html__( 'Role', 'auto-dealership-core' ) . ' <select name="role"><option value="">' . esc_html__( 'All roles', 'auto-dealership-core' ) . '</option>';
 		foreach ( $role_names as $key => $label ) { echo '<option value="' . esc_attr( $key ) . '" ' . selected( $role, $key, false ) . '>' . esc_html( translate_user_role( $label ) ) . '</option>'; }
-		echo '</select></label><label>' . esc_html__( 'Active branch', 'auto-dealership-core' ) . ' <select name="branch_id"><option value="0">' . esc_html__( 'All branches', 'auto-dealership-core' ) . '</option>';
-		foreach ( $branches as $branch ) { echo '<option value="' . absint( $branch['id'] ) . '" ' . selected( $branch_id, (int) $branch['id'], false ) . '>' . esc_html( $branch['name'] ) . '</option>'; }
-		echo '</select></label> '; submit_button( __( 'Filter accounts', 'auto-dealership-core' ), 'secondary', '', false );
+		echo '</select></label>';
+		if ( ! $branches_error ) {
+			echo '<label>' . esc_html__( 'Active branch', 'auto-dealership-core' ) . ' <select name="branch_id"><option value="0">' . esc_html__( 'All branches', 'auto-dealership-core' ) . '</option>';
+			foreach ( $branches as $branch ) { echo '<option value="' . absint( $branch['id'] ) . '" ' . selected( $branch_id, (int) $branch['id'], false ) . '>' . esc_html( $branch['name'] ) . '</option>'; }
+			echo '</select></label>';
+		}
+		echo ' '; submit_button( __( 'Filter accounts', 'auto-dealership-core' ), 'secondary', '', false );
 		if ( $search || $role || $branch_id ) { echo ' <a class="button" href="' . esc_url( admin_url( 'admin.php?page=adc-access-review' ) ) . '">' . esc_html__( 'Clear filters', 'auto-dealership-core' ) . '</a>'; }
 		echo '</form>';
 		$args = array( 'number' => 25, 'paged' => $page, 'orderby' => 'ID', 'order' => 'ASC', 'count_total' => true );
@@ -90,7 +103,7 @@ final class AccessReviewPage {
 		foreach ( $query->get_results() as $user ) {
 			$flags = array_map( static fn( $label ) => __( $label, 'auto-dealership-core' ), AccessPolicy::review_flags( $user ) );
 			$last = (int) get_user_meta( $user->ID, 'adc_last_login', true );
-			echo '<tr><td>' . esc_html( $user->display_name . ' (' . $user->user_login . ')' ) . '</td><td>' . esc_html( implode( ', ', array_map( static fn( $role ) => translate_user_role( wp_roles()->role_names[$role] ?? $role ), $user->roles ) ) ) . '</td><td>' . esc_html( self::branch_scope_label( $user ) ) . '</td><td>' . esc_html__( AccessPolicy::suspended( $user->ID ) ? 'Suspended' : 'Active', 'auto-dealership-core' ) . '</td><td>' . esc_html( $last ? wp_date( 'Y-m-d H:i', $last ) : __( 'Not tracked yet', 'auto-dealership-core' ) ) . '</td><td>' . esc_html( implode( ' • ', $flags ) ) . '</td><td><a class="button" href="' . esc_url( add_query_arg( array( 'page' => 'adc-access-review', 'user_id' => $user->ID ), admin_url( 'admin.php' ) ) ) . '">' . esc_html__( 'Effective permissions', 'auto-dealership-core' ) . '</a></td></tr>';
+			echo '<tr><td>' . esc_html( $user->display_name . ' (' . $user->user_login . ')' ) . '</td><td>' . esc_html( implode( ', ', array_map( static fn( $role ) => translate_user_role( wp_roles()->role_names[$role] ?? $role ), $user->roles ) ) ) . '</td><td>' . esc_html( self::branch_scope_label( $user, $available_branches, $branches_error ) ) . '</td><td>' . esc_html__( AccessPolicy::suspended( $user->ID ) ? 'Suspended' : 'Active', 'auto-dealership-core' ) . '</td><td>' . esc_html( $last ? wp_date( 'Y-m-d H:i', $last ) : __( 'Not tracked yet', 'auto-dealership-core' ) ) . '</td><td>' . esc_html( implode( ' • ', $flags ) ) . '</td><td><a class="button" href="' . esc_url( add_query_arg( array( 'page' => 'adc-access-review', 'user_id' => $user->ID ), admin_url( 'admin.php' ) ) ) . '">' . esc_html__( 'Effective permissions', 'auto-dealership-core' ) . '</a></td></tr>';
 		}
 		if ( ! $query->get_results() ) { echo '<tr><td colspan="7">' . esc_html__( 'No users found.', 'auto-dealership-core' ) . '</td></tr>'; }
 		echo '</tbody></table></div>';
@@ -99,29 +112,33 @@ final class AccessReviewPage {
 		echo '<h2>' . esc_html__( 'Financial separation of duties', 'auto-dealership-core' ) . '</h2><p>' . esc_html__( 'Payment recorders cannot verify their own payments. Refund requesters cannot approve their own refunds. Discount requesters cannot decide their own requests. These restrictions also apply to administrators.', 'auto-dealership-core' ) . '</p>';
 	}
 
-	private static function branch_scope_label( \WP_User $user ): string {
+	private static function branch_scope_label( \WP_User $user, array $available, bool $branches_error ): string {
 		if ( BranchScope::is_global( $user->ID ) ) { return __( 'All branches', 'auto-dealership-core' ); }
+		if ( $branches_error ) { return __( 'Branch data unavailable', 'auto-dealership-core' ); }
 		$names = array();
-		static $available = null;
-		if ( null === $available ) {
-			$available = array();
-			foreach ( BranchService::public_list() as $branch ) { $available[ (int) $branch['id'] ] = (string) $branch['name']; }
-		}
 		foreach ( BranchScope::assigned_branches( $user->ID ) as $branch_id ) { if ( isset( $available[ (int) $branch_id ] ) ) { $names[] = $available[ (int) $branch_id ]; } }
 		return $names ? implode( ', ', $names ) : __( 'No active branch', 'auto-dealership-core' );
 	}
 
 	private static function user_report( \WP_User $user ): void {
 		echo '<h2>' . esc_html( $user->display_name ) . '</h2><p><a href="' . esc_url( get_edit_user_link( $user->ID ) ) . '">' . esc_html__( 'Edit user', 'auto-dealership-core' ) . '</a> | <a href="' . esc_url( admin_url( 'admin.php?page=adc-access-review' ) ) . '">' . esc_html__( 'All accounts', 'auto-dealership-core' ) . '</a></p>';
+		global $wpdb;
 		$branches = array();
-		foreach ( BranchService::public_list() as $branch ) { if ( in_array( (int) $branch['id'], BranchScope::assigned_branches( $user->ID ), true ) ) { $branches[] = $branch['name']; } }
+		$available_branches = BranchService::public_list();
+		$branches_error = (bool) $wpdb->last_error;
+		if ( ! $branches_error ) {
+			$assigned_branches = BranchScope::assigned_branches( $user->ID );
+			foreach ( $available_branches as $branch ) { if ( in_array( (int) $branch['id'], $assigned_branches, true ) ) { $branches[] = $branch['name']; } }
+		} else {
+			echo '<div class="notice notice-error inline" role="alert"><p>' . esc_html__( 'Branch data could not be loaded. The account permission report remains available, but branch information may be incomplete.', 'auto-dealership-core' ) . '</p></div>';
+		}
 		$report = self::report( $user );
 		$granted = count( array_filter( $report, static fn( array $row ): bool => $row['allowed'] ) );
 		$temporary = count( array_filter( AccessPolicy::temporary( $user->ID ), static fn( array $grant ): bool => (int) ( $grant['expires'] ?? 0 ) > time() ) );
 		$overrides = count( array_intersect( array_keys( $user->caps ), Capabilities::assignable_capabilities() ) );
 		$status = AccessPolicy::suspended( $user->ID ) ? __( 'Suspended', 'auto-dealership-core' ) : __( 'Active', 'auto-dealership-core' );
 		$role_names = array_map( static fn( string $role ): string => translate_user_role( wp_roles()->role_names[ $role ] ?? $role ), $user->roles );
-		$scope = BranchScope::is_global( $user->ID ) ? __( 'All branches', 'auto-dealership-core' ) : ( $branches ? implode( ', ', $branches ) : __( 'No active branch assigned', 'auto-dealership-core' ) );
+		$scope = BranchScope::is_global( $user->ID ) ? __( 'All branches', 'auto-dealership-core' ) : ( $branches_error ? __( 'Branch data unavailable', 'auto-dealership-core' ) : ( $branches ? implode( ', ', $branches ) : __( 'No active branch assigned', 'auto-dealership-core' ) ) );
 		echo '<section class="adc-access-summary adc-account-summary" aria-label="' . esc_attr__( 'Account summary', 'auto-dealership-core' ) . '">';
 		self::summary_card( __( 'Account status', 'auto-dealership-core' ), $status, implode( ', ', $role_names ) ?: __( 'No role', 'auto-dealership-core' ) );
 		self::summary_card( __( 'Branch scope', 'auto-dealership-core' ), $scope, __( 'Effective branch scope after active-branch filtering.', 'auto-dealership-core' ) );

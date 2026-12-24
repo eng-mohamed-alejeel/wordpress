@@ -3,6 +3,8 @@
 if(PHP_SAPI!=='cli'||!preg_match('/\Aadc_verify_[a-f0-9]{16}\z/',DB_NAME)){exit(1);}
 use AutoDealership\Operations\JobRuntime as Jobs;
 use AutoDealership\Operations\OutboxService as Outbox;
+use AutoDealership\Admin\FollowUpPage;
+use AutoDealership\Admin\OutboxPage;
 global $wpdb;
 $checks=0;$check=static function($ok,$label)use(&$checks){if(!$ok){throw new RuntimeException($label);}++$checks;echo "PASS $label\n";};
 Jobs::wrap();update_option('cron',array());$table=Outbox::table();$delivered=0;$operated=0;
@@ -28,6 +30,8 @@ update_option('adc_jobs_mode','server');$check(!Jobs::browser_allowed(),'server-
 $ok=Jobs::execute('adc_content_import_cleanup',static function(){throw new RuntimeException('synthetic failure');},array('synthetic-failure'));
 $check(!$ok&&Jobs::status()['jobs']['adc_content_import_cleanup']['status']==='failed','callback exception is contained and reported');
 $check(Jobs::execute('adc_content_import_cleanup',static fn()=>true,array('synthetic-recovery')),'a failed callback releases its worker lock for recovery');
+$site_timezone=wp_timezone_string();$scan_time=gmdate('Y-m-d H:i:s',time()-90);update_option('adc_followup_health',array('finished_at'=>$scan_time,'summary'=>array('queued'=>2,'error'=>'synthetic_failure')));$_GET=array('page'=>'adc-outbox','status'=>'failed','paged'=>'2');ob_start();FollowUpPage::render();$followup_html=ob_get_clean();$expected_scan=wp_date('Y-m-d H:i T',strtotime($scan_time.' UTC'));$check(str_contains($followup_html,$site_timezone)&&str_contains($followup_html,$expected_scan)&&str_contains($followup_html,'synthetic_failure'),'follow-up health shows site-local scan time, age and failure summary');
+$failed_for_ui=Outbox::enqueue('test.background',array(),'runtime:ui-failed')['id'];$wpdb->query($wpdb->prepare("UPDATE $table SET status='failed',last_error='synthetic_failure' WHERE id=%d",$failed_for_ui));$_GET=array('page'=>'adc-outbox','status'=>'failed','paged'=>'1');ob_start();OutboxPage::render();$outbox_html=ob_get_clean();$check(str_contains($outbox_html,'name="return_status" value="failed"')&&str_contains($outbox_html,'name="return_paged" value="1"')&&str_contains($outbox_html,'data-job-monitor-timezone="'.$site_timezone.'"'),'outbox preserves filtered page context and identifies site timezone');$wpdb->query($wpdb->prepare("UPDATE $table SET status='pending' WHERE id=%d",$failed_for_ui));$_GET=array();
 update_option('adc_jobs_last_browser_tick',time());$check(Jobs::run_due('browser')['status']==='throttled','multiple tabs are throttled before executing jobs');
 add_filter('wp_doing_cron','__return_true');
 $args=array('native-one-off-failure');Jobs::execute('adc_content_import_cleanup',static function(){throw new RuntimeException('synthetic native failure');},$args);

@@ -18,6 +18,25 @@ $verification_http_forbidden = $http_request( '/wp-admin/admin-post.php?action=a
 adc_check( 403 === $verification_http_forbidden[0] && $verification_http_rows_before === (int) $wpdb->get_var( 'SELECT COUNT(*) FROM ' . \AutoDealership\Accounts\EmailVerification::table() ) && $verification_http_outbox_before === (int) $wpdb->get_var( 'SELECT COUNT(*) FROM ' . \AutoDealership\Operations\OutboxService::table() ), 'Verification resend admin-post denies a staff user with a valid target nonce without changing verification or outbox records.' );
 $verification_http_bad_nonce = $http_request( '/wp-admin/admin-post.php?action=adc_verification_resend&user_id=' . $sales_b . '&_wpnonce=invalid', $admin_http );
 adc_check( 403 === $verification_http_bad_nonce[0] && $verification_http_rows_before === (int) $wpdb->get_var( 'SELECT COUNT(*) FROM ' . \AutoDealership\Accounts\EmailVerification::table() ) && $verification_http_outbox_before === (int) $wpdb->get_var( 'SELECT COUNT(*) FROM ' . \AutoDealership\Operations\OutboxService::table() ), 'Verification resend admin-post rejects an invalid nonce without changing verification or outbox records.' );
+$area_report_nonce_response = $http_request( '/adc-test-nonce?action=adc_export_area_report', $sales_b_http );
+$area_report_denied = $http_request( '/wp-admin/admin-post.php', $sales_b_http, 'POST', array( 'action'=>'adc_export_area_report', '_wpnonce'=>trim( $area_report_nonce_response[1] ), 'from'=>current_time( 'Y-m-d' ), 'to'=>current_time( 'Y-m-d' ), 'report_type'=>'employees' ), true );
+adc_check( 200 === $area_report_nonce_response[0] && 403 === $area_report_denied[0] && ! str_starts_with( $area_report_denied[1], "\xEF\xBB\xBF" ), 'Detailed CRM report export denies staff without report permission before creating a CSV.' );
+$area_report_admin_nonce_response = $http_request( '/adc-test-nonce?action=adc_export_area_report', $admin_http );
+$area_report_bad_nonce = $http_request( '/wp-admin/admin-post.php', $admin_http, 'POST', array( 'action'=>'adc_export_area_report', '_wpnonce'=>'invalid', 'from'=>current_time( 'Y-m-d' ), 'to'=>current_time( 'Y-m-d' ), 'report_type'=>'campaigns' ), true );
+adc_check( 200 === $area_report_admin_nonce_response[0] && 403 === $area_report_bad_nonce[0] && ! str_starts_with( $area_report_bad_nonce[1], "\xEF\xBB\xBF" ), 'Detailed CRM report export rejects an invalid nonce before creating a CSV.' );
+$area_report_lead_before = $wpdb->get_row( $wpdb->prepare( 'SELECT campaign,platform FROM ' . Schema::table( 'leads' ) . ' WHERE id=%d', (int) $crm_formula_lead['id'] ), ARRAY_A );
+if ( ! is_array( $area_report_lead_before ) || false === $wpdb->update( Schema::table( 'leads' ), array( 'campaign'=>'=1+1', 'platform'=>' =2+2' ), array( 'id'=>(int) $crm_formula_lead['id'] ), array( '%s','%s' ), array( '%d' ) ) ) { throw new RuntimeException( 'Detailed CRM report export fixture could not be prepared.' ); }
+try {
+	$area_report_admin_nonce = trim( $area_report_admin_nonce_response[1] );
+	$area_report_from = current_time( 'Y-m-d' );
+	$area_report_csv_response = $http_request( '/wp-admin/admin-post.php', $admin_http, 'POST', array( 'action'=>'adc_export_area_report', '_wpnonce'=>$area_report_admin_nonce, 'from'=>$area_report_from, 'to'=>$area_report_from, 'branch_id'=>(int) $branch_b['id'], 'owner_id'=>0, 'source'=>'', 'commission_status'=>'', 'report_type'=>'campaigns' ), true );
+	$area_report_csv_lines = preg_split( '/\r?\n/', trim( substr( $area_report_csv_response[1], 3 ) ) );
+	$area_report_csv_rows = array_map( 'str_getcsv', $area_report_csv_lines );
+	$area_report_formula_rows = array_values( array_filter( $area_report_csv_rows, static fn( $row ) => isset( $row[0] ) && "'=1+1" === $row[0] ) );
+	adc_check( 200 === $area_report_csv_response[0] && str_starts_with( $area_report_csv_response[1], "\xEF\xBB\xBF" ) && 1 === count( $area_report_formula_rows ) && "' =2+2" === ( $area_report_formula_rows[0][1] ?? '' ), 'Authorized detailed CRM report export preserves its branch/date filters and neutralizes formulas after leading whitespace.' );
+} finally {
+	if ( false === $wpdb->update( Schema::table( 'leads' ), $area_report_lead_before, array( 'id'=>(int) $crm_formula_lead['id'] ), array( '%s','%s' ), array( '%d' ) ) ) { throw new RuntimeException( 'Detailed CRM report export fixture could not be restored.' ); }
+}
 $content_http_nonce = trim( $http_request( '/adc-test-nonce?action=adc_site_content', $admin_http )[1] );
 $content_http_before = get_option( SiteContent::OPTION );
 $content_http_form = array( 'action'=>'adc_site_content', 'tab'=>'transfer', 'operation'=>'import_preview', '_wpnonce'=>$content_http_nonce );

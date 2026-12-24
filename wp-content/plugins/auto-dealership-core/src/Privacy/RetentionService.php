@@ -11,7 +11,7 @@ defined( 'ABSPATH' ) || exit;
 final class RetentionService {
 	public const OPTION = 'adc_privacy_retention_days';
 
-	public static function run(): array {
+	public static function run() {
 		global $wpdb;
 		$days = absint( get_option( self::OPTION, 0 ) );
 		if ( $days < 30 || $days > 3650 || ! Schema::is_ready() ) {
@@ -19,6 +19,7 @@ final class RetentionService {
 		}
 		$cutoff = gmdate( 'Y-m-d H:i:s', time() - $days * DAY_IN_SECONDS );
 		$ids = $wpdb->get_col( $wpdb->prepare( 'SELECT id FROM ' . Schema::table( 'customers' ) . " WHERE merged_into_id IS NULL AND updated_at < %s AND (email <> '' OR mobile <> '' OR full_name NOT IN ('Retained customer','Erased customer')) ORDER BY id ASC LIMIT 100", $cutoff ) );
+		if ( $wpdb->last_error ) { return new \WP_Error( 'adc_retention_query_failed', __( 'Retention could not safely read eligible customer records.', 'auto-dealership-core' ), array( 'status'=>503 ) ); }
 		$processed = 0;
 		foreach ( $ids as $id ) {
 			if ( self::anonymize_if_due( (int) $id, $cutoff, $days ) ) { ++$processed; }

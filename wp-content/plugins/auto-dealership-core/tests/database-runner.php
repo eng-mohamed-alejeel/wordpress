@@ -148,6 +148,7 @@ if ( '--worker' === ( $argv[1] ?? '' ) ) {
 	if ( '1' === getenv( 'ADC_ONYX_ONLY' ) ) { require __DIR__ . '/onyx-scenarios.php'; exit; }
 	if ( '1' === getenv( 'ADC_CATALOG_ONLY' ) ) { require __DIR__ . '/onyx-scenarios.php'; require __DIR__ . '/catalog-publishing-scenarios.php'; require __DIR__ . '/onyx-names-suppliers-scenarios.php'; require __DIR__ . '/onyx-snapshot-scenarios.php'; require __DIR__ . '/inventory-workspace-scenarios.php'; require __DIR__ . '/offer-publishing-scenarios.php';
 	require __DIR__ . '/profit-margin-scenarios.php'; require __DIR__ . '/social-channels-scenarios.php'; exit; }
+	if ( '1' === getenv( 'ADC_INVENTORY_REFERENCE_FAILURES_ONLY' ) ) { require __DIR__ . '/inventory-reference-failures.php'; exit; }
 	if ( '1' === getenv( 'ADC_CURRENCY_ONLY' ) ) { require __DIR__ . '/currency-scenarios.php'; exit; }
 	if ( '1' === getenv( 'ADC_THEME_CUTOVER' ) ) { require __DIR__ . '/theme-cutover.php'; exit; }
 	if ( '1' === getenv( 'ADC_JOURNEY_ONLY' ) ) { require __DIR__ . '/account-journey-fixture.php'; exit; }

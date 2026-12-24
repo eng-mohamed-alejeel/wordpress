@@ -21,6 +21,7 @@ if ( '--worker' === ( $argv[1] ?? '' ) ) {
 	$result = activate_plugin( 'auto-dealership-core/auto-dealership-core.php' ); if ( is_wp_error( $result ) ) { throw new RuntimeException( $result->get_error_message() ); }
 	switch_theme( 'car-dealer' );
 	\AutoDealership\Leads\NewsletterService::boot();
+	$result = \AutoDealership\Core\CurrencySettings::set_base( 'SAR' ); if ( is_wp_error( $result ) ) { throw new RuntimeException( $result->get_error_message() ); }
 	$result = \AutoDealership\Core\ProductSetup::apply( array( 'profile'=>array( 'brand_ar'=>'معرض الاختبار', 'brand_en'=>'Example Motors', 'language'=>'ar', 'timezone'=>'Asia/Riyadh' ) ) );
 	if ( is_wp_error( $result ) ) { throw new RuntimeException( $result->get_error_message() ); }
 	$pages = \AutoDealership\Core\ProductSetup::create_pages(); if ( is_wp_error( $pages ) ) { throw new RuntimeException( $pages->get_error_message() ); }

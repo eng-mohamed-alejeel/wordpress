@@ -79,7 +79,13 @@ final class SettingsPage {
 		$deposit_type = sanitize_key( (string) get_option( 'adc_reservation_deposit_type', 'none' ) );
 		$required_documents = (array) get_option( 'adc_delivery_required_documents', array() );
 		$document_labels = array( 'invoice'=>'Invoice', 'customer_identity'=>'Customer identity', 'vehicle_registration'=>'Vehicle registration', 'insurance'=>'Insurance', 'handover_form'=>'Signed handover form', 'finance_clearance'=>'Finance clearance' );
-		$branches = BranchService::public_list();
+		global $wpdb;
+		$branches = array();
+		$branches_error = false;
+		if ( 'branches' === $section ) {
+			$branches = BranchService::public_list();
+			$branches_error = (bool) $wpdb->last_error;
+		}
 		$default_branch = absint( get_option( 'adc_default_branch_id', 0 ) );
 		$lead_assignment_mode = sanitize_key( (string) get_option( 'adc_lead_assignment_mode', 'manual' ) );
 		$lead_claim_timeout = min( 1440, max( 5, absint( get_option( 'adc_lead_claim_timeout_minutes', 30 ) ) ) );
@@ -99,8 +105,12 @@ final class SettingsPage {
 			<?php if ( isset( $_GET['error'] ) ) : ?><div class="notice notice-error"><p><?php esc_html_e( 'تعذر حفظ الإعدادات وتوثيقها؛ أُعيدت القيم السابقة.', 'auto-dealership-core' ); ?></p></div><?php endif; ?>
 			<?php if ( isset( $_GET['branch_created'] ) ) : ?><div class="notice notice-success"><p><?php esc_html_e( 'تم إنشاء الفرع.', 'auto-dealership-core' ); ?></p></div><?php endif; ?>
 			<?php if ( isset( $_GET['branch_error'] ) ) : ?><div class="notice notice-error"><p><?php esc_html_e( 'تعذر إنشاء الفرع. تحقق من صحة الرمز وعدم تكراره.', 'auto-dealership-core' ); ?></p></div><?php endif; ?>
+			<?php if ( $branches_error ) : ?><div class="notice notice-error inline" role="alert"><p><?php esc_html_e( 'تعذر تحميل بيانات الفروع؛ أُخفيت خيارات الفرع حتى تتوفر بيانات صحيحة. تبقى بقية الإعدادات متاحة.', 'auto-dealership-core' ); ?></p></div><?php endif; ?>
 			<nav class="nav-tab-wrapper" aria-label="<?php esc_attr_e( 'أقسام الإعدادات', 'auto-dealership-core' ); ?>"><?php foreach ( self::sections() as $key => $definition ) : ?><a class="nav-tab <?php echo $key === $section ? 'nav-tab-active' : ''; ?>" <?php if ( $key === $section ) { echo 'aria-current="page"'; } ?> href="<?php echo esc_url( add_query_arg( array( 'page' => 'adc-settings', 'section' => $key ), admin_url( 'admin.php' ) ) ); ?>"><?php echo esc_html__( $definition[0], 'auto-dealership-core' ); ?></a><?php endforeach; ?></nav>
 			<h2><?php echo esc_html__( self::sections()[$section][0], 'auto-dealership-core' ); ?></h2>
+			<?php if ( 'pricing' === $section ) : $saudi_invoice_profile = \AutoDealership\Sales\SaudiInvoiceProfile::current(); $saudi_invoice_labels = array( 'legal_name'=>__( 'الاسم النظامي للبائع', 'auto-dealership-core' ), 'vat_number'=>__( 'الرقم الضريبي السعودي', 'auto-dealership-core' ), 'address'=>__( 'عنوان البائع', 'auto-dealership-core' ), 'currency'=>__( 'العملة الأساسية SAR', 'auto-dealership-core' ) ); ?>
+			<div class="notice notice-info inline"><p><strong><?php esc_html_e( 'فحص اكتمال محلي لبيانات البائع', 'auto-dealership-core' ); ?></strong> — <?php esc_html_e( 'هذا الفحص شكلي فقط ولا يثبت الامتثال أو الجاهزية للإرسال إلى أي جهة.', 'auto-dealership-core' ); ?></p><ul><?php foreach ( $saudi_invoice_labels as $key=>$label ) : ?><li><?php echo esc_html( $label . ': ' . ( $saudi_invoice_profile['checks'][$key] ? __( 'مكتمل شكليًا', 'auto-dealership-core' ) : __( 'ناقص أو غير صالح', 'auto-dealership-core' ) ) ); ?></li><?php endforeach; ?></ul></div>
+			<?php endif; ?>
 			<?php if ( 'goals' === $section ) { self::render_sales_goals_page(); echo '</div>'; return; } ?>
 			<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
 				<input type="hidden" name="action" value="adc_save_settings"><input type="hidden" name="settings_section" value="<?php echo esc_attr( $section ); ?>"><input type="hidden" name="adc_money_unit" value="<?php echo esc_attr( \AutoDealership\Core\CurrencySettings::base_code() ); ?>">
@@ -120,7 +130,7 @@ final class SettingsPage {
 					<?php if ( in_array( 'sales_manager_discount_limit', $fields, true ) ) : ?>
 					<tr><th scope="row"><label for="adc_discount_limit"><?php printf( esc_html__( 'أعلى خصم لمدير المبيعات (%s)', 'auto-dealership-core' ), esc_html( \AutoDealership\Core\CurrencySettings::ui_unit() ) ); ?></label></th><td><input step="<?php echo esc_attr( \AutoDealership\Core\CurrencySettings::input_step() ); ?>" id="adc_discount_limit" name="sales_manager_discount_limit" type="number" min="0" value="<?php echo esc_attr( \AutoDealership\Pricing\Money::decimal( $discount ) ); ?>"><p class="description"><?php echo esc_html__( 'أي خصم أعلى من الحد يتطلب صلاحية المدير العام. صفر يحول كل طلب خصم للمدير العام.', 'auto-dealership-core' ); ?></p></td></tr>
 					<?php endif; ?>
-					<?php if ( in_array( 'default_branch_id', $fields, true ) ) : ?>
+					<?php if ( in_array( 'default_branch_id', $fields, true ) && ! $branches_error ) : ?>
 					<tr><th scope="row"><label for="adc_default_branch_id"><?php esc_html_e( 'الفرع الافتراضي للطلبات الواردة', 'auto-dealership-core' ); ?></label></th><td><select id="adc_default_branch_id" name="default_branch_id"><option value="0"><?php esc_html_e( 'بدون فرع — يتطلب إسنادًا يدويًا', 'auto-dealership-core' ); ?></option><?php foreach ( $branches as $branch ) : ?><option value="<?php echo absint( $branch['id'] ); ?>" <?php selected( $default_branch, (int) $branch['id'] ); ?>><?php echo esc_html( \AutoDealership\Content\StoredTranslations::text( 'branches', (int) $branch['id'], 'name', (string) $branch['name'] ) . ' — ' . \AutoDealership\Content\StoredTranslations::text( 'branches', (int) $branch['id'], 'city', (string) $branch['city'] ) ); ?></option><?php endforeach; ?></select></td></tr>
 					<?php endif; ?>
 					<?php if ( in_array( 'lead_assignment_mode', $fields, true ) ) : ?>
@@ -181,7 +191,9 @@ final class SettingsPage {
 				<?php submit_button( __( 'إنشاء الفرع', 'auto-dealership-core' ), 'secondary' ); ?>
 			</form>
 			<h2><?php esc_html_e( 'الفروع النشطة', 'auto-dealership-core' ); ?></h2>
-			<ul><?php foreach ( $branches as $branch ) : ?><li><?php echo esc_html( $branch['code'] . ' — ' . \AutoDealership\Content\StoredTranslations::text( 'branches', (int) $branch['id'], 'name', (string) $branch['name'] ) . ' (' . \AutoDealership\Content\StoredTranslations::text( 'branches', (int) $branch['id'], 'city', (string) $branch['city'] ) . ' )' ); ?></li><?php endforeach; ?></ul>
+			<?php if ( $branches_error ) : ?><p class="description"><?php esc_html_e( 'قائمة الفروع غير متاحة حاليًا؛ أعد المحاولة لعرضها.', 'auto-dealership-core' ); ?></p><?php else : ?>
+				<ul><?php foreach ( $branches as $branch ) : ?><li><?php echo esc_html( $branch['code'] . ' — ' . \AutoDealership\Content\StoredTranslations::text( 'branches', (int) $branch['id'], 'name', (string) $branch['name'] ) . ' (' . \AutoDealership\Content\StoredTranslations::text( 'branches', (int) $branch['id'], 'city', (string) $branch['city'] ) . ' )' ); ?></li><?php endforeach; ?></ul>
+			<?php endif; ?>
 			<?php endif; ?>
 		</div>
 		<?php
@@ -295,7 +307,12 @@ final class SettingsPage {
 			echo '<tr class="adc-user-editor-access-row"><td colspan="2"><div class="notice notice-info inline"><p>' . esc_html__( 'هذا حساب إداري عام ولا يحتاج إلى إسناد فرع؛ نطاقه يشمل جميع الفروع النشطة تلقائيًا.', 'auto-dealership-core' ) . '</p></div></td></tr>';
 			return;
 		}
+		global $wpdb;
 		$branches = BranchService::public_list();
+		if ( $wpdb->last_error ) {
+			echo '<tr class="adc-user-editor-access-row"><td colspan="2"><div class="notice notice-error inline" role="alert"><p>' . esc_html__( 'تعذر تحميل الفروع النشطة؛ لم يُعرض محرر نطاق الفروع، ولن يتغير الإسناد الحالي عند حفظ بقية بيانات الحساب.', 'auto-dealership-core' ) . '</p></div></td></tr>';
+			return;
+		}
 		$current = BranchScope::assigned_branch( (int) $user->ID );
 		$assigned = BranchScope::assigned_branches( (int) $user->ID );
 		$active_ids = array_map( 'absint', wp_list_pluck( $branches, 'id' ) );

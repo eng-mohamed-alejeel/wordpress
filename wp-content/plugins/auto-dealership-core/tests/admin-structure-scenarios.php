@@ -1,10 +1,17 @@
 <?php
 /** Real WordPress/database regression for consolidated administration. Uses parent synthetic fixtures. */
-use AutoDealership\Admin\{AdminStructure, Navigation, WorkspacePage, SiteContentPage, TransferPages, EditorialSetupPage};
+use AutoDealership\Admin\{AdminStructure, Navigation, WorkspacePage, SiteContentPage, TransferPages, EditorialSetupPage, SecurityPage};
 use AutoDealership\Core\{ProductSetup, SocialChannels};
+use AutoDealership\API\Routes;
+use AutoDealership\Security\PublicRequestGuard;
 
 if ( PHP_SAPI !== 'cli' || ! preg_match( '/\Aadc_verify_[a-f0-9]{16}\z/', DB_NAME ) ) { exit( 1 ); }
 wp_set_current_user( $admin );
+$security_finished = gmdate( 'Y-m-d H:i:s', time() - 75 ); update_option( 'adc_rate_limit_health', array( 'finished_at'=>$security_finished, 'deleted'=>3, 'error'=>'' ) );
+$_GET = array( 'page'=>'adc-public-security' ); ob_start(); SecurityPage::render(); $security_html = ob_get_clean();
+$security_policy_rows = substr_count( $security_html, 'data-policy-key=' );
+$check( $security_policy_rows === count( PublicRequestGuard::POLICIES ) + count( Routes::public_endpoints() ) && str_contains( $security_html, wp_timezone_string() ) && str_contains( $security_html, wp_date( 'Y-m-d H:i T', strtotime( $security_finished . ' UTC' ) ) ), 'Public security monitor covers every configured policy and anonymous route with site-local cleanup health' );
+$check( str_contains( $security_html, 'auth_network' ) && str_contains( $security_html, 'application_auth' ) && ! str_contains( $security_html, 'bucket_key' ) && ! str_contains( $security_html, 'synthetic-secret-fingerprint' ), 'Security monitor distinguishes authentication ceilings and does not expose bucket fingerprints' );
 $check( AdminStructure::destination( 'adc-platform-setup', 'policy' ) === array( 'page'=>'adc-settings', 'section'=>'reservations' ), 'Retired policy editor routes to its single owner' );
 $check( AdminStructure::destination( 'adc-platform-setup', 'appearance' ) === array( 'page'=>'adc-contact' ) && str_contains( ProductSetup::url( 'appearance' ), 'page=adc-contact' ), 'Contact links use their canonical editor' );
 $check( str_contains( ProductSetup::url( 'pages' ), 'page=adc-editorial-setup' ) && ! str_contains( ProductSetup::url(), 'options-general.php' ), 'Generated setup links never use retired pages or parent' );
@@ -28,7 +35,7 @@ $check( str_contains( $contact, 'name="settings[phone]"' ) && ! str_contains( $c
 $_GET = array( 'page'=>'adc-platform-setup' ); ob_start(); ProductSetup::render(); $identity = ob_get_clean();
 $check( str_contains( $identity, 'settings[brand_ar]' ) && ! str_contains( $identity, 'section=policy' ) && ! str_contains( $identity, 'section=appearance' ) && ! str_contains( $identity, 'section=pages' ), 'Identity tabs contain no parallel policy, contact or page editors' );
 $_GET = array( 'page'=>'adc-platform-setup', 'section'=>'readiness' ); ob_start(); ProductSetup::render(); $ready = ob_get_clean();
-$check( str_contains( $ready, 'adc-contact' ) && str_contains( $ready, 'settings_file' ) && ! str_contains( $ready, 'name="settings[phone]"' ), 'Unified readiness points to responsible screens without copying editors' );
+$check( str_contains( $ready, 'adc-contact' ) && str_contains( $ready, 'settings_file' ) && str_contains( $ready, 'adc-readiness-row' ) && str_contains( $ready, 'data-readiness-status="ready_for_test"' ) && str_contains( $ready, 'data-readiness-status="needs_approval"' ) && ! str_contains( $ready, 'name="settings[phone]"' ), 'Unified readiness explains non-equivalent statuses and points to responsible screens without copying editors' );
 $_GET = array( 'page'=>'adc-editorial-setup' ); ob_start(); EditorialSetupPage::render(); $pages = ob_get_clean();
 $check( str_contains( $pages, 'adc-setup-tools' ) && substr_count( $pages, 'value="adc_platform_setup"' ) === 1, 'One pages screen hosts distinct provisioning tools' );
 $_GET = array( 'page'=>'adc-transfers' ); ob_start(); TransferPages::render(); $transfers = ob_get_clean();
@@ -37,6 +44,7 @@ $_GET = array( 'page'=>'adc-transfers', 'section'=>'new' ); ob_start(); Transfer
 $check( str_contains( $creation, 'section=requests' ) && str_contains( $creation, 'section=new' ), 'Transfer creation keeps center tabs and current context' );
 
 // Shared storage remains compatible; save one section without replacing others.
+$check( ! is_wp_error( \AutoDealership\Core\CurrencySettings::set_base( 'SAR' ) ), 'Configure the isolated base currency before contact-only platform setup saves.' );
 $old_theme = get_option( 'car_dealer_theme_settings', array() );
 update_option( 'car_dealer_theme_settings', array_replace( $old_theme, array( 'facebook'=>'https://facebook.com/synthetic-owner' ) ) );
 $check( ! is_wp_error( ProductSetup::apply( array( 'appearance'=>array( 'phone'=>'+966500000001', 'email'=>'public@example.invalid' ) ) ) ) && get_option( 'car_dealer_theme_settings' )['facebook'] === 'https://facebook.com/synthetic-owner', 'Canonical contact save preserves social account settings' );

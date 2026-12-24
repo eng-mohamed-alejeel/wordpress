@@ -319,6 +319,11 @@ final class ProductSetup {
 						$template = (string)get_post_meta($existing->ID,'_wp_page_template',true);
 						if (str_contains(get_post($existing->ID)->post_content,'adc-about-page') && in_array($template,array('','default'),true) && isset(wp_get_theme()->get_page_templates()['page-about.php'])) { update_post_meta($existing->ID,'_wp_page_template','page-about.php'); }
 					}
+					$template = (string) get_post_meta( $existing->ID, '_wp_page_template', true );
+					$requested_template = (string) ( $page['template'] ?? '' );
+					if ( '' !== $requested_template && in_array( $template, array( '', 'default' ), true ) && isset( wp_get_theme()->get_page_templates()[ $requested_template ] ) ) {
+						update_post_meta( $existing->ID, '_wp_page_template', $requested_template );
+					}
 					if ( ! empty( $page['legal'] ) ) { $upgrade = self::upgrade_legal_page( $existing, $page ); if ( is_wp_error( $upgrade ) ) { return $upgrade; } }
 					if ( ! empty( $page['legal'] ) && 'draft' === $existing->post_status ) {
 						$published = wp_update_post( array( 'ID'=>$existing->ID, 'post_status'=>'publish' ), true );
@@ -329,6 +334,7 @@ final class ProductSetup {
 				$id = wp_insert_post( wp_slash( array( 'post_type'=>'page', 'post_name'=>$page['slug'], 'post_title'=>$page['title'], 'post_content'=>$page['content'], 'post_status'=>'publish', 'post_author'=>get_current_user_id(), 'comment_status'=>'closed' ) ), true );
 				if ( is_wp_error( $id ) ) { return $id; }
 				if ('about' === $page['slug'] && isset(wp_get_theme()->get_page_templates()['page-about.php'])) { update_post_meta($id,'_wp_page_template','page-about.php'); }
+				if ( ! empty( $page['template'] ) && isset( wp_get_theme()->get_page_templates()[ $page['template'] ] ) ) { update_post_meta( $id, '_wp_page_template', $page['template'] ); }
 				if ( ! empty( $page['legal'] ) && isset( wp_get_theme()->get_page_templates()['page-legal.php'] ) ) { update_post_meta( $id, '_wp_page_template', 'page-legal.php' ); }
 				foreach ( array( 'title', 'content' ) as $field ) { update_post_meta( $id, '_adc_' . $field . '_en', wp_slash( $page[$field . '_en'] ) ); update_post_meta( $id, '_adc_' . $field . '_en_source_hash', hash( 'sha256', $page[$field] ) ); }
 				$ids[$page['slug']] = $id;
@@ -395,6 +401,51 @@ final class ProductSetup {
 		);
 	}
 
+	/** Read-only explanations and responsible destinations for the platform checks. */
+	public static function readiness_rows(): array {
+		$checks = self::readiness();
+		$definitions = array(
+			array( 'label'=>self::t( 'العملة الأساسية للنظام', 'System base currency' ), 'reason'=>self::t( 'اضبط العملة الأساسية من إعدادات الهوية قبل تشغيل المعاملات المالية.', 'Configure the base currency in identity settings before financial transactions.' ), 'owner'=>self::t( 'إعداد هوية المنصة', 'Platform identity settings' ), 'url'=>self::url( 'identity' ) ),
+			array( 'label'=>self::t( 'هوية المنشأة', 'Business identity' ), 'reason'=>self::t( 'أدخل اسم المنشأة المعروض للزوار من إعدادات الهوية.', 'Enter the business name shown to visitors in identity settings.' ), 'owner'=>self::t( 'إعداد هوية المنصة', 'Platform identity settings' ), 'url'=>self::url( 'identity' ) ),
+			array( 'label'=>self::t( 'الثيم المتوافق وإصداره', 'Matching theme version' ), 'reason'=>self::t( 'فعّل الثيم المدعوم وإصداره المطابق لإصدار الإضافة.', 'Activate the supported theme with the version matching the plugin.' ), 'owner'=>self::t( 'إعدادات المظهر', 'Theme settings' ), 'url'=>admin_url( 'themes.php' ) ),
+			array( 'label'=>self::t( 'مخطط قاعدة البيانات', 'Database schema' ), 'reason'=>self::t( 'أكمل ترقية مخطط قاعدة البيانات ثم أعد الفحص.', 'Complete the database schema upgrade and run the check again.' ), 'owner'=>self::t( 'صحة الإدارة', 'Administration health' ), 'url'=>admin_url( 'admin.php?page=adc-diagnostics' ) ),
+			array( 'label'=>self::t( 'فرع تشغيلي نشط', 'Active operating branch' ), 'reason'=>self::t( 'أنشئ فرعًا تشغيليًا نشطًا أو أعد تفعيل الفرع المسؤول.', 'Create or activate an operating branch.' ), 'owner'=>self::t( 'الفروع والمواقع', 'Branches and locations' ), 'url'=>admin_url( 'admin.php?page=adc-branch-locations' ) ),
+			array( 'label'=>self::t( 'الأدوار التشغيلية الأساسية', 'Core operational roles' ), 'reason'=>self::t( 'راجع الأدوار الأساسية وصلاحياتها من شاشة الأدوار.', 'Review the core roles and their capabilities in the roles screen.' ), 'owner'=>self::t( 'الأدوار والصلاحيات', 'Roles and permissions' ), 'url'=>admin_url( 'admin.php?page=adc-roles' ) ),
+			array( 'label'=>self::t( 'إعداد توزيع الفرص', 'Lead assignment configuration' ), 'reason'=>self::t( 'اختر نمط توزيع صحيحًا وحدد إعداد الفرع الافتراضي عند الحاجة.', 'Choose a valid lead assignment mode and default branch when needed.' ), 'owner'=>self::t( 'إعدادات سياسات المنصة', 'Platform policy settings' ), 'url'=>admin_url( 'admin.php?page=adc-settings&section=crm' ) ),
+			array( 'label'=>self::t( 'جدولة المهام الحرجة', 'Critical scheduled jobs' ), 'reason'=>self::t( 'تحقق من تسجيل المهام المجدولة على الاستضافة المقصودة.', 'Verify that the required scheduled jobs are registered on the host.' ), 'owner'=>self::t( 'مراقبة المهام', 'Job monitoring' ), 'url'=>admin_url( 'admin.php?page=adc-outbox' ) ),
+			array( 'label'=>self::t( 'دعم استيراد المخزون الآمن', 'Transactional inventory storage' ), 'reason'=>self::t( 'أكمل جداول التخزين التشغيلي قبل الاعتماد على استيراد المخزون.', 'Complete transactional inventory tables before relying on inventory imports.' ), 'owner'=>self::t( 'مطابقة الكتالوج', 'Catalog reconciliation' ), 'url'=>admin_url( 'admin.php?page=adc-catalog-cutover' ) ),
+			array( 'label'=>self::t( 'اتصال HTTPS', 'HTTPS' ), 'reason'=>self::t( 'استخدم عنوان HTTPS للموقع قبل تشغيل روابط العملاء.', 'Use an HTTPS site address before enabling customer-facing links.' ), 'owner'=>self::t( 'إعدادات عنوان الموقع', 'Site address settings' ), 'url'=>admin_url( 'options-general.php' ) ),
+			array( 'label'=>self::t( 'عنوان عام آمن لروابط تأكيد البريد واستعادة الحساب', 'Public HTTPS address for verification and account recovery links' ), 'reason'=>self::t( 'اضبط عنوان الموقع العام القابل للوصول من أجهزة العملاء.', 'Configure the public site address reachable from customer devices.' ), 'owner'=>self::t( 'إعدادات عنوان الموقع', 'Site address settings' ), 'url'=>admin_url( 'options-general.php' ) ),
+			array( 'label'=>self::t( 'SMTP حقيقي مهيّأ', 'Real SMTP configured' ), 'reason'=>self::t( 'أكمل إعداد SMTP صالحًا أو فعّل ناقل الاختبار المحلي في بيئة التطوير.', 'Complete valid SMTP settings or use the local test transport in development.' ), 'owner'=>self::t( 'إعداد البريد', 'Email settings' ), 'url'=>self::url( 'mail' ) ),
+			array( 'label'=>self::t( 'الصفحات الأساسية', 'Essential pages' ), 'reason'=>self::t( 'أنشئ وانشر الصفحات الأساسية من شاشة إعداد صفحات الموقع.', 'Create and publish the essential pages from the site setup screen.' ), 'owner'=>self::t( 'إعداد صفحات الموقع', 'Site pages setup' ), 'url'=>self::url( 'pages' ) ),
+			array( 'label'=>self::t( 'الصفحات القانونية منشورة', 'Legal pages published' ), 'reason'=>self::t( 'راجع نصوص الصفحات القانونية وانشرها من شاشة السياسات.', 'Review and publish the legal pages from the policies screen.' ), 'owner'=>self::t( 'السياسات والصفحات', 'Policies and pages' ), 'url'=>self::url( 'policy' ) ),
+			array( 'label'=>self::t( 'تشغيل عامل البريد مرصود ولا توجد رسائل قديمة معلقة', 'Mail worker execution observed without old held messages' ), 'reason'=>self::t( 'شغّل العامل خارج المتصفح وعالج المهام الفاشلة أو المعلقة.', 'Run the worker outside the browser and resolve failed or held jobs.' ), 'owner'=>self::t( 'مراقبة المهام', 'Job monitoring' ), 'url'=>admin_url( 'admin.php?page=adc-outbox' ) ),
+			array( 'label'=>self::t( 'بيانات التواصل', 'Contact details' ), 'reason'=>self::t( 'أضف بريد التواصل العام من شاشة بيانات التواصل.', 'Add the public contact email in the contact details screen.' ), 'owner'=>self::t( 'بيانات التواصل', 'Contact details' ), 'url'=>admin_url( 'admin.php?page=adc-contact' ) ),
+			array( 'label'=>self::t( 'بيئة إنتاج', 'Production environment' ), 'reason'=>self::t( 'اضبط بيئة الاستضافة كإنتاج عند النشر الفعلي، ولا تعتبر بيئة التطوير جاهزة للإطلاق.', 'Set the hosting environment to production for a live deployment; development is not release-ready.' ), 'owner'=>self::t( 'صحة الإدارة', 'Administration health' ), 'url'=>admin_url( 'admin.php?page=adc-diagnostics' ) ),
+		);
+		foreach ( $definitions as &$row ) {
+			$row['ready'] = ! empty( $checks[ $row['label'] ] );
+			$row['status_key'] = $row['ready'] ? 'ready_for_test' : 'needs_action';
+			$row['status'] = $row['ready'] ? self::t( 'جاهز للاختبار', 'Ready for testing' ) : self::t( 'يحتاج إعدادًا أو معالجة', 'Setup or remediation needed' );
+			$row['detail'] = $row['ready'] ? self::t( 'يمر الفحص الحالي؛ راجع الجهة المسؤولة إذا تغيرت البيئة.', 'The current check passes; revisit the responsible screen if the environment changes.' ) : $row['reason'];
+			unset( $row['reason'] );
+		}
+		unset( $row );
+		$approved = \AutoDealership\Operations\ReleaseEvidence::approved( home_url(), ADC_VERSION );
+		$approved_count = count( array_intersect( array_keys( $approved ), \AutoDealership\Operations\ReleaseEvidence::GATES ) );
+		$approval_complete = count( \AutoDealership\Operations\ReleaseEvidence::GATES ) === $approved_count;
+		$definitions[] = array(
+			'label' => self::t( 'اعتماد أدلة الإصدار لهذه البيئة', 'Release evidence approval for this environment' ),
+			'ready' => $approval_complete,
+			'status_key' => $approval_complete ? 'operationally_accepted' : 'needs_approval',
+			'status' => $approval_complete ? self::t( 'مقبول تشغيليًا', 'Operationally accepted' ) : self::t( 'يحتاج اعتمادًا', 'Approval required' ),
+			'detail' => sprintf( self::t( 'الأدلة السارية والمعتمدة لهذا الإصدار: %1$d من %2$d. الفحوص الآلية لا تنوب عن الاعتماد.', 'Current approved evidence for this release: %1$d of %2$d. Automated checks do not replace approval.' ), $approved_count, count( \AutoDealership\Operations\ReleaseEvidence::GATES ) ),
+			'owner' => self::t( 'أدلة الإطلاق', 'Release evidence' ),
+			'url' => admin_url( 'admin.php?page=adc-release-evidence' ),
+		);
+		return $definitions;
+	}
+
 	private static function active_branch_ready(): bool {
 		if ( ! Schema::is_ready() ) { return false; }
 		global $wpdb;
@@ -440,7 +491,7 @@ final class ProductSetup {
 			if ( empty( $blueprint['legal'] ) ) { continue; }
 			$page = get_page_by_path( $blueprint['slug'], OBJECT, 'page' );
 			echo '<tr><td>' . esc_html( self::t( $blueprint['title'], $blueprint['title_en'] ) ) . '</td><td>' . esc_html( $page ? ( get_post_status_object( $page->post_status )->label ?? $page->post_status ) : self::t( 'غير موجودة', 'Missing' ) ) . '</td><td>';
-			if ( $page && current_user_can( 'edit_post', $page->ID ) ) { echo '<a class="button" href="' . esc_url( get_edit_post_link( $page->ID, 'raw' ) ) . '">' . esc_html( self::t( 'تعديل الصفحة', 'Edit page' ) ) . '</a> '; }
+			if ( $page && current_user_can( 'manage_options' ) ) { echo '<a class="button" href="' . esc_url( admin_url( 'post.php?post=' . (int) $page->ID . '&action=edit' ) ) . '">' . esc_html( self::t( 'تعديل الصفحة', 'Edit page' ) ) . '</a> '; }
 			if ( $page && 'publish' === $page->post_status ) { echo '<a class="button" href="' . esc_url( get_permalink( $page ) ) . '" target="_blank" rel="noopener">' . esc_html( self::t( 'عرض الصفحة', 'View page' ) ) . '</a>'; }
 			echo '</td></tr>';
 		}
@@ -575,7 +626,7 @@ final class ProductSetup {
 		$section = sanitize_key( $_GET['section'] ?? 'identity' ); if ( ! in_array( $section, self::SECTIONS, true ) ) { $section = 'identity'; }
 		$contact = 'adc-contact' === ( $_GET['page'] ?? '' );
 		if ( $contact ) { $section = 'appearance'; }
-		$labels = array( 'identity'=>self::t( 'الهوية واللغة', 'Identity and language' ), 'mail'=>self::t( 'البريد', 'Email' ), 'readiness'=>self::t( 'الجاهزية ونقل الإعدادات', 'Readiness and settings transfer' ) );
+		$labels = array( 'identity'=>self::t( 'الهوية واللغة', 'Identity and language' ), 'mail'=>self::t( 'البريد', 'Email' ), 'policy'=>self::t( 'السياسات والصفحات', 'Policies and pages' ), 'readiness'=>self::t( 'الجاهزية ونقل الإعدادات', 'Readiness and settings transfer' ) );
 		echo '<div class="wrap" dir="' . ( 'en' === Localization::language() ? 'ltr' : 'rtl' ) . '"><h1>' . esc_html( ( $contact ? self::t( 'بيانات التواصل العامة', 'Public contact details' ) : self::t( 'إعداد المنصة', 'Platform setup' ) ) ) . '</h1><p>' . esc_html( $contact ? self::t( 'بيانات التواصل المعروضة للزوار وصفحات الموقع. تُدار حسابات الشبكات وواتساب من قسم حسابات التواصل الاجتماعي، وبيانات البائع التجارية من إعدادات التسعير.', 'Public contact details used on site pages. Manage social accounts and WhatsApp in Social accounts, and commercial seller details in pricing settings.' ) : self::t( 'هوية المنشأة وإرسال البريد وجاهزية التشغيل. لكل مجموعة إعداداتها المستقلة، وتبقى البيانات الحالية محفوظة.', 'Business identity, email delivery and operational readiness. Each group has its own settings; existing data is preserved.' ) ) . '</p>';
 		$error = get_transient( 'adc_setup_error_' . get_current_user_id() ); if ( $error ) { delete_transient( 'adc_setup_error_' . get_current_user_id() ); echo '<div class="notice notice-error"><p>' . esc_html( $error ) . '</p></div>'; }
 		if ( get_transient( 'adc_setup_success_' . get_current_user_id() ) ) { delete_transient( 'adc_setup_success_' . get_current_user_id() ); echo '<div class="notice notice-success is-dismissible"><p>' . esc_html( self::t( 'تم تنفيذ الإجراء بنجاح.', 'Action completed successfully.' ) ) . '</p></div>'; }
@@ -583,7 +634,9 @@ final class ProductSetup {
 			echo '<div id="adc-verification-origin-notice" class="notice notice-warning inline"><p>' . esc_html( self::t( 'روابط تأكيد البريد واستعادة كلمة المرور تستخدم عنوان الموقع الحالي. العنوان المحلي لا يعمل من أجهزة العملاء؛ اضبط عنوان الموقع العام مع HTTPS عند النشر.', 'Verification and password reset links use the current site address. A local address is inaccessible from customer devices; configure the public HTTPS site address when deploying.' ) ) . ' <a href="' . esc_url( admin_url( 'options-general.php' ) ) . '">' . esc_html( self::t( 'إعدادات عنوان الموقع', 'Site address settings' ) ) . '</a></p></div>';
 		}
 		if ( ! $contact ) { echo '<nav class="nav-tab-wrapper" aria-label="' . esc_attr( self::t( 'خطوات الإعداد', 'Setup steps' ) ) . '">'; foreach ( $labels as $key=>$label ) { echo '<a class="nav-tab' . ( $key === $section ? ' nav-tab-active' : '' ) . '" href="' . esc_url( self::url( $key ) ) . '">' . esc_html( $label ) . '</a>'; } echo '</nav>'; }
-		if ( in_array( $section, array( 'identity', 'appearance', 'mail' ), true ) ) {
+		if ( 'policy' === $section ) {
+			self::render_legal_pages();
+		} elseif ( in_array( $section, array( 'identity', 'appearance', 'mail' ), true ) ) {
 			self::form( $section ); echo '<table class="form-table" role="presentation">';
 			if ( 'identity' === $section ) {
 				self::field( 'currency_code', self::t( 'العملة الأساسية للنظام', 'System base currency' ), CurrencySettings::base_code(), 'text', CurrencySettings::choices(), CurrencySettings::is_configured() );
@@ -610,7 +663,11 @@ final class ProductSetup {
 			if ( 'identity' === $section ) { self::identity_review(); }
 			if ( 'mail' === $section ) { self::mail_status(); echo '<p>' . esc_html( self::t( 'الأوضاع: smtp / disabled / mailpit محليًا فقط. ترك كلمة المرور فارغة يحافظ عليها. بعد الحفظ تُعتمد إعدادات هذه الشاشة، وكلمة المرور محفوظة مشفرة ولا تدخل ملف التصدير. لبريد Gmail استخدم 587 مع STARTTLS وكلمة مرور تطبيق. تغيير مفاتيح ووردبريس يتطلب إعادة إدخال كلمة مرور SMTP.', 'Modes: smtp / disabled / mailpit (local only). Leave password blank to keep it. After saving, this screen controls mail settings. The password is encrypted and excluded from exports. For Gmail use 587 with STARTTLS and an app password. Changing WordPress salts requires re-entering SMTP credentials.' ) ) . '</p>'; self::form( 'mail', 'mail_test' ); echo '<p><label>'.esc_html(self::t('نوع الاختبار','Test type')).' <select name="test_kind"><option value="smtp">SMTP</option><option value="newsletter">'.esc_html(self::t('تصميم النشرة إلى بريد واحد','Newsletter layout to one address')).'</option></select></label></p>'; echo '<p><label>'.esc_html(self::t('لغة رسالة الاختبار','Test message language')).' <select name="test_language"><option value="ar" '.selected(Localization::language(),'ar',false).'>العربية</option><option value="en" '.selected(Localization::language(),'en',false).'>English</option></select></label></p>'; echo '<label>' . esc_html( self::t( 'عنوان رسالة الاختبار', 'Test recipient' ) ) . ' <input type="email" name="test_email" required></label>'; submit_button( self::t( 'إرسال اختبار الآن', 'Send test now' ), 'secondary' ); echo '</form>'; }
 		} else {
-			echo '<table class="widefat striped"><tbody>'; foreach ( self::readiness() as $label=>$ok ) { echo '<tr><th>' . esc_html( $label ) . '</th><td>' . esc_html( $ok ? self::t( 'مكتمل', 'Ready' ) : self::t( 'يحتاج مراجعة', 'Needs review' ) ) . '</td></tr>'; } echo '</tbody></table><p>' . esc_html( self::t( 'الجاهزية الآلية لا تثبت تسليم البريد أو تشغيل جدولة الخادم أو نجاح استعادة النسخ الاحتياطية؛ يجب اختبارها على الاستضافة.', 'Automatic checks do not prove email delivery, server scheduling or backup restoration; verify these on the host.' ) ) . '</p>';
+			echo '<p class="description">' . esc_html( self::t( 'لكل فحص سبب واضح ووجهة مسؤولة. هذه الشاشة للقراءة ولا تغيّر الإعدادات تلقائيًا.', 'Each check includes a reason and responsible destination. This screen is read-only and never changes settings automatically.' ) ) . '</p><table class="widefat striped adc-readiness-table"><thead><tr><th>' . esc_html( self::t( 'الفحص', 'Check' ) ) . '</th><th>' . esc_html( self::t( 'الحالة', 'Status' ) ) . '</th><th>' . esc_html( self::t( 'السبب أو الخطوة التالية', 'Reason or next step' ) ) . '</th><th>' . esc_html( self::t( 'الجهة المسؤولة', 'Responsible destination' ) ) . '</th></tr></thead><tbody>';
+			foreach ( self::readiness_rows() as $row ) {
+				echo '<tr class="adc-readiness-row ' . esc_attr( $row['ready'] ? 'is-ready' : 'is-blocked' ) . '" data-readiness-status="' . esc_attr( $row['status_key'] ) . '"><th>' . esc_html( $row['label'] ) . '</th><td><strong>' . esc_html( $row['status'] ) . '</strong></td><td>' . esc_html( $row['detail'] ) . '</td><td><a href="' . esc_url( $row['url'] ) . '">' . esc_html( $row['owner'] ) . '</a></td></tr>';
+			}
+			echo '</tbody></table><p>' . esc_html( self::t( 'الجاهزية الآلية لا تثبت تسليم البريد أو تشغيل جدولة الخادم أو نجاح استعادة النسخ الاحتياطية؛ يجب اختبارها على الاستضافة.', 'Automatic checks do not prove email delivery, server scheduling or backup restoration; verify these on the host.' ) ) . '</p>';
             echo '<h2>' . esc_html( self::t( 'جاهزية محتوى الموقع', 'Site content readiness' ) ) . '</h2><table class="widefat striped"><thead><tr><th>' . esc_html( self::t( 'الفحص', 'Check' ) ) . '</th><th>' . esc_html( self::t( 'الحالة', 'Status' ) ) . '</th><th>' . esc_html( self::t( 'المتابعة', 'Follow up' ) ) . '</th></tr></thead><tbody>';
             foreach ( \AutoDealership\Admin\SiteContentPage::readiness() as $row ) {
                 echo '<tr><th>' . esc_html( $row['name'] ) . '</th><td>' . esc_html( $row['status'] ) . '<p class="description">' . esc_html( $row['detail'] ) . '</p></td><td><a href="' . esc_url( $row['url'] ) . '">' . esc_html( self::t( 'فتح الشاشة المختصة', 'Open responsible screen' ) ) . '</a></td></tr>';

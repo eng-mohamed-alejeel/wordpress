@@ -5,7 +5,7 @@ defined( 'ABSPATH' ) || exit;
 
 /** Installs versioned operational tables using WordPress dbDelta. */
 final class Schema {
-	public const VERSION = '1.54.0';
+	public const VERSION = '1.55.0';
 
 	public static function table( string $name ): string {
 		global $wpdb;
@@ -17,6 +17,25 @@ final class Schema {
 		global $wpdb;
 		$collate = $wpdb->get_charset_collate();
 		$tables  = array(
+			"CREATE TABLE " . self::table( 'saudi_invoice_drafts' ) . " (
+				id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+				sale_id bigint(20) unsigned NOT NULL,
+				branch_id bigint(20) unsigned NOT NULL,
+				document_type varchar(24) NOT NULL,
+				invoice_uuid char(36) NOT NULL,
+				status varchar(24) NOT NULL DEFAULT 'draft',
+				data_status varchar(24) NOT NULL DEFAULT 'incomplete',
+				snapshot_json longtext NOT NULL,
+				snapshot_hash char(64) NOT NULL,
+				created_by bigint(20) unsigned NOT NULL,
+				created_at datetime NOT NULL,
+				updated_at datetime NOT NULL,
+				PRIMARY KEY  (id),
+				UNIQUE KEY sale_id (sale_id),
+				UNIQUE KEY invoice_uuid (invoice_uuid),
+				KEY branch_status (branch_id,status,id),
+				KEY created_at (created_at)
+			) $collate ENGINE=InnoDB",
 			"CREATE TABLE " . self::table('onyx_documents') . " (
 				id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
 				sale_id bigint(20) unsigned NOT NULL,

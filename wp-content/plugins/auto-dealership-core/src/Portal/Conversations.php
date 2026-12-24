@@ -25,7 +25,11 @@ final class Conversations {
 			}
 			$user=(int)$original['user_id'];if(!$user){return PortalAccess::error('adc_portal_forbidden',404);}
 			$branch=(int)($lead['branch_id']??0);$car=(int)$original['car_id'];$subject=PortalAccess::t('booking'===$kind?'تجربة قيادة':'طلب واستفسار','booking'===$kind?'Test drive':'Enquiry').' #'.$source;
-		}elseif(!PortalAccess::verified()||!in_array($branch,array_column(PortalAccess::branches(),'id'))||''===trim($subject)||mb_strlen($subject)>190){return PortalAccess::error('adc_portal_input');}
+		}elseif('general'===$kind){
+			if(!PortalAccess::verified()){return PortalAccess::error('adc_portal_input');}
+			$branches=PortalAccess::branches_result();if(is_wp_error($branches)){return $branches;}
+			if(!in_array($branch,array_column($branches,'id'))||''===trim($subject)||mb_strlen($subject)>190){return PortalAccess::error('adc_portal_input');}
+		}
 		if('general'===$kind){$rate=\AutoDealership\Security\PublicRequestGuard::consume('portal_context');if(is_wp_error($rate)){return $rate;}}
 		$key=hash('sha256',($source?$kind.':'.$source:'general:'.$user.':'.$branch.':'.sanitize_text_field($subject)));
 		if(!Transaction::begin()){return PortalAccess::error();}

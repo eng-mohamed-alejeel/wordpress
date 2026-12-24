@@ -124,6 +124,7 @@ final class WorkspacePage {
 				<?php if ( $logo ) : ?><div class="adc-workspace-brand"><?php echo $logo; // WordPress attachment markup or escaped site icon. ?></div><?php endif; ?>
 			</div>
 
+			<?php if ( ! empty( $context['branch_data_error'] ) ) : ?><div class="notice notice-error inline" role="alert"><p><?php esc_html_e( 'تعذر تحميل بيانات الفروع؛ نطاق الفرع المعروض غير مكتمل، لكن حالة الحساب وصلاحياته تبقى كما هي.', 'auto-dealership-core' ); ?></p></div><?php endif; ?>
 			<?php \AutoDealership\Portal\StaffPresence::control('workspace'); ?>
 			<?php if ( ! $area_allowed ) : self::render_access_context( $context, $groups ); endif; ?>
 			<?php if ( ! $area_allowed ) : self::render_workspace_tools( $groups ); endif; ?>
@@ -397,6 +398,7 @@ final class WorkspacePage {
 	}
 
 	private static function context( \WP_User $user ): array {
+		global $wpdb;
 		$role_names = array();
 		foreach ( (array) $user->roles as $role ) {
 			if ( is_string( $role ) ) { $role_names[] = translate_user_role( wp_roles()->role_names[ $role ] ?? ucwords( str_replace( '_', ' ', $role ) ) ); }
@@ -406,21 +408,28 @@ final class WorkspacePage {
 		$assigned = array_map( 'absint', (array) \AutoDealership\Security\BranchScope::assigned_branches( $user->ID ) );
 		$primary_id = \AutoDealership\Security\BranchScope::assigned_branch( $user->ID );
 		$branch_names = array();
-		foreach ( \AutoDealership\Branches\BranchService::public_list() as $branch ) { $branch_names[ (int) $branch['id'] ] = (string) $branch['name']; }
-		$label_for = static function ( int $branch_id ) use ( $branch_names ): string { return $branch_names[ $branch_id ] ?? sprintf( \AutoDealership\Core\ProductSetup::t( 'فرع غير نشط #%d', 'Inactive branch #%d' ), $branch_id ); };
-		$active_assigned = array_values( array_filter( $assigned, static fn( int $branch_id ): bool => \AutoDealership\Security\BranchScope::is_active( $branch_id ) ) );
-		$scope = $global ? \AutoDealership\Core\ProductSetup::t( 'كل الفروع', 'All branches' ) : ( $active_assigned ? implode( ', ', array_map( $label_for, $active_assigned ) ) : \AutoDealership\Core\ProductSetup::t( 'لا يوجد فرع نشط', 'No active branch' ) );
-		$primary = $global ? \AutoDealership\Core\ProductSetup::t( 'كل الفروع', 'All branches' ) : ( $primary_id ? $label_for( $primary_id ) : \AutoDealership\Core\ProductSetup::t( 'غير معين', 'Not assigned' ) );
+		$branches = \AutoDealership\Branches\BranchService::public_list();
+		$branch_data_error = (bool) $wpdb->last_error;
+		foreach ( $branches as $branch ) { $branch_names[ (int) $branch['id'] ] = (string) $branch['name']; }
+		$unavailable = \AutoDealership\Core\ProductSetup::t( 'بيانات الفروع غير متاحة', 'Branch data unavailable' );
+		$label_for = static function ( int $branch_id ) use ( $branch_names, $branch_data_error, $unavailable ): string {
+			if ( $branch_data_error ) { return $unavailable; }
+			return $branch_names[ $branch_id ] ?? sprintf( \AutoDealership\Core\ProductSetup::t( 'فرع غير نشط #%d', 'Inactive branch #%d' ), $branch_id );
+		};
+		$active_assigned = $branch_data_error ? array() : array_values( array_filter( $assigned, static fn( int $branch_id ): bool => \AutoDealership\Security\BranchScope::is_active( $branch_id ) ) );
+		$scope = $global ? \AutoDealership\Core\ProductSetup::t( 'كل الفروع', 'All branches' ) : ( $branch_data_error ? $unavailable : ( $active_assigned ? implode( ', ', array_map( $label_for, $active_assigned ) ) : \AutoDealership\Core\ProductSetup::t( 'لا يوجد فرع نشط', 'No active branch' ) ) );
+		$primary = $global ? \AutoDealership\Core\ProductSetup::t( 'كل الفروع', 'All branches' ) : ( $branch_data_error ? $unavailable : ( $primary_id ? $label_for( $primary_id ) : \AutoDealership\Core\ProductSetup::t( 'غير معين', 'Not assigned' ) ) );
 		$additional_ids = array_values( array_diff( $assigned, array( $primary_id ) ) );
-		$additional = $global ? \AutoDealership\Core\ProductSetup::t( 'غير مطبق — وصول شامل', 'Not applicable — global access' ) : ( $additional_ids ? implode( ', ', array_map( $label_for, $additional_ids ) ) : \AutoDealership\Core\ProductSetup::t( 'لا توجد فروع إضافية', 'No additional branches' ) );
+		$additional = $global ? \AutoDealership\Core\ProductSetup::t( 'غير مطبق — وصول شامل', 'Not applicable — global access' ) : ( $branch_data_error ? $unavailable : ( $additional_ids ? implode( ', ', array_map( $label_for, $additional_ids ) ) : \AutoDealership\Core\ProductSetup::t( 'لا توجد فروع إضافية', 'No additional branches' ) ) );
 		if ( $global ) { $ownership = \AutoDealership\Core\ProductSetup::t( 'كل السجلات التي تسمح بها سياسة الوحدة', 'All records allowed by the module policy' ); }
+		elseif ( $branch_data_error ) { $ownership = \AutoDealership\Core\ProductSetup::t( 'تعذر التحقق من نطاق الفروع؛ تعتمد الصلاحيات الفعلية على سياسة كل وحدة.', 'Branch scope could not be verified; effective access still follows each module policy.' ); }
 		elseif ( current_user_can( 'adc_view_branch_leads' ) || current_user_can( 'adc_manage_branch_leads' ) ) { $ownership = \AutoDealership\Core\ProductSetup::t( 'سجلات الفروع النشطة المعينة حسب الوحدة', 'Records in assigned active branches, subject to the module policy' ); }
 		elseif ( current_user_can( 'adc_view_own_leads' ) || current_user_can( 'adc_manage_own_leads' ) ) { $ownership = \AutoDealership\Core\ProductSetup::t( 'سجلاتك داخل الفروع النشطة المعينة', 'Your records inside assigned active branches' ); }
 		elseif ( $active_assigned ) { $ownership = \AutoDealership\Core\ProductSetup::t( 'سجلات الوحدة ضمن الفروع النشطة المعينة', 'Module records within assigned active branches' ); }
 		else { $ownership = \AutoDealership\Core\ProductSetup::t( 'لا توجد سجلات حتى تعيين فرع نشط', 'No records until an active branch is assigned' ); }
 		$suspended = \AutoDealership\Security\AccessPolicy::suspended( $user->ID );
-		$status = array( 'key' => $suspended ? 'warning' : 'active', 'label' => $suspended ? \AutoDealership\Core\ProductSetup::t( 'موقوف', 'Suspended' ) : \AutoDealership\Core\ProductSetup::t( 'نشط', 'Active' ), 'detail' => $suspended ? \AutoDealership\Core\ProductSetup::t( 'تم تعطيل الوصول حتى يراجع المسؤول الحساب.', 'Access is disabled until an administrator reviews the account.' ) : ( $active_assigned || $global ? \AutoDealership\Core\ProductSetup::t( 'الوصول متاح وفق الدور والنطاق النشط.', 'Access is available according to the role and active scope.' ) : \AutoDealership\Core\ProductSetup::t( 'الحساب نشط لكن لا يوجد نطاق فرعي نشط حاليًا.', 'The account is active but has no active branch scope currently.' ) ) );
-		return array( 'role' => $role, 'scope' => $scope, 'primary_branch' => $primary, 'additional_branches' => $additional, 'ownership' => $ownership, 'status' => $status );
+		$status = array( 'key' => $suspended ? 'warning' : 'active', 'label' => $suspended ? \AutoDealership\Core\ProductSetup::t( 'موقوف', 'Suspended' ) : \AutoDealership\Core\ProductSetup::t( 'نشط', 'Active' ), 'detail' => $suspended ? \AutoDealership\Core\ProductSetup::t( 'تم تعطيل الوصول حتى يراجع المسؤول الحساب.', 'Access is disabled until an administrator reviews the account.' ) : ( $branch_data_error ? \AutoDealership\Core\ProductSetup::t( 'الحساب نشط، لكن تعذر التحقق من نطاق الفروع.', 'The account is active, but branch scope could not be verified.' ) : ( $active_assigned || $global ? \AutoDealership\Core\ProductSetup::t( 'الوصول متاح وفق الدور والنطاق النشط.', 'Access is available according to the role and active scope.' ) : \AutoDealership\Core\ProductSetup::t( 'الحساب نشط لكن لا يوجد نطاق فرعي نشط حاليًا.', 'The account is active but has no active branch scope currently.' ) ) ) );
+		return array( 'role' => $role, 'scope' => $scope, 'primary_branch' => $primary, 'additional_branches' => $additional, 'ownership' => $ownership, 'status' => $status, 'branch_data_error' => $branch_data_error );
 	}
 
 	private static function area_meta( string $id ): array {

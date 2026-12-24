@@ -81,7 +81,7 @@ final class Routes {
 			array( 'adc_requires_currency'=>true, 'methods'=>'PATCH', 'permission_callback'=>static fn()=>current_user_can( 'adc_manage_vehicle_costs' ), 'callback'=>static fn( \WP_REST_Request $r )=>rest_ensure_response( VehicleAcquisitionService::update( absint( $r['id'] ), (array) $r['acquisition'], (string) $r['reason'] ) ), 'args'=>array( 'id'=>array( 'type'=>'integer','minimum'=>1,'required'=>true ), 'acquisition'=>array( 'type'=>'object','required'=>true ), 'reason'=>array( 'type'=>'string','minLength'=>1,'maxLength'=>2000,'required'=>true ) ) ),
 		) );
 		self::route( '/suppliers', array(
-			array( 'methods'=>'GET', 'permission_callback'=>static fn()=>current_user_can( 'adc_view_suppliers' ) || current_user_can( 'adc_manage_suppliers' ), 'callback'=>static fn( \WP_REST_Request $r )=>rest_ensure_response( SupplierService::all( (bool) $r['active_only'] ) ), 'args'=>array( 'active_only'=>array( 'type'=>'boolean','default'=>false ) ) ),
+			array( 'methods'=>'GET', 'permission_callback'=>static fn()=>current_user_can( 'adc_view_suppliers' ) || current_user_can( 'adc_manage_suppliers' ), 'callback'=>array( self::class, 'list_suppliers' ), 'args'=>array( 'active_only'=>array( 'type'=>'boolean','default'=>false ) ) ),
 			array( 'methods'=>'POST', 'permission_callback'=>static fn()=>current_user_can( 'adc_manage_suppliers' ), 'callback'=>static fn( \WP_REST_Request $r )=>rest_ensure_response( SupplierService::create( $r->get_params() ) ) ),
 		) );
 		self::route( '/sales/(?P<id>\d+)/payments', array(
@@ -102,7 +102,7 @@ final class Routes {
 		self::route( '/cancellations/(?P<id>\d+)/refunds', array( 'methods'=>'POST','permission_callback'=>static fn()=>current_user_can('adc_record_refunds'),'callback'=>static fn(\WP_REST_Request $r)=>rest_ensure_response(RefundService::request_cancellation(absint($r['id']),absint($r['amount']),(string)$r['method'],(string)$r['reference'])),'args'=>array('id'=>array('type'=>'integer','minimum'=>1,'required'=>true),'amount'=>array('type'=>'integer','minimum'=>1,'required'=>true),'method'=>array('type'=>'string','enum'=>array('cash_refund','bank_transfer','finance_reversal'),'required'=>true),'reference'=>array('type'=>'string','minLength'=>1,'maxLength'=>100,'required'=>true)) ) );
 		self::route( '/reservations/(?P<id>\d+)/refunds', array( 'methods'=>'POST','permission_callback'=>static fn()=>current_user_can('adc_record_refunds'),'callback'=>static fn(\WP_REST_Request $r)=>rest_ensure_response(RefundService::request_reservation(absint($r['id']),absint($r['amount']),(string)$r['method'],(string)$r['reference'])),'args'=>array('id'=>array('type'=>'integer','minimum'=>1,'required'=>true),'amount'=>array('type'=>'integer','minimum'=>1,'required'=>true),'method'=>array('type'=>'string','enum'=>array('cash_refund','bank_transfer','finance_reversal'),'required'=>true),'reference'=>array('type'=>'string','minLength'=>1,'maxLength'=>100,'required'=>true)) ) );
 		self::route( '/branches', array(
-			array( 'methods' => 'GET', 'callback' => static fn() => rest_ensure_response( BranchService::public_list() ), 'permission_callback' => static fn() => PublicRequestGuard::permission( 'public_read' ) ),
+			array( 'methods' => 'GET', 'callback' => array( self::class, 'public_branches' ), 'permission_callback' => static fn() => PublicRequestGuard::permission( 'public_read' ) ),
 			array( 'methods' => 'POST', 'callback' => array( self::class, 'create_branch' ), 'permission_callback' => static fn() => current_user_can( 'manage_options' ), 'args' => array( 'code' => array( 'required' => true, 'type' => 'string' ), 'name' => array( 'required' => true, 'type' => 'string' ), 'city' => array( 'type' => 'string' ), 'address' => array( 'type' => 'string' ) ) ),
 		) );
 		self::route( '/vehicles', array(
@@ -335,6 +335,24 @@ final class Routes {
 			'search' => array( 'type' => 'string', 'maxLength' => 120 ),
 			'sort' => array( 'type' => 'string', 'enum' => array( 'newest', 'price_asc', 'price_desc', 'year_desc', 'mileage_asc' ) ),
 		);
+	}
+
+	public static function public_branches() {
+		global $wpdb;
+		$branches = BranchService::public_list();
+		if ( $wpdb->last_error ) {
+			return new \WP_Error( 'adc_branch_read_failed', __( 'تعذر تحميل الفروع الآن.', 'auto-dealership-core' ), array( 'status' => 503 ) );
+		}
+		return rest_ensure_response( $branches );
+	}
+
+	public static function list_suppliers( \WP_REST_Request $request ) {
+		global $wpdb;
+		$suppliers = SupplierService::all( (bool) $request['active_only'] );
+		if ( $wpdb->last_error ) {
+			return new \WP_Error( 'adc_supplier_read_failed', __( 'تعذر تحميل الموردين الآن.', 'auto-dealership-core' ), array( 'status' => 503 ) );
+		}
+		return rest_ensure_response( $suppliers );
 	}
 
 	public static function create_branch( \WP_REST_Request $request ) {

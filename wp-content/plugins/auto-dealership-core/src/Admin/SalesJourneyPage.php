@@ -13,6 +13,8 @@ defined( 'ABSPATH' ) || exit;
 
 /** Staff entry points reuse transactional services; reads apply branch and ownership scope. */
 final class SalesJourneyPage {
+	private const CHOICE_PAGE_SIZE = 50;
+
 	public static function boot(): void {
 		add_action( 'admin_menu', static function (): void {
 			if ( QuoteHistory::can_read() ) {
@@ -24,6 +26,18 @@ final class SalesJourneyPage {
 
 	private static function text( string $ar, string $en ): string {
 		return \AutoDealership\Core\CurrencySettings::localize_unit_text( \AutoDealership\Core\ProductSetup::t( $ar, $en ) );
+	}
+
+	private static function site_datetime( string $value ): string {
+		if ( '' === $value ) { return '—'; }
+		try { return wp_date( 'Y-m-d H:i T', ( new \DateTimeImmutable( $value, new \DateTimeZone( 'UTC' ) ) )->getTimestamp() ); }
+		catch ( \Exception $error ) { return $value; }
+	}
+
+	private static function reservation_return_args(): array {
+		$args = array( 'page'=>'adc-sales-journey', 'section'=>'reservations' );
+		foreach ( array( 'search','queue_page' ) as $key ) { if ( isset( $_GET[$key] ) && is_scalar( $_GET[$key] ) ) { $args[$key] = sanitize_text_field( wp_unslash( (string) $_GET[$key] ) ); } }
+		return $args;
 	}
 
 	private static function scope( string $alias, bool $manage = false ): array {
@@ -59,6 +73,22 @@ final class SalesJourneyPage {
 		echo '</form>';
 	}
 
+	private static function choice_page( string $key ): int {
+		return max( 1, absint( $_GET[ $key ] ?? 1 ) );
+	}
+
+	private static function choice_pager( string $key, int $page, int $total, string $customer_search, string $vehicle_search, int $opportunity_id ): void {
+		$pages = (int) ceil( $total / self::CHOICE_PAGE_SIZE );
+		if ( $pages < 2 ) { return; }
+		$base = array( 'page'=>'adc-sales-journey', 'customer_search'=>$customer_search, 'vehicle_search'=>$vehicle_search );
+		if ( $opportunity_id > 0 ) { $base['opportunity_id'] = $opportunity_id; }
+		echo '<nav class="tablenav"><span class="displaying-num">' . esc_html( sprintf( self::text( '%d نتيجة', '%d results' ), $total ) ) . '</span> ';
+		if ( $page > 1 ) { echo '<a class="button" href="' . esc_url( add_query_arg( array_merge( $base, array( $key=>$page - 1 ) ), admin_url( 'admin.php' ) ) ) . '">' . esc_html( self::text( 'السابق', 'Previous' ) ) . '</a> '; }
+		echo '<span>' . esc_html( sprintf( self::text( 'صفحة %1$d من %2$d', 'Page %1$d of %2$d' ), $page, $pages ) ) . '</span> ';
+		if ( $page < $pages ) { echo '<a class="button" href="' . esc_url( add_query_arg( array_merge( $base, array( $key=>$page + 1 ) ), admin_url( 'admin.php' ) ) ) . '">' . esc_html( self::text( 'التالي', 'Next' ) ) . '</a>'; }
+		echo '</nav>';
+	}
+
 	private static function quote_opportunity_id( int $quote_id ): int {
 		global $wpdb;
 		return (int) $wpdb->get_var( $wpdb->prepare( 'SELECT opportunity_id FROM ' . Schema::table( 'quotations' ) . ' WHERE id=%d LIMIT 1', $quote_id ) );
@@ -80,6 +110,8 @@ final class SalesJourneyPage {
 		$opportunity_id = absint( $_GET['lead_id'] ?? $_GET['opportunity_id'] ?? 0 );
 		$customer_search = mb_substr( sanitize_text_field( wp_unslash( $_GET['customer_search'] ?? '' ) ), 0, 100 );
 		$vehicle_search = mb_substr( sanitize_text_field( wp_unslash( $_GET['vehicle_search'] ?? '' ) ), 0, 100 );
+		$customer_page = self::choice_page( 'customer_page' );
+		$vehicle_page = self::choice_page( 'vehicle_page' );
 		global $wpdb;
 		$opportunity = null;
 		$linked_vehicle_id = 0;
@@ -107,17 +139,25 @@ final class SalesJourneyPage {
 			$args[] = $linked_vehicle_id;
 		}
 		$scope.=' AND '.\AutoDealership\Inventory\OnyxOperationalPolicy::predicate('v');
-		$vehicles = self::rows( 'SELECT v.id,v.stock_number,v.brand,v.model FROM ' . Schema::table( 'vehicles' ) . " v WHERE v.status='available' AND " . $scope . ' ORDER BY v.id DESC LIMIT 200', $args );
+		$vehicle_total = (int) ( self::rows( 'SELECT COUNT(*) total FROM ' . Schema::table( 'vehicles' ) . " v WHERE v.status='available' AND " . $scope, $args )[0]['total'] ?? 0 );
+		$vehicle_page = min( $vehicle_page, max( 1, (int) ceil( $vehicle_total / self::CHOICE_PAGE_SIZE ) ) );
+		$vehicles = self::rows( 'SELECT v.id,v.stock_number,v.brand,v.model FROM ' . Schema::table( 'vehicles' ) . " v WHERE v.status='available' AND " . $scope . ' ORDER BY v.id DESC LIMIT %d OFFSET %d', array_merge( $args, array( self::CHOICE_PAGE_SIZE, ( $vehicle_page - 1 ) * self::CHOICE_PAGE_SIZE ) ) );
 		if ( BranchScope::is_global() ) {
-			$customers = self::rows( 'SELECT c.id,c.full_name FROM ' . Schema::table( 'customers' ) . ' c WHERE c.merged_into_id IS NULL AND c.full_name LIKE %s ORDER BY c.id DESC LIMIT 200', array( '%' . $wpdb->esc_like( $customer_search ) . '%' ) );
+			$customer_scope = 'c.merged_into_id IS NULL AND c.full_name LIKE %s';
+			$customer_args = array( '%' . $wpdb->esc_like( $customer_search ) . '%' );
 		} else {
-			list( $scope, $args ) = self::scope( 'l', true );
-			if ( '' !== $customer_search ) { $scope .= ' AND c.full_name LIKE %s'; $args[] = '%' . $wpdb->esc_like( $customer_search ) . '%'; }
-			$customers = self::rows( 'SELECT DISTINCT c.id,c.full_name FROM ' . Schema::table( 'customers' ) . ' c INNER JOIN ' . Schema::table( 'leads' ) . ' l ON l.customer_id=c.id WHERE c.merged_into_id IS NULL AND ' . $scope . ' ORDER BY c.id DESC LIMIT 200', $args );
+			list( $lead_scope, $lead_args ) = self::scope( 'l', true );
+			$customer_scope = 'c.merged_into_id IS NULL AND ' . $lead_scope;
+			$customer_args = $lead_args;
+			if ( '' !== $customer_search ) { $customer_scope .= ' AND c.full_name LIKE %s'; $customer_args[] = '%' . $wpdb->esc_like( $customer_search ) . '%'; }
 		}
+		$customer_from = Schema::table( 'customers' ) . ' c' . ( BranchScope::is_global() ? '' : ' INNER JOIN ' . Schema::table( 'leads' ) . ' l ON l.customer_id=c.id' );
+		$customer_total = (int) ( self::rows( 'SELECT COUNT(DISTINCT c.id) total FROM ' . $customer_from . ' WHERE ' . $customer_scope, $customer_args )[0]['total'] ?? 0 );
+		$customer_page = min( $customer_page, max( 1, (int) ceil( $customer_total / self::CHOICE_PAGE_SIZE ) ) );
+		$customers = self::rows( 'SELECT DISTINCT c.id,c.full_name FROM ' . $customer_from . ' WHERE ' . $customer_scope . ' ORDER BY c.id DESC LIMIT %d OFFSET %d', array_merge( $customer_args, array( self::CHOICE_PAGE_SIZE, ( $customer_page - 1 ) * self::CHOICE_PAGE_SIZE ) ) );
 		self::form( 'preview', $opportunity_id ? array( 'opportunity_id'=>$opportunity_id ) : array() );
 		if ( $opportunity ) { echo '<div class="notice notice-info"><p>Quotation linked to opportunity #' . absint( $opportunity_id ) . ' — ' . esc_html( $opportunity['full_name'] ) . '</p></div>'; }
-		echo '<p>' . esc_html( self::text( 'تظهر حتى 200 نتيجة لكل اختيار. استخدم البحث للوصول إلى السجلات الأقدم.', 'Up to 200 matching choices are shown. Use search to find older records.' ) ) . '</p>';
+		echo '<p>' . esc_html( self::text( 'استخدم البحث والتنقل بين الصفحات للوصول إلى السجلات المؤهلة دون سقف نتائج مخفي.', 'Use search and pagination to reach eligible records without a hidden result cap.' ) ) . '</p>';
 		foreach ( array( 'customer_id'=>array( self::text( 'العميل', 'Customer' ), $customers ), 'vehicle_id'=>array( self::text( 'المركبة', 'Vehicle' ), $vehicles ) ) as $name => $data ) {
 			if ( $opportunity && 'customer_id' === $name ) {
 				echo '<input type="hidden" name="customer_id" value="' . absint( $opportunity['customer_id'] ) . '"><p><strong>' . esc_html( $data[0] ) . ':</strong> ' . esc_html( $opportunity['full_name'] ) . ' <span class="description">(' . esc_html( self::text( 'مثبتة من الفرصة', 'Locked from opportunity' ) ) . ')</span></p>';
@@ -126,6 +166,8 @@ final class SalesJourneyPage {
 			echo '<p><label>' . esc_html( $data[0] ) . ' <select required name="' . esc_attr( $name ) . '"><option value="">—</option>';
 			foreach ( $data[1] as $row ) { echo '<option value="' . absint( $row['id'] ) . '">' . esc_html( $row['full_name'] ?? ( $row['stock_number'] . ' ' . $row['brand'] . ' ' . $row['model'] ) ) . '</option>'; }
 			echo '</select></label></p>';
+			if ( 'customer_id' === $name ) { self::choice_pager( 'customer_page', $customer_page, $customer_total, $customer_search, $vehicle_search, $opportunity_id ); }
+			else { self::choice_pager( 'vehicle_page', $vehicle_page, $vehicle_total, $customer_search, $vehicle_search, $opportunity_id ); }
 		}
 			$commission_amount = Money::parse( get_option( 'adc_affiliate_commission_amount', 0 ) ) ?? 0;
 			$affiliate_ids = $commission_amount > 0 ? get_users( array( 'role'=>'dealership_marketing_affiliate', 'fields'=>'ID', 'number'=>500 ) ) : array();
@@ -173,12 +215,12 @@ final class SalesJourneyPage {
 		foreach ( array( 'adc_view_finance'=>array( 'adc-payments', 'السداد والعربون', 'Payments and deposits' ), 'adc_approve_sales'=>array( 'adc-approvals&section=sales', 'اعتماد البيع', 'Sale approval' ), 'adc_approve_delivery'=>array( 'adc-delivery', 'التسليم', 'Delivery' ) ) as $cap => $link ) { if ( current_user_can( $cap ) ) { echo '<p><a class="button" href="' . esc_url( admin_url( 'admin.php?page=' . $link[0] ) ) . '">' . esc_html( self::text( $link[1], $link[2] ) ) . '</a></p>'; } }
 		echo '<p><a href="' . esc_url( add_query_arg( array( 'page'=>'adc-customer-workspace', 'customer_id'=>$q['customer_id'] ), admin_url( 'admin.php' ) ) ) . '">' . esc_html( self::text( 'ملف العميل', 'Customer workspace' ) ) . '</a></p>';
 		foreach ( $matches as $r ) {
-			echo '<p>' . esc_html( self::text( 'الحجز', 'Reservation' ) . ' #' . $r['id'] . ' / ' . $r['status'] . ' / UTC ' . $r['expires_at'] . ' / ' . Money::display( $r['deposit_amount'] ) . ' / ' . Money::display( $r['deposit_required_amount'] ) ) . '</p>';
+			echo '<p>' . esc_html( self::text( 'الحجز', 'Reservation' ) . ' #' . $r['id'] . ' / ' . \AutoDealership\Core\Localization::label( $r['status'] ) . ' / ' . self::text( 'ينتهي', 'Expires' ) . ' ' . self::site_datetime( (string) $r['expires_at'] ) . ' / ' . Money::display( $r['deposit_amount'] ) . ' / ' . Money::display( $r['deposit_required_amount'] ) ) . '</p>';
 			if ( 'confirmed' === $r['status'] && $r['expires_at'] > current_time( 'mysql', true ) && 'approved' === $q['status'] && $q['valid_until'] >= gmdate( 'Y-m-d' ) && (int) $r['deposit_amount'] >= (int) $r['deposit_required_amount'] && ( current_user_can( 'adc_start_sales' ) || current_user_can( 'manage_options' ) ) ) {
 				self::form( 'sale', array( 'quote_id'=>$id, 'reservation_id'=>$r['id'] ) ); self::button( 'بدء البيع وإرساله للاعتماد', 'Start sale and submit for approval' );
 			}
 		}
-		echo '<p><a href="' . esc_url( admin_url( 'admin.php?page=adc-sales-journey&section=reservations' ) ) . '">' . esc_html( self::text( 'متابعة الحجز والعربون', 'Track reservation and deposit' ) ) . '</a></p>';
+		echo '<p><a href="' . esc_url( add_query_arg( self::reservation_return_args(), admin_url( 'admin.php' ) ) ) . '">' . esc_html( self::text( 'العودة إلى قائمة الحجوزات', 'Back to reservation list' ) ) . '</a></p>';
 	}
 
 	private static function reservations(): void {
@@ -188,15 +230,18 @@ final class SalesJourneyPage {
 		$sql = 'SELECT r.*,c.full_name,v.stock_number FROM ' . Schema::table( 'reservations' ) . ' r INNER JOIN ' . Schema::table( 'customers' ) . ' c ON c.id=r.customer_id INNER JOIN ' . Schema::table( 'vehicles' ) . ' v ON v.id=r.vehicle_id WHERE ' . $scope . ' ORDER BY r.id DESC LIMIT 100';
 		$page = QueueTable::fetch( $sql, $args, array( 'c.full_name', 'v.stock_number', 'r.status' ) );
 		QueueTable::controls( 'adc-sales-journey', 'reservations' );
-		echo '<table class="widefat striped"><thead><tr><th>' . esc_html( self::text( 'الحجز / العميل / المركبة', 'Reservation / Customer / Vehicle' ) ) . '</th><th>' . esc_html( self::text( 'الحالة / الانتهاء UTC', 'Status / Expiry UTC' ) ) . '</th><th>' . esc_html( self::text( 'العربون المثبت / المطلوب', 'Verified / Required deposit' ) ) . '</th><th>' . esc_html( self::text( 'الإجراء', 'Action' ) ) . '</th></tr></thead><tbody>';
+		echo '<p class="description">' . esc_html( self::text( 'أوقات الانتهاء أدناه بتوقيت الموقع: ', 'Expiry times below use the site timezone: ' ) . wp_timezone_string() ) . '</p>';
+		echo '<table class="widefat striped"><thead><tr><th>' . esc_html( self::text( 'الحجز / العميل / المركبة', 'Reservation / Customer / Vehicle' ) ) . '</th><th>' . esc_html( self::text( 'الحالة / الانتهاء بتوقيت الموقع', 'Status / Expiry in site time' ) ) . '</th><th>' . esc_html( self::text( 'العربون المثبت / المطلوب', 'Verified / Required deposit' ) ) . '</th><th>' . esc_html( self::text( 'الإجراء', 'Action' ) ) . '</th></tr></thead><tbody>';
 		foreach ( $page['rows'] as $r ) {
-			echo '<tr><td><a href="' . esc_url( add_query_arg( array( 'page'=>'adc-sales-journey', 'section'=>'reservations', 'reservation_id'=>$r['id'] ), admin_url( 'admin.php' ) ) ) . '">' . esc_html( '#' . $r['id'] . ' ' . $r['full_name'] . ' ' . $r['stock_number'] ) . '</a></td><td>' . esc_html( \AutoDealership\Core\Localization::label( $r['status'] ) . ' / ' . $r['expires_at'] . ' / ' . \AutoDealership\Core\Localization::label( $r['deposit_refund_status'] ) ) . '</td><td>' . esc_html( Money::display( $r['deposit_amount'] ) . ' / ' . Money::display( $r['deposit_required_amount'] ) ) . '</td><td>';
+			$detail_args = self::reservation_return_args(); $detail_args['reservation_id'] = (int) $r['id'];
+			echo '<tr><td><a href="' . esc_url( add_query_arg( $detail_args, admin_url( 'admin.php' ) ) ) . '">' . esc_html( '#' . $r['id'] . ' ' . $r['full_name'] . ' ' . $r['stock_number'] ) . '</a></td><td>' . esc_html( \AutoDealership\Core\Localization::label( $r['status'] ) . ' / ' . self::site_datetime( (string) $r['expires_at'] ) . ' / ' . \AutoDealership\Core\Localization::label( $r['deposit_refund_status'] ) ) . '</td><td>' . esc_html( Money::display( $r['deposit_amount'] ) . ' / ' . Money::display( $r['deposit_required_amount'] ) ) . '</td><td>';
 			if ( 'confirmed' === $r['status'] && current_user_can( 'adc_manage_reservations' ) ) { self::form( 'cancel', array( 'reservation_id'=>$r['id'] ) ); self::input( 'reason', self::text( 'سبب الإلغاء', 'Cancellation reason' ) ); self::button( 'إلغاء الحجز', 'Cancel reservation' ); }
 			if ( 'confirmed' === $r['status'] && current_user_can( 'adc_record_payments' ) ) { self::form( 'deposit', array( 'reservation_id'=>$r['id'] ) ); self::input( 'amount', self::text( 'العربون (%s)', 'Deposit (%s)' ), 'number' ); self::input( 'reference', self::text( 'مرجع الإيصال', 'Receipt reference' ) ); echo '<select name="source"><option value="bank_transfer">' . esc_html( self::text( 'تحويل بنكي', 'Bank transfer' ) ) . '</option><option value="cash">' . esc_html( self::text( 'نقدي', 'Cash' ) ) . '</option></select>'; self::button( 'تسجيل العربون للمراجعة', 'Record deposit for review' ); }
 			echo '</td></tr>';
 		}
 		if ( ! $page['rows'] ) { echo '<tr><td colspan="4">' . esc_html( self::text( 'لا توجد نتائج ضمن نطاق وصولك.', 'No results within your access scope.' ) ) . '</td></tr>'; }
 		echo '</tbody></table>'; QueueTable::footer( $page, 'adc-sales-journey', 'reservations' );
+		if ( $reservation_id ) { echo '<p><a class="button" href="' . esc_url( add_query_arg( self::reservation_return_args(), admin_url( 'admin.php' ) ) ) . '">' . esc_html( self::text( 'العودة إلى نتائج البحث والحجوزات', 'Back to reservation results' ) ) . '</a></p>'; }
 		if ( $reservation_id ) {
 			if ( ! $page['rows'] ) { wp_die( 'Reservation unavailable', '', array( 'response'=>404 ) ); }
 			$r = $page['rows'][0];
@@ -209,7 +254,7 @@ final class SalesJourneyPage {
 				foreach ( array( 'reservation_deposits'=>self::text( 'إيصالات العربون', 'Deposit receipts' ), 'payment_refunds'=>self::text( 'سجل الاسترداد', 'Refund history' ) ) as $table => $title ) {
 					$history = self::rows( 'SELECT id,amount,reference,status,decision_reason,created_at,decided_at FROM ' . Schema::table( $table ) . ' WHERE reservation_id=%d ORDER BY id DESC LIMIT 100', array( $reservation_id ) );
 					echo '<h2>' . esc_html( $title ) . '</h2><table class="widefat striped"><tbody>';
-					foreach ( $history as $entry ) { echo '<tr><td>#' . absint( $entry['id'] ) . '</td><td>' . esc_html( Money::display( $entry['amount'] ) ) . '</td><td>' . esc_html( $entry['reference'] ) . '</td><td>' . esc_html( \AutoDealership\Core\Localization::label( $entry['status'] ) ) . '</td><td>' . esc_html( $entry['decision_reason'] ) . '</td><td>' . esc_html( $entry['created_at'] . ' / ' . $entry['decided_at'] ) . '</td></tr>'; }
+					foreach ( $history as $entry ) { echo '<tr><td>#' . absint( $entry['id'] ) . '</td><td>' . esc_html( Money::display( $entry['amount'] ) ) . '</td><td>' . esc_html( $entry['reference'] ) . '</td><td>' . esc_html( \AutoDealership\Core\Localization::label( $entry['status'] ) ) . '</td><td>' . esc_html( $entry['decision_reason'] ) . '</td><td>' . esc_html( self::site_datetime( (string) $entry['created_at'] ) . ' / ' . self::site_datetime( (string) $entry['decided_at'] ) ) . '</td></tr>'; }
 					echo '</tbody></table>';
 				}
 				foreach ( array( 'adc-payments'=>self::text( 'مراجعة الدفعات', 'Payment review' ), 'adc-refunds'=>self::text( 'متابعة الاسترداد', 'Refund tracking' ) ) as $slug => $label ) { echo '<p><a class="button" href="' . esc_url( admin_url( 'admin.php?page=' . $slug ) ) . '">' . esc_html( $label ) . '</a></p>'; }

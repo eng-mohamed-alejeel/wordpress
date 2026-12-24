@@ -20,11 +20,18 @@ final class SupplierService {
 		return $wpdb->get_results( 'SELECT ' . $fields . ' FROM ' . Schema::table( 'suppliers' ) . $where . ' ORDER BY active DESC,display_name ASC,id ASC LIMIT 500', ARRAY_A ) ?: array();
 	}
 
-	public static function active( int $id ): ?array {
+	/** @return array<string,mixed>|\WP_Error|null */
+	public static function active_result( int $id ) {
 		global $wpdb;
 		if ( $id < 1 ) { return null; }
 		$row = $wpdb->get_row( $wpdb->prepare( 'SELECT id,supplier_code,display_name,country FROM ' . Schema::table( 'suppliers' ) . ' WHERE id=%d AND active=1', $id ), ARRAY_A );
+		if ( $wpdb->last_error ) { return new \WP_Error( 'adc_supplier_read_failed', __( 'Unable to load suppliers right now.', 'auto-dealership-core' ), array( 'status' => 503 ) ); }
 		return $row ?: null;
+	}
+
+	public static function active( int $id ): ?array {
+		$row = self::active_result( $id );
+		return is_wp_error( $row ) ? null : $row;
 	}
 
 	public static function create( array $input ) {

@@ -226,8 +226,15 @@ final class PrivacyTools {
 		}
 		$customer_ids = $wpdb->get_col( "SELECT id FROM $customer_table WHERE " . self::identity_where( $email, 'account_user_id' ) . ' ORDER BY id ASC FOR UPDATE' );
 		if ( $wpdb->last_error ) { $wpdb->query( 'ROLLBACK' ); return self::erase_failed(); }
+		$invoice_draft_count = 0;
 		if ( $customer_ids ) {
 			$placeholders = implode( ',', array_fill( 0, count( $customer_ids ), '%d' ) );
+			$invoice_drafts = Schema::table( 'saudi_invoice_drafts' );
+			if ( $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $wpdb->esc_like( $invoice_drafts ) ) ) === $invoice_drafts ) {
+				$deleted_drafts = $wpdb->query( $wpdb->prepare( "DELETE d FROM `$invoice_drafts` d INNER JOIN " . Schema::table( 'sales' ) . " s ON s.id=d.sale_id WHERE s.customer_id IN ($placeholders)", array_map( 'intval', $customer_ids ) ) );
+				if ( false === $deleted_drafts ) { $wpdb->query( 'ROLLBACK' ); return self::erase_failed(); }
+				$invoice_draft_count = (int) $deleted_drafts;
+			}
 			$lead_ids = $wpdb->get_col( $wpdb->prepare( 'SELECT id FROM ' . Schema::table( 'leads' ) . " WHERE customer_id IN ($placeholders)", array_map( 'intval', $customer_ids ) ) ) ?: array();
 			if ( $wpdb->last_error ) { $wpdb->query( 'ROLLBACK' ); return self::erase_failed(); }
 			if ( $lead_ids ) {
@@ -278,13 +285,14 @@ final class PrivacyTools {
 				return self::erase_failed();
 			}
 		}
-		$removed = count( $customer_ids ) + $legacy_count + count( $legacy_profile_ids ) + $preference_count + $verification_count;
+		$removed = count( $customer_ids ) + $legacy_count + count( $legacy_profile_ids ) + $preference_count + $verification_count + $invoice_draft_count;
 		if ( $removed && ! AuditLog::record( 'privacy.personal_data_erased', 'privacy_request', 0, 'WordPress personal-data erasure', null, array(
 			'customer_count' => count( $customer_ids ),
 			'legacy_request_count' => $legacy_count,
 			'legacy_profile_count' => count( $legacy_profile_ids ),
 			'account_preference_count' => $preference_count,
 			'verification_count' => $verification_count,
+			'local_invoice_draft_count' => $invoice_draft_count,
 		) ) ) {
 			$wpdb->query( 'ROLLBACK' );
 			return self::erase_failed();

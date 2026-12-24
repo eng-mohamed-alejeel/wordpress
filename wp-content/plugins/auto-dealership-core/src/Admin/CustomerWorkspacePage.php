@@ -11,6 +11,34 @@ defined( 'ABSPATH' ) || exit;
 /** Customer timeline exposes only individually authorized records and finance sections. */
 final class CustomerWorkspacePage {
 	private static function text( string $ar, string $en ): string { return \AutoDealership\Core\ProductSetup::t( $ar, $en ); }
+	private static function owner_names( array $results ): array {
+		$ids = array();
+		foreach ( $results as $rows ) { foreach ( $rows as $row ) { if ( ! empty( $row['owner_user_id'] ) ) { $ids[] = absint( $row['owner_user_id'] ); } } }
+		$ids = array_values( array_unique( array_filter( $ids ) ) );
+		if ( ! $ids ) { return array(); }
+		$names = array();
+		foreach ( get_users( array( 'include'=>$ids, 'fields'=>array( 'ID','display_name','user_login' ), 'number'=>count( $ids ) ) ) as $user ) {
+			$names[(int) $user->ID] = $user->display_name ?: $user->user_login;
+		}
+		return $names;
+	}
+	private static function date_value( string $field, $value ): string {
+		if ( '' === (string) $value ) { return '—'; }
+		if ( 'valid_until' === $field ) { return (string) $value . ' (' . wp_timezone_string() . ')'; }
+		try {
+			$date = new \DateTimeImmutable( (string) $value, new \DateTimeZone( 'UTC' ) );
+			return wp_date( 'Y-m-d H:i T', $date->getTimestamp() );
+		} catch ( \Exception $error ) {
+			return (string) $value;
+		}
+	}
+	private static function value( string $field, $value, array $owner_names ): string {
+		if ( 'owner_user_id' === $field ) { return $owner_names[(int) $value] ?? self::text( 'غير مسند', 'Unassigned' ); }
+		if ( in_array( $field, array( 'status','stage','deposit_refund_status' ), true ) ) { return \AutoDealership\Core\Localization::label( (string) $value ); }
+		if ( str_ends_with( $field, '_at' ) || in_array( $field, array( 'delivered_at','expires_at' ), true ) ) { return self::date_value( $field, $value ); }
+		if ( str_ends_with( $field, 'amount' ) ) { return Money::display( $value ); }
+		return (string) $value;
+	}
 	private static function scope( string $alias, string $branch ): array {
 		list( $sql, $args ) = BranchScope::predicate( $branch );
 		if ( ! BranchScope::is_global() && ! current_user_can( 'adc_view_branch_leads' ) && ! current_user_can( 'adc_view_finance' ) ) { $sql .= ' AND ' . $alias . '.owner_user_id=%d'; $args[] = get_current_user_id(); }
@@ -26,13 +54,13 @@ final class CustomerWorkspacePage {
 	}
 	private static function sections(): array {
 		$sections = array(
-			'leads'=>array( self::text( 'الفرص والمتابعات', 'Leads and follow-ups' ), 'l', 'l.branch_id', 'SELECT l.id,l.stage status,l.next_action_at,l.created_at FROM ' . Schema::table( 'leads' ) . ' l WHERE l.customer_id=%d', 'l' ),
-			'quotations'=>array( self::text( 'عروض الأسعار', 'Quotations' ), 'q', 'q.branch_id', 'SELECT q.id,q.quote_number,q.status,q.final_amount,q.valid_until FROM ' . Schema::table( 'quotations' ) . ' q WHERE q.customer_id=%d', 'q' ),
-			'reservations'=>array( self::text( 'الحجوزات', 'Reservations' ), 'r', 'r.branch_id', 'SELECT r.id,r.status,r.expires_at,r.deposit_required_amount,r.deposit_amount,r.deposit_refund_status FROM ' . Schema::table( 'reservations' ) . ' r WHERE r.customer_id=%d', 'r' ),
-			'sales'=>array( self::text( 'المبيعات', 'Sales' ), 's', 'v.branch_id', 'SELECT s.id,s.quotation_id,s.status,s.created_at FROM ' . Schema::table( 'sales' ) . ' s INNER JOIN ' . Schema::table( 'vehicles' ) . ' v ON v.id=s.vehicle_id WHERE s.customer_id=%d', 's' ),
-			'deliveries'=>array( self::text( 'التسليم', 'Delivery' ), 's', 'v.branch_id', 'SELECT d.id,d.status,d.delivered_at FROM ' . Schema::table( 'deliveries' ) . ' d INNER JOIN ' . Schema::table( 'sales' ) . ' s ON s.id=d.sale_id INNER JOIN ' . Schema::table( 'vehicles' ) . ' v ON v.id=s.vehicle_id WHERE s.customer_id=%d', 'd' ),
+			'leads'=>array( self::text( 'الفرص والمتابعات', 'Leads and follow-ups' ), 'l', 'l.branch_id', 'SELECT l.id,l.stage status,l.next_action_at,l.created_at,l.owner_user_id FROM ' . Schema::table( 'leads' ) . ' l WHERE l.customer_id=%d', 'l' ),
+			'quotations'=>array( self::text( 'عروض الأسعار', 'Quotations' ), 'q', 'q.branch_id', 'SELECT q.id,q.quote_number,q.status,q.final_amount,q.valid_until,q.owner_user_id FROM ' . Schema::table( 'quotations' ) . ' q WHERE q.customer_id=%d', 'q' ),
+			'reservations'=>array( self::text( 'الحجوزات', 'Reservations' ), 'r', 'r.branch_id', 'SELECT r.id,r.status,r.expires_at,r.deposit_required_amount,r.deposit_amount,r.deposit_refund_status,r.owner_user_id FROM ' . Schema::table( 'reservations' ) . ' r WHERE r.customer_id=%d', 'r' ),
+			'sales'=>array( self::text( 'المبيعات', 'Sales' ), 's', 'v.branch_id', 'SELECT s.id,s.quotation_id,s.status,s.created_at,s.owner_user_id FROM ' . Schema::table( 'sales' ) . ' s INNER JOIN ' . Schema::table( 'vehicles' ) . ' v ON v.id=s.vehicle_id WHERE s.customer_id=%d', 's' ),
+			'deliveries'=>array( self::text( 'التسليم', 'Delivery' ), 's', 'v.branch_id', 'SELECT d.id,d.status,d.delivered_at,s.owner_user_id FROM ' . Schema::table( 'deliveries' ) . ' d INNER JOIN ' . Schema::table( 'sales' ) . ' s ON s.id=d.sale_id INNER JOIN ' . Schema::table( 'vehicles' ) . ' v ON v.id=s.vehicle_id WHERE s.customer_id=%d', 'd' ),
 		);
-		if ( current_user_can( 'adc_view_finance' ) ) { $sections['payments'] = array( self::text( 'المدفوعات', 'Payments' ), 's', 'v.branch_id', 'SELECT p.id,p.amount,p.status,p.reference,p.created_at FROM ' . Schema::table( 'payment_confirmations' ) . ' p INNER JOIN ' . Schema::table( 'sales' ) . ' s ON s.id=p.sale_id INNER JOIN ' . Schema::table( 'vehicles' ) . ' v ON v.id=s.vehicle_id WHERE s.customer_id=%d', 'p' ); }
+		if ( current_user_can( 'adc_view_finance' ) ) { $sections['payments'] = array( self::text( 'المدفوعات', 'Payments' ), 's', 'v.branch_id', 'SELECT p.id,p.amount,p.status,p.reference,p.created_at,s.owner_user_id FROM ' . Schema::table( 'payment_confirmations' ) . ' p INNER JOIN ' . Schema::table( 'sales' ) . ' s ON s.id=p.sale_id INNER JOIN ' . Schema::table( 'vehicles' ) . ' v ON v.id=s.vehicle_id WHERE s.customer_id=%d', 'p' ); }
 		return $sections;
 	}
 	/** Reject inaccessible records before WordPress emits its administration header. */
@@ -82,10 +110,13 @@ final class CustomerWorkspacePage {
 			QueueTable::footer( $page, 'adc-customer-workspace' ); echo '</div>'; return;
 		}
 		$name = $wpdb->get_var( $wpdb->prepare( 'SELECT full_name FROM ' . Schema::table( 'customers' ) . ' WHERE id=%d', $id ) );
-		echo '<h2>' . esc_html( $name ) . '</h2>';
+		$owner_names = self::owner_names( $results );
+		$return_args = array( 'page'=>'adc-customer-workspace' );
+		foreach ( array( 'search','queue_page' ) as $key ) { if ( isset( $_GET[$key] ) && is_scalar( $_GET[$key] ) ) { $return_args[$key] = sanitize_text_field( wp_unslash( (string) $_GET[$key] ) ); } }
+		echo '<p class="adc-customer-workspace-context">' . esc_html( self::text( 'التواريخ التالية بتوقيت الموقع: ', 'Dates below use the site timezone: ' ) . wp_timezone_string() ) . '</p><p><a class="button" href="' . esc_url( add_query_arg( $return_args, admin_url( 'admin.php' ) ) ) . '">' . esc_html( self::text( 'العودة إلى قائمة العملاء', 'Back to customer list' ) ) . '</a></p><h2>' . esc_html( $name ) . '</h2>';
 		foreach ( $results as $key => $rows ) {
 			echo '<h2 id="section-'.esc_attr($key).'">' . esc_html( $sections[$key][0] ) . '</h2><p>' . esc_html( sprintf(self::text('السجلات ضمن صلاحياتك: %d','Records within your permissions: %d'),$pagination[$key]['total']) ) . '</p><table class="widefat striped">';
-			$labels = array( 'id'=>array( 'الرقم', 'ID' ), 'stage'=>array( 'المرحلة', 'Stage' ), 'status'=>array( 'الحالة', 'Status' ), 'quote_number'=>array( 'رقم العرض', 'Quote number' ), 'quotation_id'=>array( 'العرض', 'Quotation' ), 'next_action_at'=>array( 'المتابعة UTC', 'Follow-up UTC' ), 'created_at'=>array( 'الإنشاء UTC', 'Created UTC' ), 'valid_until'=>array( 'الصلاحية UTC', 'Validity UTC' ), 'expires_at'=>array( 'الانتهاء UTC', 'Expiry UTC' ), 'final_amount'=>array( 'الإجمالي', 'Total' ), 'deposit_required_amount'=>array( 'العربون المطلوب', 'Required deposit' ), 'deposit_amount'=>array( 'العربون المثبت', 'Verified deposit' ), 'deposit_refund_status'=>array( 'الاسترداد', 'Refund' ), 'amount'=>array( 'المبلغ', 'Amount' ), 'reference'=>array( 'المرجع', 'Reference' ), 'delivered_at'=>array( 'التسليم UTC', 'Delivered UTC' ) );
+			$labels = array( 'id'=>array( 'الرقم', 'ID' ), 'stage'=>array( 'المرحلة', 'Stage' ), 'status'=>array( 'الحالة', 'Status' ), 'quote_number'=>array( 'رقم العرض', 'Quote number' ), 'quotation_id'=>array( 'العرض', 'Quotation' ), 'owner_user_id'=>array( 'المسؤول', 'Responsible' ), 'next_action_at'=>array( 'المتابعة', 'Follow-up' ), 'created_at'=>array( 'الإنشاء', 'Created' ), 'valid_until'=>array( 'الصلاحية', 'Validity date' ), 'expires_at'=>array( 'الانتهاء', 'Expiry' ), 'final_amount'=>array( 'الإجمالي', 'Total' ), 'deposit_required_amount'=>array( 'العربون المطلوب', 'Required deposit' ), 'deposit_amount'=>array( 'العربون المثبت', 'Verified deposit' ), 'deposit_refund_status'=>array( 'الاسترداد', 'Refund' ), 'amount'=>array( 'المبلغ', 'Amount' ), 'reference'=>array( 'المرجع', 'Reference' ), 'delivered_at'=>array( 'التسليم', 'Delivered' ) );
 			if ( $rows ) { echo '<thead><tr>'; foreach ( array_keys( $rows[0] ) as $field ) { $label = $labels[$field] ?? array( $field, $field ); echo '<th>' . esc_html( self::text( $label[0], $label[1] ) ) . '</th>'; } echo '</tr></thead>'; } echo '<tbody>';
 			foreach ( $rows as $row ) {
 				echo '<tr>';
@@ -97,7 +128,7 @@ final class CustomerWorkspacePage {
 					elseif('id'===$field&&'sales'===$key){$target=current_user_can('adc_view_finance')||current_user_can('adc_approve_sales')||current_user_can('manage_options')?array('page'=>'adc-onyx-documents','sale_id'=>$value):array('page'=>'adc-sales-journey','quote_id'=>$row['quotation_id']);echo '<td><a href="'.esc_url(add_query_arg($target,admin_url('admin.php'))).'">#'.absint($value).'</a></td>';}
 					elseif('id'===$field&&'deliveries'===$key&&(current_user_can('adc_approve_delivery')||current_user_can('adc_confirm_vehicle_vin'))){echo '<td><a href="'.esc_url(add_query_arg(array('page'=>'adc-delivery','delivery_id'=>$value),admin_url('admin.php'))).'">#'.absint($value).'</a></td>';}
 					elseif('id'===$field&&'payments'===$key){echo '<td><a href="'.esc_url(add_query_arg(array('page'=>'adc-payments','payment_id'=>$value),admin_url('admin.php'))).'">#'.absint($value).'</a></td>';}
-					else { echo '<td>' . esc_html( str_ends_with( $field, 'amount' ) ? Money::display( $value ) : ( 'status' === $field ? \AutoDealership\Core\Localization::label( (string) $value ) : (string) $value ) ) . '</td>'; }
+					else { echo '<td>' . esc_html( self::value( $field, $value, $owner_names ) ) . '</td>'; }
 				}
 				echo '</tr>';
 			}

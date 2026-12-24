@@ -35,12 +35,14 @@ if ( ! $authoritative ) {
 }
 
 $options = $filter_model['options'] ?? array();
+$branch_filter_unavailable = ! empty( $options['branches_error'] );
 $select = static function ( $name, $label, array $values, $current, $all_label ) {
 	?>
 	<label><span><?php echo esc_html( $label ); ?></span><select name="<?php echo esc_attr( $name ); ?>"><option value=""><?php echo esc_html( $all_label ); ?></option><?php foreach ( $values as $value ) : ?><option value="<?php echo esc_attr( $value ); ?>" <?php selected( $current, (string) $value ); ?>><?php echo esc_html( function_exists( 'car_dealer_catalog_value_label' ) ? car_dealer_catalog_value_label( (string) $value ) : $value ); ?></option><?php endforeach; ?></select></label>
 	<?php
 };
 ?>
+<?php if ( $branch_filter_unavailable ) : ?><p class="filter-notice" role="status"><?php esc_html_e( 'مرشح الفروع غير متاح مؤقتًا.', 'car-dealer' ); ?></p><?php endif; ?>
 <form class="filter-bar ab-filter ab-filter-authoritative" method="get" action="<?php echo esc_url( $archive_url ); ?>" aria-label="<?php esc_attr_e( 'تصفية السيارات', 'car-dealer' ); ?>">
 	<?php if ( ! get_option( 'permalink_structure' ) ) : ?><input type="hidden" name="post_type" value="car"><?php endif; ?>
 	<?php if ( function_exists( 'car_dealer_catalog_language' ) && 'en' === car_dealer_catalog_language() ) : ?><input type="hidden" name="lang" value="en"><?php endif; ?>
@@ -63,7 +65,7 @@ $select = static function ( $name, $label, array $values, $current, $all_label )
 	<label><span><?php esc_html_e( 'اللون الخارجي', 'car-dealer' ); ?></span><input name="exterior_color" value="<?php echo esc_attr( $get( 'exterior_color' ) ); ?>" maxlength="80"></label>
 	<label><span><?php esc_html_e( 'اللون الداخلي', 'car-dealer' ); ?></span><input name="interior_color" value="<?php echo esc_attr( $get( 'interior_color' ) ); ?>" maxlength="80"></label>
 	<label><span><?php esc_html_e( 'الحالة', 'car-dealer' ); ?></span><select name="condition"><option value=""><?php esc_html_e( 'الكل', 'car-dealer' ); ?></option><option value="new" <?php selected( $get( 'condition' ), 'new' ); ?>><?php esc_html_e( 'جديدة', 'car-dealer' ); ?></option><option value="used" <?php selected( $get( 'condition' ), 'used' ); ?>><?php esc_html_e( 'مستعملة', 'car-dealer' ); ?></option></select></label>
-	<label><span><?php esc_html_e( 'الفرع', 'car-dealer' ); ?></span><select name="branch_id"><option value=""><?php esc_html_e( 'كل الفروع', 'car-dealer' ); ?></option><?php foreach ( $options['branches'] ?? array() as $branch ) : ?><option value="<?php echo absint( $branch['id'] ); ?>" <?php selected( $get( 'branch_id' ), (string) $branch['id'] ); ?>><?php echo esc_html( $branch['name'] . ( $branch['city'] ? ' — ' . $branch['city'] : '' ) ); ?></option><?php endforeach; ?></select></label>
+	<?php if ( ! $branch_filter_unavailable ) : ?><label><span><?php esc_html_e( 'الفرع', 'car-dealer' ); ?></span><select name="branch_id"><option value=""><?php esc_html_e( 'كل الفروع', 'car-dealer' ); ?></option><?php foreach ( $options['branches'] ?? array() as $branch ) : ?><option value="<?php echo absint( $branch['id'] ); ?>" <?php selected( $get( 'branch_id' ), (string) $branch['id'] ); ?>><?php echo esc_html( $branch['name'] . ( $branch['city'] ? ' — ' . $branch['city'] : '' ) ); ?></option><?php endforeach; ?></select></label><?php endif; ?>
 	<label><span><?php esc_html_e( 'الترتيب', 'car-dealer' ); ?></span><select name="sort"><option value="newest" <?php selected( $get( 'sort' ) ?: 'newest', 'newest' ); ?>><?php esc_html_e( 'الأحدث', 'car-dealer' ); ?></option><option value="price_asc" <?php selected( $get( 'sort' ), 'price_asc' ); ?>><?php esc_html_e( 'السعر: الأقل أولًا', 'car-dealer' ); ?></option><option value="price_desc" <?php selected( $get( 'sort' ), 'price_desc' ); ?>><?php esc_html_e( 'السعر: الأعلى أولًا', 'car-dealer' ); ?></option><option value="year_desc" <?php selected( $get( 'sort' ), 'year_desc' ); ?>><?php esc_html_e( 'سنة الصنع', 'car-dealer' ); ?></option><option value="mileage_asc" <?php selected( $get( 'sort' ), 'mileage_asc' ); ?>><?php esc_html_e( 'الأقل ممشى', 'car-dealer' ); ?></option></select></label>
 	<div class="filter-actions"><button class="btn btn-primary" type="submit"><?php esc_html_e( 'تطبيق الفلاتر', 'car-dealer' ); ?></button><a class="btn btn-outline" href="<?php echo esc_url( function_exists( 'car_dealer_catalog_localized_url' ) ? car_dealer_catalog_localized_url( $archive_url ) : $archive_url ); ?>"><?php esc_html_e( 'مسح الفلاتر', 'car-dealer' ); ?></a></div>
 </form>

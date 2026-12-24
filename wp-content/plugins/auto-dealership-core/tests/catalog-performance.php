@@ -57,6 +57,18 @@ try {
 
 	adc_check( 48 === count( $page_one ) && 240 === $total && 'PERF-120-0001' === $page_one[0]['stock_number'], 'Representative catalog load returns the bounded first page and exact total in stable order.' );
 	adc_check( 48 === count( $page_two ) && empty( array_intersect( wp_list_pluck( $page_one, 'id' ), wp_list_pluck( $page_two, 'id' ) ) ), 'Representative catalog pagination returns a distinct second page.' );
+	$branch_query_filter = static function ( $query ) {
+		return str_starts_with( $query, 'SELECT DISTINCT b.id,b.name,b.city' ) ? 'SELECT * FROM missing_catalog_filter_branches' : $query;
+	};
+	$suppressed_branch_errors = $wpdb->suppress_errors( true );
+	add_filter( 'query', $branch_query_filter );
+	try {
+		$failed_branch_options = PublicCatalog::filter_options();
+	} finally {
+		remove_filter( 'query', $branch_query_filter );
+		$wpdb->suppress_errors( $suppressed_branch_errors );
+	}
+	adc_check( ! empty( $failed_branch_options['branches_error'] ) && array() === $failed_branch_options['branches'], 'Catalog filter options distinguish a failed branch query from a successful empty result.' );
 	$query_sources = array_count_values( array_map( static function ( $query ) {
 		if ( preg_match( "/option_name\s*=\s*'([^']+)'/i", $query, $option ) ) { return 'option:' . $option[1]; }
 		return preg_match( '/\bFROM\s+([^\s]+)/i', $query, $match ) ? $match[1] : strtoupper( strtok( ltrim( $query ), " \t\r\n" ) );

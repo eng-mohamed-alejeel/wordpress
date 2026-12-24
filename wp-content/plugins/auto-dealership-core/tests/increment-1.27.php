@@ -98,6 +98,16 @@ try {
 	$summary = PublicRequestGuard::summary();
 	ob_start(); SecurityPage::render(); $security_html = ob_get_clean();
 	adc_check( is_array( $summary ) && array_keys( PublicRequestGuard::POLICIES ) === array_keys( $summary['policies'] ) && str_contains( $security_html, 'GET /vehicles' ) && ! str_contains( $security_html, '203.0.113.177' ) && ! str_contains( $security_html, $expired_key ), 'The restricted security page shows the public inventory and all configured aggregate policies without addresses or bucket fingerprints.' );
+	$all_policy_rows_present = true;
+	foreach ( array_keys( PublicRequestGuard::POLICIES ) as $policy_key ) {
+		$all_policy_rows_present = $all_policy_rows_present && str_contains( $security_html, 'data-policy-key="' . $policy_key . '"' );
+	}
+	adc_check( $all_policy_rows_present && str_contains( $security_html, 'account_auth' ) && str_contains( $security_html, 'auth_network' ) && str_contains( $security_html, 'application_auth' ) && str_contains( $security_html, 'application_network' ) && str_contains( $security_html, 'Atomic request-limit storage' ), 'The read-only security page renders every configured policy, including account, application-password and network ceilings, with storage readiness.' );
+	adc_check( ! str_contains( $security_html, 'disable-all' ) && str_contains( $security_html, 'does not validate proxy behavior' ) && str_contains( $security_html, 'No control here disables request protection' ), 'The security page does not expose a global disable control and does not present proxy configuration as proof of trust.' );
+	wp_set_current_user( 0 );
+	$forbidden_summary = PublicRequestGuard::summary();
+	adc_check( is_wp_error( $forbidden_summary ) && 'adc_rate_forbidden' === $forbidden_summary->get_error_code(), 'Security metadata remains protected by the audit-view capability.' );
+	wp_set_current_user( $admin );
 	adc_check( has_action( 'adc_prune_request_limits', array( PublicRequestGuard::class, 'prune' ) ) !== false, 'The bounded request-limit cleanup handler is registered for scheduled execution.' );
 
 	// Independent connections must receive exact atomic attempt numbers.

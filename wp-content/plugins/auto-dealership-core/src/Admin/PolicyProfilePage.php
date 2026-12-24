@@ -62,11 +62,50 @@ final class PolicyProfilePage {
 		echo '<div class="wrap adc-policy-page"><h1>' . esc_html__( 'Company policy profile', 'auto-dealership-core' ) . '</h1>';
 		echo '<div class="notice notice-warning"><p>' . esc_html__( 'This page records this WordPress installation’s approved policy decisions. Publishing this record does not change role grants, financial thresholds, exports, reports, or retention settings. Each policy must be mapped to a supported server-side setting and tested before operational activation.', 'auto-dealership-core' ) . '</p></div>';
 		if ( isset( $_GET['updated'] ) ) { echo '<div class="notice notice-success"><p>' . esc_html__( 'Policy-profile record updated.', 'auto-dealership-core' ) . '</p></div>'; }
+		self::operational_readiness();
 		self::current_record( $state['current'] );
 		if ( $state['draft'] ) { self::draft( $state['draft'], $state['current'] ); }
 		else { self::create_form(); }
 		if ( $state['history'] ) { self::history( $state['history'], (bool) $state['draft'] ); }
 		echo '</div>';
+	}
+
+	/** Read-only summary of supported settings; this panel never activates policy decisions. */
+	private static function operational_readiness(): void {
+		global $wpdb;
+		$before_error = (string) $wpdb->last_error;
+		$purchase_policy = \AutoDealership\Purchasing\PurchaseOrderService::policy();
+		$seller = array(
+			'name'    => trim( (string) get_option( 'adc_seller_name', get_bloginfo( 'name' ) ) ),
+			'tax'     => trim( (string) get_option( 'adc_seller_tax_number', '' ) ),
+			'phone'   => trim( (string) get_option( 'adc_seller_phone', '' ) ),
+			'address' => trim( (string) get_option( 'adc_seller_address', '' ) ),
+		);
+		$retention_days = absint( get_option( 'adc_privacy_retention_days', 0 ) );
+		$read_failed = '' !== (string) $wpdb->last_error && (string) $wpdb->last_error !== $before_error;
+		if ( $read_failed ) {
+			echo '<h2>' . esc_html__( 'Operational readiness snapshot', 'auto-dealership-core' ) . '</h2><div class="notice notice-error inline"><p>' . esc_html__( 'The supported settings could not be read safely. No readiness conclusion was made.', 'auto-dealership-core' ) . '</p></div>';
+			return;
+		}
+
+		$policy_fields = array( 'manager_limit', 'general_limit', 'cost_basis', 'approved_cancellation', 'version', 'approved_by', 'approved_at' );
+		$policy_ready = is_array( $purchase_policy ) && ! array_diff( $policy_fields, array_keys( $purchase_policy ) ) && (int) $purchase_policy['general_limit'] >= (int) $purchase_policy['manager_limit'] && in_array( $purchase_policy['cost_basis'], array( 'net', 'gross' ), true );
+		$seller_missing = array();
+		foreach ( array( 'name'=>'seller name', 'tax'=>'tax number', 'phone'=>'phone', 'address'=>'address' ) as $key => $label ) {
+			if ( '' === $seller[$key] ) { $seller_missing[] = $label; }
+		}
+		$retention_valid = 0 === $retention_days || ( $retention_days >= 30 && $retention_days <= 3650 );
+		$rows = array(
+			__( 'Purchase policy', 'auto-dealership-core' ) => $policy_ready ? __( 'Configured', 'auto-dealership-core' ) : __( 'Needs review', 'auto-dealership-core' ),
+			__( 'Seller identity settings', 'auto-dealership-core' ) => $seller_missing ? sprintf( __( 'Needs review; missing: %s', 'auto-dealership-core' ), implode( ', ', $seller_missing ) ) : __( 'Values present; legal validity is not assessed here', 'auto-dealership-core' ),
+			__( 'Identity retention setting', 'auto-dealership-core' ) => ! $retention_valid ? __( 'Invalid value; needs review', 'auto-dealership-core' ) : ( 0 === $retention_days ? __( 'Disabled', 'auto-dealership-core' ) : sprintf( __( 'Configured for %d days', 'auto-dealership-core' ), $retention_days ) ),
+		);
+		echo '<h2>' . esc_html__( 'Operational readiness snapshot', 'auto-dealership-core' ) . '</h2>';
+		echo '<p class="description">' . esc_html__( 'Read-only view of supported runtime settings. This summary does not approve, publish, or change any setting.', 'auto-dealership-core' ) . '</p>';
+		echo '<table class="widefat striped"><thead><tr><th scope="col">' . esc_html__( 'Area', 'auto-dealership-core' ) . '</th><th scope="col">' . esc_html__( 'Current state', 'auto-dealership-core' ) . '</th></tr></thead><tbody>';
+		foreach ( $rows as $area => $state ) { echo '<tr><th scope="row">' . esc_html( $area ) . '</th><td>' . esc_html( $state ) . '</td></tr>'; }
+		echo '</tbody></table>';
+		echo '<p><a class="button" href="' . esc_url( admin_url( 'admin.php?page=adc-settings&section=pricing' ) ) . '">' . esc_html__( 'Review seller identity settings', 'auto-dealership-core' ) . '</a> <a class="button" href="' . esc_url( admin_url( 'admin.php?page=adc-settings&section=privacy' ) ) . '">' . esc_html__( 'Review retention setting', 'auto-dealership-core' ) . '</a></p>';
 	}
 
 	private static function current_record( ?array $record ): void {

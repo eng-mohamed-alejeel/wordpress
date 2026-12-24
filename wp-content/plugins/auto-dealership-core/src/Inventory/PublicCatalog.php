@@ -234,7 +234,9 @@ final class PublicCatalog {
 		foreach ( array( 'brand', 'body_type', 'fuel_type', 'transmission', 'condition_key' ) as $field ) {
 			$options[ $field ] = $wpdb->get_col( "SELECT DISTINCT v.$field" . $base . " AND v.$field<>'' ORDER BY v.$field ASC LIMIT 250" ) ?: array();
 		}
-		$options['branches'] = $wpdb->get_results( 'SELECT DISTINCT b.id,b.name,b.city' . $base . ' ORDER BY b.name ASC LIMIT 250', ARRAY_A ) ?: array();
+		$branch_rows = $wpdb->get_results( 'SELECT DISTINCT b.id,b.name,b.city' . $base . ' ORDER BY b.name ASC LIMIT 250', ARRAY_A );
+		$options['branches_error'] = (bool) $wpdb->last_error;
+		$options['branches'] = $options['branches_error'] ? array() : ( $branch_rows ?: array() );
 		\AutoDealership\Content\StoredTranslations::prime( 'branches', wp_list_pluck( $options['branches'], 'id' ) );
 		foreach ( $options['branches'] as &$branch ) { $branch = \AutoDealership\Content\StoredTranslations::row( 'branches', $branch, true ); }
 		unset( $branch );

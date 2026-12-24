@@ -188,3 +188,87 @@ $failure_issue = (int) $wpdb->get_var( $wpdb->prepare( 'SELECT id FROM ' . Schem
 adc_check( is_array( VehicleIssueService::resolve( $failure_issue, 'Refund settled' ) ), 'Verified cancellation obligation allows hold resolution.' );
 adc_check( ! VehicleIntakeService::passed( $failure_vehicle ) && is_wp_error( VehicleService::transition( $failure_vehicle, 'available', 'Reuse old inspection' ) ), 'An inspection passed before hold resolution cannot release inventory.' );
 adc_check( is_array( VehicleIntakeService::inspect( $failure_vehicle, array( 'checklist'=>array_fill_keys( array( 'exterior','interior','engine','tires','vin' ), 'pass' ) ) ) ) && is_array( VehicleService::transition( $failure_vehicle, 'available', 'Fresh inspection passed' ) ), 'A fresh passed inspection after hold resolution permits availability.' );
+
+wp_set_current_user( $admin );
+$intake_fault_vehicle = VehicleService::create( array( 'vin'=>'4M8GDM9AXKP000099', 'stock_number'=>'INTAKE-FAULT-114', 'brand'=>'Synthetic', 'brand_id'=>$brand_reference['id'], 'model'=>'Intake Fault Fixture', 'model_year'=>2026, 'condition'=>'new', 'branch_id'=>$branch_a['id'], 'location_id'=>$location_reference['id'], 'retail_price'=>10000000 ) );
+adc_check( is_array( $intake_fault_vehicle ), 'Create isolated vehicle for intake database-failure scenarios.' );
+$intake_vehicle_id = (int) $intake_fault_vehicle['id'];
+$receipt_count = (int) $wpdb->get_var( $wpdb->prepare( 'SELECT COUNT(*) FROM ' . Schema::table( 'vehicle_receipts' ) . ' WHERE vehicle_id=%d', $intake_vehicle_id ) );
+$receipt_read_failure = $with_sql_failure(
+	static fn( $q ) => str_starts_with( $q, 'SELECT id,vehicle_id FROM ' . Schema::table( 'vehicle_receipts' ) ),
+	static fn() => VehicleIntakeService::receive( $intake_vehicle_id, array( 'condition'=>'good', 'document_reference'=>'INTAKE-114' ) )
+);
+adc_check( $error_is( $receipt_read_failure, 'adc_intake_database' ) && 500 === $receipt_read_failure->get_error_data()['status'] && $receipt_count === (int) $wpdb->get_var( $wpdb->prepare( 'SELECT COUNT(*) FROM ' . Schema::table( 'vehicle_receipts' ) . ' WHERE vehicle_id=%d', $intake_vehicle_id ) ), 'Receipt registration fails explicitly without creating evidence when its replay check fails.' );
+adc_check( is_array( VehicleIntakeService::receive( $intake_vehicle_id, array( 'condition'=>'good', 'document_reference'=>'INTAKE-114' ) ) ), 'Receipt registration succeeds after the read fault is removed.' );
+$receipt_gate_failure = $with_sql_failure(
+	static fn( $q ) => str_starts_with( $q, 'SELECT id FROM ' . Schema::table( 'vehicle_receipts' ) ),
+	static fn() => VehicleService::transition( $intake_vehicle_id, 'inspection', 'Begin intake fault fixture inspection' )
+);
+adc_check( $error_is( $receipt_gate_failure, 'adc_intake_database' ) && 'received' === $wpdb->get_var( $wpdb->prepare( 'SELECT status FROM ' . Schema::table( 'vehicles' ) . ' WHERE id=%d', $intake_vehicle_id ) ), 'Inspection cannot start when receipt evidence could not be verified.' );
+adc_check( is_array( VehicleService::transition( $intake_vehicle_id, 'inspection', 'Begin intake fault fixture inspection' ) ), 'Inspection starts after receipt evidence is verified.' );
+$inspection_count = (int) $wpdb->get_var( $wpdb->prepare( 'SELECT COUNT(*) FROM ' . Schema::table( 'vehicle_inspections' ) . ' WHERE vehicle_id=%d', $intake_vehicle_id ) );
+$latest_read_failure = $with_sql_failure(
+	static fn( $q ) => str_starts_with( $q, 'SELECT id,status,checklist,notes,evidence_media_ids,created_at FROM ' . Schema::table( 'vehicle_inspections' ) ),
+	static fn() => VehicleIntakeService::inspect( $intake_vehicle_id, array( 'checklist'=>array_fill_keys( array( 'exterior','interior','engine','tires','vin' ), 'pass' ) ) )
+);
+adc_check( $error_is( $latest_read_failure, 'adc_intake_database' ) && 500 === $latest_read_failure->get_error_data()['status'] && $inspection_count === (int) $wpdb->get_var( $wpdb->prepare( 'SELECT COUNT(*) FROM ' . Schema::table( 'vehicle_inspections' ) . ' WHERE vehicle_id=%d', $intake_vehicle_id ) ) && 'inspection' === $wpdb->get_var( $wpdb->prepare( 'SELECT status FROM ' . Schema::table( 'vehicles' ) . ' WHERE id=%d', $intake_vehicle_id ) ), 'Inspection replay-check failure does not create a duplicate record or change inventory state.' );
+adc_check( is_array( VehicleIntakeService::inspect( $intake_vehicle_id, array( 'checklist'=>array_fill_keys( array( 'exterior','interior','engine','tires','vin' ), 'pass' ) ) ) ), 'Inspection succeeds after the replay-check fault is removed.' );
+$passed_read_failure = $with_sql_failure(
+	static fn( $q ) => str_starts_with( $q, 'SELECT id,status FROM ' . Schema::table( 'vehicle_inspections' ) ),
+	static fn() => VehicleService::transition( $intake_vehicle_id, 'available', 'Approve fault fixture inspection' )
+);
+adc_check( $error_is( $passed_read_failure, 'adc_intake_database' ) && 'inspection' === $wpdb->get_var( $wpdb->prepare( 'SELECT status FROM ' . Schema::table( 'vehicles' ) . ' WHERE id=%d', $intake_vehicle_id ) ), 'Availability approval fails closed when the passed inspection cannot be verified.' );
+adc_check( is_array( VehicleService::transition( $intake_vehicle_id, 'available', 'Approve fault fixture inspection' ) ), 'Availability approval succeeds after inspection verification recovers.' );
+
+wp_set_current_user( $admin );
+$inventory_page_get = $_GET;
+$_GET = array( 'page'=>'adc-inventory-identity', 'section'=>'locations', 'vehicle_id'=>$vehicle );
+try {
+	$locations_failure_html = $with_sql_failure(
+		static fn( $q ) => str_starts_with( $q, 'SELECT l.id,l.branch_id,l.code,l.name,l.location_type,l.active,b.name branch_name FROM ' . Schema::table( 'locations' ) ),
+		static function () {
+			ob_start();
+			\AutoDealership\Admin\InventoryIdentityPage::render();
+			return ob_get_clean();
+		}
+	);
+} finally {
+	$_GET = $inventory_page_get;
+}
+adc_check( str_contains( $locations_failure_html, 'تعذر تحميل المواقع' ) && str_contains( $locations_failure_html, 'بيانات الموقع غير متاحة مؤقتًا' ) && ! str_contains( $locations_failure_html, 'name="location_id"' ), 'Inventory location page reports reference-read failures and withholds the move form.' );
+
+$reference_page_get = $_GET;
+$_GET = array( 'page'=>'adc-reference', 'section'=>'locations' );
+try {
+	$reference_locations_failure_html = $with_sql_failure(
+		static fn( $q ) => str_starts_with( $q, 'SELECT l.id,l.branch_id,l.code,l.name,l.location_type,l.active,b.name branch_name FROM ' . Schema::table( 'locations' ) ),
+		static function () {
+			ob_start();
+			\AutoDealership\Admin\ReferencePage::render();
+			return ob_get_clean();
+		}
+	);
+} finally {
+	$_GET = $reference_page_get;
+}
+adc_check( str_contains( $reference_locations_failure_html, 'تعذر تحميل قائمة المواقع' ) && ! str_contains( $reference_locations_failure_html, 'name="code"' ) && ! str_contains( $reference_locations_failure_html, 'name="branch_id"' ), 'Reference management reports location-list failures without showing an empty list or creation form.' );
+$_GET = array( 'page'=>'adc-reference', 'section'=>'locations' );
+try {
+	$reference_branches_failure_html = $with_sql_failure(
+		static fn( $q ) => str_starts_with( $q, 'SELECT id,code,name,city FROM ' . Schema::table( 'branches' ) ),
+		static function () {
+			ob_start();
+			\AutoDealership\Admin\ReferencePage::render();
+			return ob_get_clean();
+		}
+	);
+} finally {
+	$_GET = $reference_page_get;
+}
+adc_check( str_contains( $reference_branches_failure_html, 'تعذر تحميل قائمة الفروع' ) && ! str_contains( $reference_branches_failure_html, 'name="branch_id"' ) && str_contains( $reference_branches_failure_html, 'name="kind" value="location"' ), 'Reference management preserves loaded locations but withholds creation when branch choices cannot be loaded.' );
+$_GET = array( 'page'=>'adc-reference', 'section'=>'locations' );
+ob_start();
+\AutoDealership\Admin\ReferencePage::render();
+$reference_locations_normal_html = ob_get_clean();
+$_GET = $reference_page_get;
+adc_check( str_contains( $reference_locations_normal_html, 'name="branch_id"' ) && str_contains( $reference_locations_normal_html, 'name="code"' ), 'Reference management retains location creation when its source lists load successfully.' );

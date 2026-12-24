@@ -13,8 +13,9 @@ final class Reviews {
 	public static function version(int $id):?array {global $wpdb;return $wpdb->get_row($wpdb->prepare('SELECT * FROM '.PortalAccess::table('review_versions').' WHERE id=%d',$id),ARRAY_A)?:null;}
 	public static function submit(array $input,int $id=0) {
 		global $wpdb;if(!PortalAccess::ready()||!PortalAccess::verified()){return PortalAccess::error('adc_portal_verified',403);}
+		$branches=PortalAccess::branches_result();if(is_wp_error($branches)){return $branches;}
 		$name=trim(sanitize_text_field($input['name']??''));$body=trim(sanitize_textarea_field($input['body']??''));$rating=filter_var($input['rating']??0,FILTER_VALIDATE_INT);$branch=absint($input['branch']??0);$thread=absint($input['thread']??0);$locale='en'===($input['locale']??'')?'en':'ar';
-		if(!$name||mb_strlen($name)>100||str_contains($name,'@')||mb_strlen($body)<10||mb_strlen($body)>3000||$rating<1||$rating>5||'1'!==($input['consent']??'')||!in_array($branch,array_column(PortalAccess::branches(),'id'))){return PortalAccess::error('adc_portal_input');}
+		if(!$name||mb_strlen($name)>100||str_contains($name,'@')||mb_strlen($body)<10||mb_strlen($body)>3000||$rating<1||$rating>5||'1'!==($input['consent']??'')||!in_array($branch,array_column($branches,'id'))){return PortalAccess::error('adc_portal_input');}
 		if($thread){$context=self::context($thread);if(!$context||(int)$context['branch_id']!==$branch){return PortalAccess::error('adc_portal_forbidden',404);}}
 		$key=hash('sha256','review:'.get_current_user_id().':'.($thread?'thread:'.$thread:'branch:'.$branch));$hash=hash('sha256',wp_json_encode(array($rating,$name,$body,$locale)));
 		if(!Transaction::begin()){return PortalAccess::error();}

@@ -1,0 +1,240 @@
+{
+    "generated_at_utc": "2026-12-24T07:43:08+00:00",
+    "wordpress_version": "7.1.4",
+    "database_server": "10.11.19-MariaDB",
+    "environment_mode": "development",
+    "development_profile": "generic",
+    "checks": [
+        {
+            "id": "release_pair",
+            "status": "pass",
+            "summary": "Expected plugin and theme must be active, readable and on the same release version.",
+            "metrics": {
+                "plugin_version": "1.78.5",
+                "theme_version": "1.78.5"
+            }
+        },
+        {
+            "id": "obsolete_runtime_files",
+            "status": "pass",
+            "summary": "Obsolete tenant-specific runtime filenames must be removed after the new generic files are installed; the package does not delete files left by copy-only uploads.",
+            "metrics": {
+                "present": []
+            }
+        },
+        {
+            "id": "schema_marker",
+            "status": "pass",
+            "summary": "Installed schema marker must match the release contract.",
+            "metrics": {
+                "expected": "1.55.0",
+                "installed": "1.55.0"
+            }
+        },
+        {
+            "id": "schema_verification",
+            "status": "pass",
+            "summary": "All declared tables, columns, indexes and InnoDB engines must match the plugin contract.",
+            "metrics": {
+                "issue_count": 0,
+                "issues": []
+            }
+        },
+        {
+            "id": "public_origin",
+            "status": "pass",
+            "summary": "Development-only localhost origin recorded; production still requires a non-local HTTPS origin.",
+            "metrics": {
+                "home_origin": "http://localhost",
+                "site_origin": "http://localhost",
+                "environment_mode": "development",
+                "development_profile": "generic"
+            }
+        },
+        {
+            "id": "legal_pages",
+            "status": "pass",
+            "summary": "Privacy and terms pages must be published with substantive, non-placeholder text.",
+            "metrics": {
+                "privacy_published": true,
+                "terms_published": true,
+                "privacy_text_complete": true,
+                "terms_text_complete": true
+            }
+        },
+        {
+            "id": "legal_approval",
+            "status": "manual",
+            "summary": "Record the business/legal approval and effective date of both published texts.",
+            "metrics": []
+        },
+        {
+            "id": "editorial_placeholders",
+            "status": "pass",
+            "summary": "Published pages must not link to local or example-only destinations.",
+            "metrics": {
+                "affected_page_count": 0
+            }
+        },
+        {
+            "id": "development_data",
+            "status": "pass",
+            "summary": "Development fixtures must be retired or explicitly excluded from the public release.",
+            "metrics": {
+                "demo_marker_present": false,
+                "demo_vehicles": 0,
+                "demo_sales": 0,
+                "demo_customers": 0,
+                "demo_suppliers": 0,
+                "demo_posts": 0,
+                "demo_staff": 0,
+                "environment_mode": "development",
+                "development_profile": "generic"
+            }
+        },
+        {
+            "id": "business_data_approval",
+            "status": "manual",
+            "summary": "Record approved branches, inventory, offers, prices, vehicle-image matching/rights and alt text, contacts, consent, retention, roles and first-release policy decisions; no synthetic record counts as approval.",
+            "metrics": []
+        },
+        {
+            "id": "sales_inventory",
+            "status": "pass",
+            "summary": "Sales launch requires real available Onyx vehicles with full VINs and active branches. Catalogue availability alone is insufficient.",
+            "metrics": {
+                "operational_available": 1,
+                "source_needs_completion": 521,
+                "environment_mode": "development"
+            }
+        },
+        {
+            "id": "warehouse_branches",
+            "status": "pass",
+            "summary": "Map active Onyx warehouses to approved branches before completing source stock.",
+            "metrics": {
+                "unmapped_warehouse_count": 0,
+                "environment_mode": "development"
+            }
+        },
+        {
+            "id": "seller_identity",
+            "status": "pass",
+            "summary": "Approved seller name, address and Saudi VAT registration number must be recorded; format validation is not business approval.",
+            "metrics": []
+        },
+        {
+            "id": "purchase_policy",
+            "status": "pass",
+            "summary": "An approved purchasing policy must be saved before purchase operations.",
+            "metrics": []
+        },
+        {
+            "id": "retention_policy",
+            "status": "pass",
+            "summary": "Scheduled identity retention requires an approved duration from 30 to 3650 days. Financial source PDFs require their separate approved retention policy.",
+            "metrics": {
+                "retention_days": 30
+            }
+        },
+        {
+            "id": "catalog_reconciliation",
+            "status": "pass",
+            "summary": "Published vehicle mappings and eligible public rows must reconcile.",
+            "metrics": {
+                "vehicles": 523,
+                "mapped": 74,
+                "unmapped_published_posts": 0,
+                "duplicate_mappings": 0,
+                "invalid_mappings": 0,
+                "eligible_rows": 73,
+                "environment_mode": "development"
+            }
+        },
+        {
+            "id": "catalog_cutover",
+            "status": "pass",
+            "summary": "The reviewed real inventory must be the active public catalog authority.",
+            "metrics": {
+                "mode": "models",
+                "environment_mode": "development"
+            }
+        },
+        {
+            "id": "provider_safety",
+            "status": "pass",
+            "summary": "Provider routes must remain disabled until their contracts and staging evidence are approved.",
+            "metrics": {
+                "enabled_event_count": 0
+            }
+        },
+        {
+            "id": "provider_acceptance",
+            "status": "manual",
+            "summary": "Decide which providers belong to this release; attach approved contracts and staging reconciliation before enabling any route.",
+            "metrics": []
+        },
+        {
+            "id": "media_references",
+            "status": "pass",
+            "summary": "Referenced local media must exist under uploads.",
+            "metrics": {
+                "referenced": 4,
+                "present": 4,
+                "missing": 0,
+                "unsafe": 0
+            }
+        },
+        {
+            "id": "config_version_control",
+            "status": "pass",
+            "summary": "The release commit and index must exclude the live configuration and secrets.",
+            "metrics": {
+                "index_tracked": false,
+                "head_tracked": false
+            }
+        },
+        {
+            "id": "historical_secret_review",
+            "status": "manual",
+            "summary": "Review and rotate any live credentials or salts previously committed to repository history.",
+            "metrics": []
+        },
+        {
+            "id": "external_scheduler",
+            "status": "manual",
+            "summary": "Verify a real scheduler, mail delivery, queue health and alert routing on staging.",
+            "metrics": []
+        },
+        {
+            "id": "security_review",
+            "status": "manual",
+            "summary": "Attach proxy/WAF, security-header, dependency, upload, access-control and manual security review evidence.",
+            "metrics": []
+        },
+        {
+            "id": "accessibility_performance",
+            "status": "manual",
+            "summary": "Attach human Arabic/English accessibility review and production-like browser/load/cache measurements.",
+            "metrics": []
+        },
+        {
+            "id": "recovery_offsite",
+            "status": "manual",
+            "summary": "Attach encrypted off-site backup, separate-host restore and recovery-time/data-loss evidence.",
+            "metrics": []
+        },
+        {
+            "id": "deployment_approval",
+            "status": "manual",
+            "summary": "Record release artifact, maintenance window, rollback trigger, operators and technical/business sign-off.",
+            "metrics": []
+        }
+    ],
+    "totals": {
+        "pass": 18,
+        "fail": 0,
+        "manual": 9
+    },
+    "release_ready": false
+}

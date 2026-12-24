@@ -618,6 +618,66 @@ ob_start();
 \AutoDealership\Admin\OperationsPages::render_area_reports();
 $crm_auditor_report_html = ob_get_clean();
 adc_check( (int) ( $crm_auditor_summary['total'] ?? 0 ) > 0 && array() === $crm_auditor_leads && str_contains( $crm_auditor_report_html, 'حسابك مخصص للتقارير المجمعة فقط' ) && ! str_contains( $crm_auditor_report_html, 'page=adc-crm"' ), 'Report-only roles receive branch-scoped aggregate CRM metrics without opportunity records or a CRM board link.' );
+$crm_summary_query_faults = 0;
+$crm_summary_query_fault = static function ( string $sql ) use ( &$crm_summary_query_faults, $crm_leads ): string {
+	if ( $crm_summary_query_faults < 2 && 0 === strpos( $sql, 'SELECT COUNT(*) total,' ) ) {
+		++$crm_summary_query_faults;
+		return "SELECT missing_column FROM $crm_leads";
+	}
+	return $sql;
+};
+$crm_summary_previous_suppress = $wpdb->suppress_errors( true );
+add_filter( 'query', $crm_summary_query_fault );
+try {
+	$crm_failed_auditor_summary = LeadService::pipeline_summary();
+	ob_start();
+	\AutoDealership\Admin\OperationsPages::render_area_reports();
+	$crm_failed_auditor_report_html = ob_get_clean();
+} finally {
+	remove_filter( 'query', $crm_summary_query_fault );
+	$wpdb->suppress_errors( $crm_summary_previous_suppress );
+}
+adc_check( 2 === $crm_summary_query_faults && is_wp_error( $crm_failed_auditor_summary ) && 'adc_lead_summary_query' === $crm_failed_auditor_summary->get_error_code() && str_contains( $crm_failed_auditor_report_html, 'تعذر تحميل مؤشرات CRM' ) && ! str_contains( $crm_failed_auditor_report_html, 'adc-crm-summary' ), 'Aggregate CRM overview reports database failures instead of displaying false zero metrics.' );
+wp_set_current_user( $crm_report_manager );
+$crm_user_count_fault_injected = false;
+$crm_user_count_fault = static function ( string $sql ) use ( &$crm_user_count_fault_injected, $crm_leads ): string {
+	if ( ! $crm_user_count_fault_injected && 0 === strpos( $sql, "SELECT COUNT(*) FROM $crm_leads l INNER JOIN" ) ) {
+		$crm_user_count_fault_injected = true;
+		return "SELECT missing_column FROM $crm_leads";
+	}
+	return $sql;
+};
+$crm_user_count_previous_suppress = $wpdb->suppress_errors( true );
+add_filter( 'query', $crm_user_count_fault );
+try {
+	$crm_failed_user_summary = LeadService::pipeline_summary();
+} finally {
+	remove_filter( 'query', $crm_user_count_fault );
+	$wpdb->suppress_errors( $crm_user_count_previous_suppress );
+}
+adc_check( $crm_user_count_fault_injected && is_wp_error( $crm_failed_user_summary ) && 'adc_lead_summary_query' === $crm_failed_user_summary->get_error_code(), 'CRM-user pipeline summary fails closed when an individual count query fails.' );
+$crm_user_metrics_fault_injected = false;
+$crm_user_metrics_fault = static function ( string $sql ) use ( &$crm_user_metrics_fault_injected, $crm_leads ): string {
+	if ( ! $crm_user_metrics_fault_injected && 0 === strpos( $sql, "SELECT COALESCE(SUM(CASE WHEN l.outcome='won'" ) ) {
+		$crm_user_metrics_fault_injected = true;
+		return "SELECT missing_column FROM $crm_leads";
+	}
+	return $sql;
+};
+$crm_user_previous_get = $_GET;
+$_GET = array( 'page'=>'adc-crm' );
+$crm_user_metrics_previous_suppress = $wpdb->suppress_errors( true );
+add_filter( 'query', $crm_user_metrics_fault );
+ob_start();
+try {
+	\AutoDealership\Admin\OperationsPages::render_leads();
+	$crm_failed_user_dashboard_html = ob_get_clean();
+} finally {
+	remove_filter( 'query', $crm_user_metrics_fault );
+	$wpdb->suppress_errors( $crm_user_metrics_previous_suppress );
+	$_GET = $crm_user_previous_get;
+}
+adc_check( $crm_user_metrics_fault_injected && str_contains( $crm_failed_user_dashboard_html, 'تعذر تحميل مؤشرات CRM' ) && ! str_contains( $crm_failed_user_dashboard_html, 'adc-crm-summary' ), 'CRM dashboard reports summary-query failures without rendering misleading metrics.' );
 wp_set_current_user( $admin );
 $crm_previous_timezone = get_option( 'timezone_string' );
 update_option( 'timezone_string', 'Asia/Riyadh' );
@@ -631,8 +691,129 @@ $wpdb->update( $crm_leads, array( 'created_at'=>$crm_timezone_created ), array( 
 $crm_timezone_report = \AutoDealership\Reports\LeadPerformanceReport::summary( $crm_timezone_day, $crm_timezone_day );
 $crm_timezone_expected = (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM $crm_leads WHERE branch_id=%d AND work_type='sales_opportunity' AND created_at>=%s AND created_at<%s", (int) $branch_b['id'], $crm_timezone_start->setTimezone( new DateTimeZone( 'UTC' ) )->format( 'Y-m-d H:i:s' ), $crm_timezone_end->setTimezone( new DateTimeZone( 'UTC' ) )->format( 'Y-m-d H:i:s' ) ) );
 $crm_timezone_actual = is_array( $crm_timezone_report ) ? array_sum( array_column( array_values( array_filter( $crm_timezone_report['branches'], static fn( $row ) => (int) $row['branch_id'] === (int) $branch_b['id'] ) ), 'total' ) ) : -1;
-update_option( 'timezone_string', $crm_previous_timezone );
 adc_check( is_array( $crm_timezone_report ) && $crm_timezone_expected === $crm_timezone_actual && $crm_timezone_expected > 0, 'CRM report date filters follow the WordPress timezone while querying UTC timestamps.' );
+$crm_area_report_query = new ReflectionMethod( \AutoDealership\Admin\AreaReportsPage::class, 'query' );
+$crm_area_report_query->setAccessible( true );
+$crm_area_timezone_report = $crm_area_report_query->invoke( null, $crm_timezone_day, $crm_timezone_day, (int) $branch_b['id'], 0, '', '' );
+$crm_area_timezone_actual = is_array( $crm_area_timezone_report ) ? (int) $crm_area_timezone_report['totals']['total'] : -1;
+adc_check( is_array( $crm_area_timezone_report ) && $crm_timezone_expected === $crm_area_timezone_actual && $crm_timezone_expected > 0, 'Detailed CRM report uses the same site-local day boundaries as CRM performance reporting.' );
+$crm_timezone_original = $wpdb->get_row( $wpdb->prepare( "SELECT stage,outcome,closed_at,sale_amount FROM $crm_leads WHERE id=%d", (int) $crm_timezone_lead['id'] ), ARRAY_A );
+$crm_archive_days = max( 1, absint( get_option( 'adc_lead_archive_days', 30 ) ) );
+$crm_old_closed_at = gmdate( 'Y-m-d H:i:s', time() - ( $crm_archive_days + 2 ) * DAY_IN_SECONDS );
+wp_set_current_user( $admin );
+$crm_admin_before_archive = LeadService::pipeline_summary();
+wp_set_current_user( $crm_report_auditor );
+$crm_auditor_before_archive = LeadService::pipeline_summary();
+$wpdb->update( $crm_leads, array( 'stage'=>'lost', 'outcome'=>'lost', 'closed_at'=>$crm_old_closed_at ), array( 'id'=>(int) $crm_timezone_lead['id'] ), array( '%s', '%s', '%s' ), array( '%d' ) );
+wp_set_current_user( $admin );
+$crm_admin_after_archive = LeadService::pipeline_summary();
+wp_set_current_user( $crm_report_auditor );
+$crm_auditor_after_archive = LeadService::pipeline_summary();
+adc_check( is_array( $crm_admin_before_archive ) && is_array( $crm_admin_after_archive ) && (int) $crm_admin_before_archive['total'] - 1 === (int) $crm_admin_after_archive['total'] && is_array( $crm_auditor_before_archive ) && is_array( $crm_auditor_after_archive ) && (int) $crm_auditor_before_archive['total'] - 1 === (int) $crm_auditor_after_archive['total'], 'Aggregate-only and CRM-user summaries apply the same closed-lead retention window.' );
+if ( is_array( $crm_timezone_original ) ) {
+	$wpdb->update( $crm_leads, $crm_timezone_original, array( 'id'=>(int) $crm_timezone_lead['id'] ), array( '%s', '%s', '%s', '%d' ), array( '%d' ) );
+}
+$crm_local_month_start = new DateTimeImmutable( 'first day of this month 00:00:00', wp_timezone() );
+$crm_local_month_start_utc = $crm_local_month_start->setTimezone( new DateTimeZone( 'UTC' ) )->format( 'Y-m-d H:i:s' );
+$crm_month_closed_at = $crm_local_month_start->modify( '+30 minutes' )->setTimezone( new DateTimeZone( 'UTC' ) )->format( 'Y-m-d H:i:s' );
+$crm_month_sale_amount = 123456;
+wp_set_current_user( $admin );
+$crm_admin_before_month = LeadService::pipeline_summary();
+wp_set_current_user( $crm_report_auditor );
+$crm_auditor_before_month = LeadService::pipeline_summary();
+$wpdb->update( $crm_leads, array( 'stage'=>'won', 'outcome'=>'won', 'closed_at'=>$crm_month_closed_at, 'sale_amount'=>$crm_month_sale_amount ), array( 'id'=>(int) $crm_timezone_lead['id'] ), array( '%s', '%s', '%s', '%d' ), array( '%d' ) );
+wp_set_current_user( $admin );
+$crm_admin_after_month = LeadService::pipeline_summary();
+wp_set_current_user( $crm_report_auditor );
+$crm_auditor_after_month = LeadService::pipeline_summary();
+adc_check( is_array( $crm_admin_before_month ) && is_array( $crm_admin_after_month ) && (int) $crm_admin_before_month['month_sales_amount'] + $crm_month_sale_amount === (int) $crm_admin_after_month['month_sales_amount'] && is_array( $crm_auditor_before_month ) && is_array( $crm_auditor_after_month ) && (int) $crm_auditor_before_month['month_sales_amount'] + $crm_month_sale_amount === (int) $crm_auditor_after_month['month_sales_amount'] && $crm_local_month_start_utc < gmdate( 'Y-m-01 00:00:00' ), 'CRM monthly sales use the WordPress-local month boundary for both detailed and aggregate-only summaries.' );
+if ( is_array( $crm_timezone_original ) ) {
+	$wpdb->update( $crm_leads, $crm_timezone_original, array( 'id'=>(int) $crm_timezone_lead['id'] ), array( '%s', '%s', '%s', '%d' ), array( '%d' ) );
+}
+wp_set_current_user( $admin );
+$crm_area_query_fault_injected = false;
+$crm_area_query_fault = static function ( string $sql ) use ( &$crm_area_query_fault_injected, $crm_leads ): string {
+	if ( ! $crm_area_query_fault_injected && 0 === strpos( $sql, 'SELECT l.owner_user_id,' ) ) {
+		$crm_area_query_fault_injected = true;
+		return "SELECT missing_column FROM $crm_leads";
+	}
+	return $sql;
+};
+$crm_area_previous_suppress = $wpdb->suppress_errors( true );
+add_filter( 'query', $crm_area_query_fault );
+try {
+	$crm_area_failed_query = $crm_area_report_query->invoke( null, $crm_timezone_day, $crm_timezone_day, (int) $branch_b['id'], 0, '', '' );
+} finally {
+	remove_filter( 'query', $crm_area_query_fault );
+	$wpdb->suppress_errors( $crm_area_previous_suppress );
+}
+adc_check( $crm_area_query_fault_injected && is_wp_error( $crm_area_failed_query ) && 'adc_area_report_query' === $crm_area_failed_query->get_error_code(), 'Detailed CRM report fails closed when an aggregate query fails.' );
+$crm_area_previous_query_hits = 0;
+$crm_area_previous_query_fault = static function ( string $sql ) use ( &$crm_area_previous_query_hits, $crm_leads ): string {
+	if ( 0 === strpos( $sql, 'SELECT l.owner_user_id,' ) ) {
+		++$crm_area_previous_query_hits;
+		if ( 2 === $crm_area_previous_query_hits ) { return "SELECT missing_column FROM $crm_leads"; }
+	}
+	return $sql;
+};
+$crm_area_previous_suppress = $wpdb->suppress_errors( true );
+add_filter( 'query', $crm_area_previous_query_fault );
+$crm_area_previous_get = $_GET;
+$_GET = array( 'page'=>'adc-crm-reports', 'from'=>$crm_timezone_day, 'to'=>$crm_timezone_day, 'branch_id'=>(int) $branch_b['id'] );
+ob_start();
+try {
+	\AutoDealership\Admin\AreaReportsPage::render();
+} finally {
+	remove_filter( 'query', $crm_area_previous_query_fault );
+	$wpdb->suppress_errors( $crm_area_previous_suppress );
+	$_GET = $crm_area_previous_get;
+}
+$crm_area_previous_html = ob_get_clean();
+adc_check( 2 === $crm_area_previous_query_hits && str_contains( $crm_area_previous_html, 'تعذر تحميل بيانات الفترة السابقة' ) && str_contains( $crm_area_previous_html, 'adc-crm-summary' ), 'Detailed CRM report warns when comparison data fails while preserving the current-period report.' );
+$crm_area_previous_get = $_GET;
+$_GET = array( 'page'=>'adc-crm-reports', 'from'=>$crm_timezone_day, 'to'=>$crm_timezone_day, 'branch_id'=>(int) $branch_b['id'] );
+ob_start();
+\AutoDealership\Admin\AreaReportsPage::render();
+$crm_area_timezone_html = ob_get_clean();
+$_GET = $crm_area_previous_get;
+adc_check( str_contains( $crm_area_timezone_html, 'name="from" value="' . esc_attr( $crm_timezone_day ) . '"' ) && str_contains( $crm_area_timezone_html, 'Asia/Riyadh' ), 'Detailed CRM report explains the configured site timezone alongside its date filter.' );
+$crm_area_branch_prefix = 'SELECT id,code,name,city FROM ' . Schema::table( 'branches' ) . ' WHERE active = 1';
+$crm_area_branch_hits = 0;
+$crm_area_branch_fault = static function ( string $sql ) use ( &$crm_area_branch_hits, $crm_area_branch_prefix ): string {
+	if ( str_starts_with( $sql, $crm_area_branch_prefix ) ) { ++$crm_area_branch_hits; return 'SELECT * FROM missing_area_report_branch'; }
+	return $sql;
+};
+$crm_area_branch_suppress = $wpdb->suppress_errors( true );
+$crm_area_branch_previous_get = $_GET;
+$_GET = array( 'page'=>'adc-crm-reports', 'from'=>$crm_timezone_day, 'to'=>$crm_timezone_day, 'branch_id'=>(int) $branch_b['id'] );
+add_filter( 'query', $crm_area_branch_fault );
+ob_start();
+try {
+	\AutoDealership\Admin\AreaReportsPage::render();
+	$crm_area_branch_html = (string) ob_get_contents();
+} finally {
+	ob_end_clean();
+	remove_filter( 'query', $crm_area_branch_fault );
+	$wpdb->suppress_errors( $crm_area_branch_suppress );
+	$_GET = $crm_area_branch_previous_get;
+}
+adc_check(
+	1 === $crm_area_branch_hits
+	&& str_contains( $crm_area_branch_html, 'تعذر تحميل قائمة الفروع' )
+	&& ! str_contains( $crm_area_branch_html, '<select name="branch_id"' )
+	&& str_contains( $crm_area_branch_html, 'name="branch_id" value="0"' )
+	&& str_contains( $crm_area_branch_html, 'adc-crm-summary' ),
+	'Detailed CRM report disables only the branch filter on a branch-list failure and continues with unfiltered report results.'
+);
+$crm_performance_previous_get = $_GET;
+$_GET = array( 'page'=>'adc-lead-performance' );
+ob_start();
+\AutoDealership\Admin\OperationsPages::render_lead_performance();
+$crm_performance_timezone_html = ob_get_clean();
+$_GET = $crm_performance_previous_get;
+$crm_performance_default_from = $crm_timezone_start->modify( '-29 days' )->format( 'Y-m-d' );
+adc_check( str_contains( $crm_performance_timezone_html, 'name="from" value="' . esc_attr( $crm_performance_default_from ) . '"' ) && str_contains( $crm_performance_timezone_html, 'name="to" value="' . esc_attr( $crm_timezone_day ) . '"' ), 'CRM performance date defaults follow the configured site calendar.' );
+update_option( 'timezone_string', $crm_previous_timezone );
 $crm_history_order_lead = LeadService::create_public( array( 'name'=>'Stage duration order fixture', 'mobile'=>'+966500000972', 'branch_id'=>(int) $branch_b['id'], 'car_id'=>999, 'opportunity_type'=>'sales_opportunity' ) );
 if ( ! is_array( $crm_history_order_lead ) ) { throw new RuntimeException( 'CRM stage-duration fixture creation failed.' ); }
 $wpdb->delete( $crm_stage_history, array( 'lead_id'=>(int) $crm_history_order_lead['id'] ), array( '%d' ) );
@@ -677,6 +858,25 @@ $crm_marketing_report_html = ob_get_clean();
 $_GET = $crm_marketing_previous_get;
 wp_set_current_user( $admin );
 adc_check( str_contains( $crm_marketing_report_html, 'مقاييس الأداء المعروضة مجمعة للحملة' ) && ! str_contains( $crm_marketing_report_html, 'أداء موظفي المبيعات' ) && ! str_contains( $crm_marketing_report_html, 'name="owner_user_id"' ) && ! str_contains( $crm_marketing_report_html, get_userdata( $sales_b )->display_name ), 'Campaign metrics retain campaign-level aggregates without rendering employee names or identifiers.' );
+$crm_marketing_timezone_previous = get_option( 'timezone_string' );
+$crm_marketing_fixture = $wpdb->get_row( $wpdb->prepare( "SELECT campaign,platform,created_by,created_at FROM $crm_leads WHERE id=%d", (int) $crm_timezone_lead['id'] ), ARRAY_A );
+if ( ! $crm_marketing_fixture ) { throw new RuntimeException( 'Marketing timezone fixture missing.' ); }
+$crm_marketing_campaign = 'Local-day campaign fixture ' . (int) $crm_timezone_lead['id'];
+update_option( 'timezone_string', 'Asia/Riyadh' );
+$crm_marketing_local_day = current_time( 'Y-m-d' );
+$crm_marketing_local_fixture_time = ( new DateTimeImmutable( $crm_marketing_local_day . ' 00:30:00', wp_timezone() ) )->setTimezone( new DateTimeZone( 'UTC' ) )->format( 'Y-m-d H:i:s' );
+$wpdb->update( $crm_leads, array( 'campaign'=>$crm_marketing_campaign, 'platform'=>'Google', 'created_by'=>(int) $crm_marketer, 'created_at'=>$crm_marketing_local_fixture_time ), array( 'id'=>(int) $crm_timezone_lead['id'] ), array( '%s','%s','%d','%s' ), array( '%d' ) );
+$crm_marketing_timezone_previous_get = $_GET;
+wp_set_current_user( $crm_marketer );
+$_GET = array( 'page'=>'adc-marketing-reports', 'period'=>'today' );
+ob_start();
+\AutoDealership\Admin\OperationsPages::render_marketing_reports();
+$crm_marketing_timezone_html = ob_get_clean();
+$_GET = $crm_marketing_timezone_previous_get;
+$wpdb->update( $crm_leads, $crm_marketing_fixture, array( 'id'=>(int) $crm_timezone_lead['id'] ), array( '%s','%s','%d','%s' ), array( '%d' ) );
+update_option( 'timezone_string', $crm_marketing_timezone_previous );
+wp_set_current_user( $admin );
+adc_check( str_contains( $crm_marketing_timezone_html, $crm_marketing_campaign ) && str_contains( $crm_marketing_timezone_html, 'Asia/Riyadh' ), 'Marketing today filter includes records from the site-local day and discloses its timezone.' );
 $crm_crm_previous_get = $_GET;
 $_GET = array( 'page'=>'adc-crm' );
 wp_set_current_user( $sales_b );
@@ -703,7 +903,31 @@ ob_start();
 \AutoDealership\Admin\OperationsPages::render_leads();
 $crm_list_html = ob_get_clean();
 $_GET = $crm_crm_previous_get;
-adc_check( 2 === substr_count( $crm_list_html, 'name="idempotency_key"' ) && str_contains( $crm_list_html, 'class="card adc-sales-intake"' ) && ! str_contains( $crm_list_html, 'class="card adc-marketing-intake"' ) && str_contains( $crm_list_html, 'data-crm-board-status' ) && ! str_contains( $crm_list_html, 'data-lead-stage-form' ) && str_contains( $crm_list_html, 'name="campaign" value="Autumn campaign"' ), 'CRM intake forms render once per permitted intake type and the board offers drag-and-drop stage changes without a stage selector while retaining marketing filters.' );
+adc_check( 2 === substr_count( $crm_list_html, 'name="idempotency_key"' ) && str_contains( $crm_list_html, 'class="card adc-sales-intake"' ) && str_contains( $crm_list_html, '<select name="branch_id"' ) && ! str_contains( $crm_list_html, 'class="card adc-marketing-intake"' ) && str_contains( $crm_list_html, 'data-crm-board-status' ) && ! str_contains( $crm_list_html, 'data-lead-stage-form' ) && str_contains( $crm_list_html, 'name="campaign" value="Autumn campaign"' ), 'CRM intake forms render once per permitted intake type and the board offers drag-and-drop stage changes without a stage selector while retaining marketing filters.' );
+$crm_branch_query_prefix = 'SELECT id,code,name,city FROM ' . Schema::table( 'branches' );
+$crm_branch_previous_get = $_GET;
+$crm_branch_failure_html = $with_sql_failure(
+	static fn( $query ) => str_starts_with( $query, $crm_branch_query_prefix ),
+	static function () use ( &$crm_branch_previous_get ): string {
+		$_GET = array( 'page'=>'adc-crm' );
+		ob_start();
+		try {
+			\AutoDealership\Admin\OperationsPages::render_leads();
+			return (string) ob_get_contents();
+		} finally {
+			ob_end_clean();
+			$_GET = $crm_branch_previous_get;
+		}
+	}
+);
+adc_check(
+	str_contains( $crm_branch_failure_html, 'تعذر تحميل قائمة الفروع' )
+	&& ! str_contains( $crm_branch_failure_html, '<select name="branch_id"' )
+	&& ! str_contains( $crm_branch_failure_html, 'class="card adc-sales-intake"' )
+	&& ! str_contains( $crm_branch_failure_html, 'class="card adc-marketing-intake-v2"' )
+	&& str_contains( $crm_branch_failure_html, 'data-crm-board-status' ),
+	'CRM reports branch-list failures and withholds only the branch filter and branch-dependent intake forms while retaining the lead board.'
+);
 adc_check(
 	str_contains( $crm_list_html, '<form method="post"' ) && str_contains( $crm_list_html, 'name="action" value="adc_export_leads"' )
 	&& str_contains( $crm_list_html, 'name="campaign" value="Autumn campaign"' )
@@ -711,6 +935,35 @@ adc_check(
 	&& str_contains( $crm_list_html, 'name="created_by" value="' . (int) $admin . '"' )
 	&& str_contains( $crm_list_html, 'name="purpose" required' ) && str_contains( $crm_list_html, 'name="reason" required' ),
 	'CRM export form uses POST, carries active filters, and requires purpose and reason.'
+);
+$crm_request_page_previous_get = $_GET;
+$crm_request_page = static function () use ( &$crm_request_page_previous_get ): string {
+	$_GET = array( 'page'=>'adc-customer-requests' );
+	ob_start();
+	try {
+		\AutoDealership\Admin\OperationsPages::render_customer_requests();
+		return (string) ob_get_contents();
+	} finally {
+		ob_end_clean();
+		$_GET = $crm_request_page_previous_get;
+	}
+};
+$crm_customer_requests_html = $crm_request_page();
+adc_check(
+	str_contains( $crm_customer_requests_html, 'name="action" value="adc_convert_customer_request"' )
+	&& str_contains( $crm_customer_requests_html, 'name="action" value="adc_update_customer_request"' ),
+	'Customer-service queue retains conversion and request-status actions when branch references load successfully.'
+);
+$crm_customer_requests_failure_html = $with_sql_failure(
+	static fn( $query ) => str_starts_with( $query, $crm_branch_query_prefix ),
+	$crm_request_page
+);
+adc_check(
+	str_contains( $crm_customer_requests_failure_html, 'تعذر تحميل قائمة الفروع' )
+	&& ! str_contains( $crm_customer_requests_failure_html, 'name="action" value="adc_convert_customer_request"' )
+	&& str_contains( $crm_customer_requests_failure_html, 'name="action" value="adc_update_customer_request"' )
+	&& str_contains( $crm_customer_requests_failure_html, 'Synthetic CRM' ),
+	'Customer-service queue reports branch failures and disables conversion while preserving request visibility and status updates.'
 );
 $crm_admin_user->remove_cap( 'adc_export_crm_leads' );
 clean_user_cache( $admin );

@@ -125,13 +125,14 @@ final class OperationalReport {
 	}
 
 	private static function range( string $from, string $to ) {
-		$timezone = new \DateTimeZone( 'UTC' );
-		$start = \DateTimeImmutable::createFromFormat( '!Y-m-d', $from, $timezone );
-		$end = \DateTimeImmutable::createFromFormat( '!Y-m-d', $to, $timezone );
-		if ( ! $start || ! $end || $start->format( 'Y-m-d' ) !== $from || $end->format( 'Y-m-d' ) !== $to || $end < $start || $start->diff( $end )->days > self::MAX_DAYS ) {
+		if ( '' === $from || '' === $to ) {
 			return self::error( 'adc_report_dates', 400 );
 		}
-		return array( $from . ' 00:00:00', $end->modify( '+1 day' )->format( 'Y-m-d 00:00:00' ) );
+		$range = ReportDateRange::normalize( array( 'from'=>$from, 'to'=>$to ), self::MAX_DAYS );
+		if ( is_wp_error( $range ) ) {
+			return self::error( 'adc_report_dates', 400 );
+		}
+		return array( $range['from_utc'], $range['to_utc'] );
 	}
 
 	private static function csv( array $report ): string {

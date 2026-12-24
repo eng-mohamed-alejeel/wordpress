@@ -22,6 +22,7 @@ use AutoDealership\Privacy\PrivacyTools;
 use AutoDealership\Core\ConfigurationService;
 use AutoDealership\Privacy\RetentionService;
 use AutoDealership\Reports\FinancialExport;
+use AutoDealership\Admin\OperationalReportPage;
 use AutoDealership\Migration\MigrationInventory;
 use AutoDealership\Reference\ReferenceService;
 use AutoDealership\Marketing\AffiliateCommissionService;
@@ -757,12 +758,65 @@ wp_set_current_user( $manager_a );
 adc_check( is_wp_error( VehicleService::transition( $vehicle, 'returned', 'Bypass documented return' ) ), 'Delivered inventory cannot bypass the documented return workflow.' );
 $wrong_return = $return_input; $wrong_return['location_id'] = $location_reference_b['id'];
 adc_check( is_wp_error( VehicleReturnService::receive( $delivery['id'], $wrong_return ) ), 'A returned vehicle cannot be received into another branch location.' );
+$return_location_read_prefix = 'SELECT id,branch_id,name,location_type FROM ' . Schema::table( 'locations' ) . ' WHERE id=';
+$return_location_read_fault_injected = false;
+$return_location_read_fault = static function ( string $sql ) use ( &$return_location_read_fault_injected, $return_location_read_prefix ): string {
+	if ( ! $return_location_read_fault_injected && str_contains( $sql, $return_location_read_prefix ) ) { $return_location_read_fault_injected = true; return 'SELECT missing_column FROM ' . Schema::table( 'locations' ); }
+	return $sql;
+};
+$previous_suppression = $wpdb->suppress_errors( true );
+add_filter( 'query', $return_location_read_fault );
+try { $failed_return_location_read = VehicleReturnService::receive( $delivery['id'], $return_input ); }
+finally { remove_filter( 'query', $return_location_read_fault ); $wpdb->suppress_errors( $previous_suppression ); }
+$return_location_error_data = is_wp_error( $failed_return_location_read ) ? $failed_return_location_read->get_error_data() : array();
+adc_check( $return_location_read_fault_injected && is_wp_error( $failed_return_location_read ) && 'adc_reference_read_failed' === $failed_return_location_read->get_error_code() && is_array( $return_location_error_data ) && 503 === (int) ( $return_location_error_data['status'] ?? 0 ) && 'delivered' === $wpdb->get_var( $wpdb->prepare( "SELECT status FROM $vehicles WHERE id=%d", $vehicle ) ) && '0' === (string) $wpdb->get_var( 'SELECT COUNT(*) FROM ' . Schema::table( 'vehicle_returns' ) ), 'Return processing reports location read failure and preserves delivered inventory for retry.' );
+$dispatch_return_with_read_fault = static function ( string $version ) use ( $wpdb, $return_location_read_prefix, $delivery, $return_input ) {
+	$fault_injected = false;
+	$fault = static function ( string $sql ) use ( &$fault_injected, $return_location_read_prefix ): string {
+		if ( ! $fault_injected && str_contains( $sql, $return_location_read_prefix ) ) { $fault_injected = true; return 'SELECT missing_column FROM ' . Schema::table( 'locations' ); }
+		return $sql;
+	};
+	$request = new WP_REST_Request( 'POST', '/auto-dealership/' . $version . '/deliveries/' . (int) $delivery['id'] . '/return' );
+	$request->set_body_params( $return_input );
+	$previous_suppression = $wpdb->suppress_errors( true );
+	add_filter( 'query', $fault );
+	try { $response = rest_do_request( $request ); }
+	finally { remove_filter( 'query', $fault ); $wpdb->suppress_errors( $previous_suppression ); }
+	if ( 'v2' === $version && $response instanceof WP_REST_Response ) { $response = apply_filters( 'rest_post_dispatch', $response, rest_get_server(), $request ); }
+	return array( $response, $fault_injected );
+};
+foreach ( array( 'v1', 'v2' ) as $version ) {
+	list( $return_api_failure, $return_api_fault_injected ) = $dispatch_return_with_read_fault( $version );
+	$return_api_data = $return_api_failure instanceof WP_REST_Response ? $return_api_failure->get_data() : array();
+	$return_api_error_code = 'v2' === $version ? ( $return_api_data['error']['code'] ?? '' ) : ( $return_api_data['code'] ?? '' );
+	adc_check( $return_api_fault_injected && $return_api_failure instanceof WP_REST_Response && 503 === $return_api_failure->get_status() && 'adc_reference_read_failed' === $return_api_error_code, strtoupper( $version ) . ' return REST endpoint preserves the 503 location-read failure contract.' );
+}
+adc_check( 'delivered' === $wpdb->get_var( $wpdb->prepare( "SELECT status FROM $vehicles WHERE id=%d", $vehicle ) ) && '0' === (string) $wpdb->get_var( 'SELECT COUNT(*) FROM ' . Schema::table( 'vehicle_returns' ) ), 'REST return read failures leave the delivery and vehicle unchanged with no partial return record.' );
+	get_userdata( $manager_b )->add_cap( 'adc_process_returns' );
+	wp_set_current_user( $manager_b );
+	try {
+		foreach ( array( 'v1', 'v2' ) as $version ) {
+			$foreign_return_request = new WP_REST_Request( 'POST', '/auto-dealership/' . $version . '/deliveries/' . (int) $delivery['id'] . '/return' );
+			$foreign_return_request->set_body_params( $return_input );
+			$foreign_return_response = rest_do_request( $foreign_return_request );
+			if ( 'v2' === $version && $foreign_return_response instanceof WP_REST_Response ) { $foreign_return_response = apply_filters( 'rest_post_dispatch', $foreign_return_response, rest_get_server(), $foreign_return_request ); }
+			$foreign_return_data = $foreign_return_response instanceof WP_REST_Response ? $foreign_return_response->get_data() : array();
+			$foreign_return_error = 'v2' === $version ? ( $foreign_return_data['error']['code'] ?? '' ) : ( $foreign_return_data['code'] ?? '' );
+			adc_check( $foreign_return_response instanceof WP_REST_Response && 409 === $foreign_return_response->get_status() && 'adc_return_state' === $foreign_return_error, strtoupper( $version ) . ' return REST endpoint denies a delivered vehicle outside the user branch scope.' );
+		}
+	} finally { wp_set_current_user( $manager_a ); }
+	adc_check( 'delivered' === $wpdb->get_var( $wpdb->prepare( "SELECT status FROM $vehicles WHERE id=%d", $vehicle ) ) && 'delivered' === $wpdb->get_var( $wpdb->prepare( 'SELECT status FROM ' . Schema::table( 'deliveries' ) . ' WHERE id=%d', (int) $delivery['id'] ) ) && 'delivered' === $wpdb->get_var( $wpdb->prepare( 'SELECT status FROM ' . Schema::table( 'sales' ) . ' WHERE id=%d', (int) $sale['id'] ) ) && '0' === (string) $wpdb->get_var( 'SELECT COUNT(*) FROM ' . Schema::table( 'vehicle_returns' ) ), 'Cross-branch REST return attempts preserve vehicle, delivery and sale with no return record.' );
 add_filter( 'query', $break_audit );
 adc_check( is_wp_error( VehicleReturnService::receive( $delivery['id'], $return_input ) ), 'Audit failure rejects vehicle return receipt.' );
 remove_filter( 'query', $break_audit );
 adc_check( 'delivered' === $wpdb->get_var( $wpdb->prepare( "SELECT status FROM $vehicles WHERE id=%d", $vehicle ) ) && '0' === (string) $wpdb->get_var( 'SELECT COUNT(*) FROM ' . Schema::table( 'vehicle_returns' ) ), 'Failed return preserves delivery, sale and inventory state.' );
-$vehicle_return = VehicleReturnService::receive( $delivery['id'], $return_input );
-adc_check( is_array( $vehicle_return ) && 'pending_refund' === $vehicle_return['financial_status'] && 'returned' === $wpdb->get_var( $wpdb->prepare( "SELECT status FROM $vehicles WHERE id=%d", $vehicle ) ), 'Authorized return records the pending refund obligation and returned inventory.' );
+$return_success_request = new WP_REST_Request( 'POST', '/auto-dealership/v2/deliveries/' . (int) $delivery['id'] . '/return' );
+$return_success_request->set_body_params( $return_input );
+$return_success_response = rest_do_request( $return_success_request );
+if ( $return_success_response instanceof WP_REST_Response ) { $return_success_response = apply_filters( 'rest_post_dispatch', $return_success_response, rest_get_server(), $return_success_request ); }
+$return_success_data = $return_success_response instanceof WP_REST_Response ? $return_success_response->get_data() : array();
+$vehicle_return = $return_success_data['data'] ?? null;
+adc_check( $return_success_response instanceof WP_REST_Response && 200 === $return_success_response->get_status() && true === ( $return_success_data['success'] ?? false ) && is_array( $vehicle_return ) && 'pending_refund' === ( $vehicle_return['financial_status'] ?? '' ) && 'returned' === $wpdb->get_var( $wpdb->prepare( "SELECT status FROM $vehicles WHERE id=%d", $vehicle ) ), 'V2 return REST retry succeeds after transient read and audit failures and records the pending refund and returned inventory.' );
 adc_check( 'paid_sale_returned' === $wpdb->get_var( $wpdb->prepare( "SELECT status FROM $commission_table WHERE id=%d", $commission['id'] ) ), 'A later vehicle return flags an already-paid affiliate commission for financial reconciliation without silently deleting payout history.' );
  $return_entry = $wpdb->get_row( $wpdb->prepare( "SELECT reverses_entry_id FROM $commission_entries WHERE commission_id=%d AND entry_type='return_reversal'", $commission['id'] ), ARRAY_A );
  adc_check( (int) ( $return_entry['reverses_entry_id'] ?? 0 ) === (int) $wpdb->get_var( $wpdb->prepare( "SELECT id FROM $commission_entries WHERE commission_id=%d AND entry_type='accrual' LIMIT 1", $commission['id'] ) ), 'Return reversal keeps an explicit link to the original accrual entry.' );
@@ -792,6 +846,21 @@ wp_set_current_user( $manager_a );
  adc_check( is_array( $affiliate_report ) && 'SAR' === $affiliate_report['summary']['currency'] && isset( $affiliate_report['summary']['net_ledger'], $affiliate_report['by_affiliate'], $affiliate_report['by_branch'] ), 'Affiliate report returns scoped SAR totals and affiliate/branch breakdowns.' );
  $affiliate_export = \AutoDealership\Reports\AffiliateCommissionReport::export( array( 'from'=>gmdate( 'Y-m-d', time() - DAY_IN_SECONDS ), 'to'=>gmdate( 'Y-m-d' ) ) );
  adc_check( is_array( $affiliate_export ) && isset( $affiliate_export['csv'], $affiliate_export['data'], $affiliate_export['filters'] ), 'Affiliate report export returns audited CSV data and normalized filters for all formats.' );
+ $affiliate_report_audit_before_query_failure = (int) $wpdb->get_var( $wpdb->prepare( 'SELECT COUNT(*) FROM ' . \AutoDealership\Audit\AuditLog::table_name() . ' WHERE event_key=%s', 'affiliate_commission.report_exported' ) );
+ $affiliate_report_query_fault_injected = false;
+ $affiliate_report_query_fault = static function ( string $sql ) use ( &$affiliate_report_query_fault_injected ): string {
+  if ( ! $affiliate_report_query_fault_injected && str_starts_with( $sql, "SELECT c.id,'commission_without_ledger'" ) ) { $affiliate_report_query_fault_injected = true; return 'SELECT missing_affiliate_report_column'; }
+  return $sql;
+ };
+ $affiliate_report_previous_suppress = $wpdb->suppress_errors( true );
+ add_filter( 'query', $affiliate_report_query_fault );
+ try {
+  $affiliate_export_query_failure = \AutoDealership\Reports\AffiliateCommissionReport::export( array( 'from'=>gmdate( 'Y-m-d', time() - DAY_IN_SECONDS ), 'to'=>gmdate( 'Y-m-d' ) ) );
+ } finally {
+  remove_filter( 'query', $affiliate_report_query_fault );
+  $wpdb->suppress_errors( $affiliate_report_previous_suppress );
+ }
+ adc_check( $affiliate_report_query_fault_injected && is_wp_error( $affiliate_export_query_failure ) && 'adc_affiliate_report_query' === $affiliate_export_query_failure->get_error_code() && $affiliate_report_audit_before_query_failure === (int) $wpdb->get_var( $wpdb->prepare( 'SELECT COUNT(*) FROM ' . \AutoDealership\Audit\AuditLog::table_name() . ' WHERE event_key=%s', 'affiliate_commission.report_exported' ) ), 'Affiliate report fails closed when reconciliation data cannot be read and does not audit or return a partial export.' );
  $affiliate_xlsx = \AutoDealership\Reports\AffiliateCommissionExport::xlsx( $affiliate_export['data'], $affiliate_export['filters'] );
  adc_check( is_string( $affiliate_xlsx ) && 'PK' === substr( $affiliate_xlsx, 0, 2 ), 'Affiliate Excel export returns a valid ZIP-based XLSX payload.' );
 adc_check( false === method_exists( '\\AutoDealership\\Reports\\AffiliateCommissionExport', 'pdf' ) && false === method_exists( '\\AutoDealership\\Reports\\AffiliateCommissionExport', 'print_html' ), 'Affiliate exports no longer depend on server-side PDF generation.' );
@@ -855,6 +924,7 @@ require __DIR__ . '/increment-1.27.php';
 require __DIR__ . '/increment-1.28.php';
 require __DIR__ . '/increment-currency.php';
 require __DIR__ . '/increment-crm.php';
+require __DIR__ . '/increment-saudi-invoice-draft.php';
 require __DIR__ . '/account-workflow-scenarios.php';
 require __DIR__ . '/customer-preferences-scenarios.php';
 wp_set_current_user( $finance_verifier );
@@ -873,6 +943,21 @@ $wpdb->update( Schema::table( 'sales' ), array( 'invoice_reference' => '=FORMULA
 $financial_export = FinancialExport::create( gmdate( 'Y-m-d', time() - DAY_IN_SECONDS ), gmdate( 'Y-m-d', time() + DAY_IN_SECONDS ) );
 adc_check( is_array( $financial_export ) && str_contains( $financial_export['csv'], "'=FORMULA-TEST" ) && ! str_contains( $financial_export['csv'], 'SYNTHETIC-RECEIPT-' ) && ! str_contains( $financial_export['csv'], '+966500000001' ), 'Financial CSV is branch-aware, minimized and neutralizes spreadsheet formulas.' );
 adc_check( is_wp_error( FinancialExport::create( '2020-01-01', '2022-01-01' ) ), 'Financial export rejects ranges longer than 366 days.' );
+$financial_report_query_fault_injected = false;
+$financial_report_query_fault = static function ( string $sql ) use ( &$financial_report_query_fault_injected ): string {
+	if ( ! $financial_report_query_fault_injected && str_starts_with( $sql, 'SELECT s.id AS sale_id,s.status,v.branch_id' ) ) { $financial_report_query_fault_injected = true; return 'SELECT missing_financial_report_column'; }
+	return $sql;
+};
+$financial_report_audit_before_query_failure = (int) $wpdb->get_var( $wpdb->prepare( 'SELECT COUNT(*) FROM ' . \AutoDealership\Audit\AuditLog::table_name() . ' WHERE event_key=%s', 'finance.exported' ) );
+$financial_report_previous_suppress = $wpdb->suppress_errors( true );
+add_filter( 'query', $financial_report_query_fault );
+try {
+	$financial_export_query_failure = FinancialExport::create( gmdate( 'Y-m-d' ), gmdate( 'Y-m-d' ) );
+} finally {
+	remove_filter( 'query', $financial_report_query_fault );
+	$wpdb->suppress_errors( $financial_report_previous_suppress );
+}
+adc_check( $financial_report_query_fault_injected && is_wp_error( $financial_export_query_failure ) && 'adc_export_query' === $financial_export_query_failure->get_error_code() && $financial_report_audit_before_query_failure === (int) $wpdb->get_var( $wpdb->prepare( 'SELECT COUNT(*) FROM ' . \AutoDealership\Audit\AuditLog::table_name() . ' WHERE event_key=%s', 'finance.exported' ) ), 'Financial export fails explicitly on a read error instead of auditing and returning an empty CSV.' );
 add_filter( 'query', $break_audit );
 $failed_export = FinancialExport::create( gmdate( 'Y-m-d' ), gmdate( 'Y-m-d' ) );
 remove_filter( 'query', $break_audit );
@@ -883,6 +968,15 @@ $wpdb->insert( $customers, array( 'full_name' => 'Retention Person', 'mobile' =>
 $retention_customer = (int) $wpdb->insert_id;
 $wpdb->insert( Schema::table( 'leads' ), array( 'customer_id' => $retention_customer, 'branch_id' => $branch_b['id'], 'owner_user_id' => $sales_b, 'source' => 'website', 'stage' => 'lost', 'lost_reason' => 'Contains personal note', 'created_at' => $old_time, 'updated_at' => $old_time ) );
 update_option( 'adc_privacy_retention_days', 365, false );
+$retention_list_fault_injected = false;
+$retention_list_fault = static function ( string $query ) use ( &$retention_list_fault_injected, $customers ): string {
+	if ( ! $retention_list_fault_injected && str_contains( $query, "SELECT id FROM $customers WHERE merged_into_id IS NULL" ) ) { $retention_list_fault_injected = true; return "SELECT missing_column FROM $customers"; }
+	return $query;
+};
+$retention_list_previous_suppress = $wpdb->suppress_errors( true );
+add_filter( 'query', $retention_list_fault );
+try { $retention_list_failure = RetentionService::run(); } finally { remove_filter( 'query', $retention_list_fault ); $wpdb->suppress_errors( $retention_list_previous_suppress ); }
+adc_check( $retention_list_fault_injected && is_wp_error( $retention_list_failure ) && 'adc_retention_query_failed' === $retention_list_failure->get_error_code(), 'Retention reports eligible-record query failures so the scheduled worker can retry instead of recording a false success.' );
 $retention_result = RetentionService::run();
 adc_check( 1 === $retention_result['processed'] && 'Retained customer' === $wpdb->get_var( $wpdb->prepare( "SELECT full_name FROM $customers WHERE id=%d", $retention_customer ) ), 'Retention anonymizes an inactive customer only after the configured period.' );
 $wpdb->update( $customers, array( 'updated_at' => $old_time ), array( 'id' => $customer_b ) );
@@ -913,6 +1007,7 @@ $make_branch_vehicle = static function ( int $branch_id, string $suffix ) use ( 
 $http_discount_vehicle = $make_branch_vehicle( $branch_b['id'], '101' );
 $http_sale_vehicle = $make_branch_vehicle( $branch_b['id'], '102' );
 $http_transfer_vehicle = $make_branch_vehicle( $branch_b['id'], '103' );
+$http_transfer_v2_vehicle = $make_branch_vehicle( $branch_b['id'], '104' );
 get_userdata( $finance_recorder )->add_cap( 'adc_view_vehicle_costs' );
 get_userdata( $finance_other )->add_cap( 'adc_view_vehicle_costs' );
 wp_set_current_user( $finance_recorder );
@@ -1254,6 +1349,34 @@ try {
 		static fn( string $body ): bool => str_contains( $body, 'purchase_cost' ) || str_contains( $body, '8000000' ) || str_contains( $body, 'HTTP-101' ) || str_contains( $body, 'supplier_name' )
 	);
 	adc_check( 404 === $acquisition_foreign_v1[0] && 404 === $acquisition_foreign_v2[0] && 403 === $acquisition_same_branch_denied[0] && 404 === $acquisition_missing_id[0] && ! $acquisition_data_leaked && 401 === $http_request( $acquisition_path )[0], 'Acquisition ID swapping returns indistinguishable not-found errors across branches and nonexistent IDs without exposing cost fields; same-branch unauthorized and anonymous callers are also denied.' );
+	$acquisition_edit_path = $rest_path( '/auto-dealership/v1/vehicles/' . (int) $http_transfer_v2_vehicle . '/acquisition' );
+	$cost_editor_without_supplier = $make_user( 'cost_editor_without_supplier_http', 'subscriber', (int) $branch_b['id'] );
+	get_userdata( $cost_editor_without_supplier )->add_cap( 'adc_manage_vehicle_costs' );
+	$cost_editor_without_supplier_http = $http_auth( $cost_editor_without_supplier );
+	$acquisition_v1_patch = $http_request( $acquisition_edit_path, $cost_editor_without_supplier_http, 'PATCH', array( 'acquisition'=>array( 'purchase_cost_minor'=>8100000, 'internal_notes'=>'Authenticated HTTP acquisition v1' ), 'reason'=>'Authorized v1 acquisition edit' ) );
+	$acquisition_v1_patch_data = json_decode( $acquisition_v1_patch[1], true );
+	$acquisition_v1_row = $wpdb->get_row( $wpdb->prepare( 'SELECT supplier_id,purchase_cost,internal_notes FROM ' . Schema::table( 'vehicles' ) . ' WHERE id=%d', (int) $http_transfer_v2_vehicle ), ARRAY_A );
+	adc_check( 200 === $acquisition_v1_patch[0] && ! empty( $acquisition_v1_patch_data['updated'] ) && 8100000 === (int) $acquisition_v1_row['purchase_cost'] && 'Authenticated HTTP acquisition v1' === $acquisition_v1_row['internal_notes'], 'Authenticated v1 cost editor can update independent acquisition fields over HTTP without supplier-directory permission.' );
+	$acquisition_v2_patch = $http_request( $rest_v2_path( $acquisition_edit_path ), $cost_editor_without_supplier_http, 'PATCH', array( 'acquisition'=>array( 'purchase_cost_minor'=>8200000, 'internal_notes'=>'Authenticated HTTP acquisition v2' ), 'reason'=>'Authorized v2 acquisition edit' ) );
+	$acquisition_v2_patch_envelope = json_decode( $acquisition_v2_patch[1], true );
+	$acquisition_v2_patch_data = (array) ( $acquisition_v2_patch_envelope['data'] ?? array() );
+	$acquisition_v2_row = $wpdb->get_row( $wpdb->prepare( 'SELECT supplier_id,purchase_cost,internal_notes FROM ' . Schema::table( 'vehicles' ) . ' WHERE id=%d', (int) $http_transfer_v2_vehicle ), ARRAY_A );
+	adc_check( 200 === $acquisition_v2_patch[0] && true === ( $acquisition_v2_patch_envelope['success'] ?? false ) && ! empty( $acquisition_v2_patch_data['updated'] ) && 8200000 === (int) $acquisition_v2_row['purchase_cost'] && 'Authenticated HTTP acquisition v2' === $acquisition_v2_row['internal_notes'], 'Authenticated v2 cost editor can update acquisition fields and receives the versioned success envelope.' );
+	$acquisition_before_denied_edits = $wpdb->get_row( $wpdb->prepare( 'SELECT supplier_id,purchase_cost,internal_notes FROM ' . Schema::table( 'vehicles' ) . ' WHERE id=%d', (int) $http_transfer_v2_vehicle ), ARRAY_A );
+	$unauthorized_supplier_edit = array( 'acquisition'=>array( 'supplier_id'=>$supplier_id_128, 'purchase_cost_minor'=>9000000, 'internal_notes'=>'Must not be partially saved' ), 'reason'=>'Supplier capability denial test' );
+	$denied_supplier_edit_v1 = $http_request( $acquisition_edit_path, $cost_editor_without_supplier_http, 'PATCH', $unauthorized_supplier_edit );
+	$denied_supplier_edit_v1_data = json_decode( $denied_supplier_edit_v1[1], true );
+	$denied_supplier_edit_v2 = $http_request( $rest_v2_path( $acquisition_edit_path ), $cost_editor_without_supplier_http, 'PATCH', $unauthorized_supplier_edit );
+	$denied_supplier_edit_v2_data = json_decode( $denied_supplier_edit_v2[1], true );
+	$acquisition_after_denied_supplier_edits = $wpdb->get_row( $wpdb->prepare( 'SELECT supplier_id,purchase_cost,internal_notes FROM ' . Schema::table( 'vehicles' ) . ' WHERE id=%d', (int) $http_transfer_v2_vehicle ), ARRAY_A );
+	adc_check( 403 === $denied_supplier_edit_v1[0] && 'adc_forbidden' === ( $denied_supplier_edit_v1_data['code'] ?? '' ) && 403 === $denied_supplier_edit_v2[0] && 'adc_forbidden' === ( $denied_supplier_edit_v2_data['error']['code'] ?? '' ) && $acquisition_before_denied_edits === $acquisition_after_denied_supplier_edits, 'V1/v2 supplier edits are forbidden without supplier access and reject accompanying cost or note changes without partial writes.' );
+	$foreign_acquisition_edit = array( 'acquisition'=>array( 'purchase_cost_minor'=>9100000, 'internal_notes'=>'Foreign branch attempt' ), 'reason'=>'Foreign branch acquisition test' );
+	$foreign_acquisition_edit_v1 = $http_request( $acquisition_edit_path, $purchasing_foreign_http, 'PATCH', $foreign_acquisition_edit );
+	$foreign_acquisition_edit_v1_data = json_decode( $foreign_acquisition_edit_v1[1], true );
+	$foreign_acquisition_edit_v2 = $http_request( $rest_v2_path( $acquisition_edit_path ), $purchasing_foreign_http, 'PATCH', $foreign_acquisition_edit );
+	$foreign_acquisition_edit_v2_data = json_decode( $foreign_acquisition_edit_v2[1], true );
+	$acquisition_after_foreign_edits = $wpdb->get_row( $wpdb->prepare( 'SELECT supplier_id,purchase_cost,internal_notes FROM ' . Schema::table( 'vehicles' ) . ' WHERE id=%d', (int) $http_transfer_v2_vehicle ), ARRAY_A );
+	adc_check( 404 === $foreign_acquisition_edit_v1[0] && 'adc_vehicle_not_found' === ( $foreign_acquisition_edit_v1_data['code'] ?? '' ) && 404 === $foreign_acquisition_edit_v2[0] && 'adc_vehicle_not_found' === ( $foreign_acquisition_edit_v2_data['error']['code'] ?? '' ) && $acquisition_before_denied_edits === $acquisition_after_foreign_edits, 'Foreign-branch v1/v2 acquisition PATCH requests are concealed and cannot change supplier costs or notes.' );
 	$purchasing_foreign_suppliers = $http_request( $supplier_path, $purchasing_foreign_http );
 	$purchasing_foreign_supplier_rows = array_values( array_filter( $read_rows( $purchasing_foreign_suppliers[1] ), static fn( $row ) => (int) ( $row['id'] ?? 0 ) === $supplier_id_128 ) );
 	adc_check( 200 === $purchasing_foreign_suppliers[0] && count( $purchasing_foreign_supplier_rows ) === 1 && 'supplier@example.invalid' === ( $purchasing_foreign_supplier_rows[0]['contact_email'] ?? '' ), 'Supplier directory remains intentionally global across branch-scoped purchasing users, with restricted fields still governed by role capability.' );
@@ -1404,6 +1527,19 @@ try {
 
 	$manager_a_http = $http_auth( $manager_a );
 	$manager_b_http = $http_auth( $manager_b );
+	$integration_page_previous_user = get_current_user_id();
+	wp_set_current_user( $admin );
+	$integration_page_previous_get = $_GET;
+	$_GET = array( 'page'=>'adc-integrations' );
+	ob_start(); \AutoDealership\Admin\IntegrationPage::render(); $integration_page_html = ob_get_clean();
+	$_GET = $integration_page_previous_get;
+	wp_set_current_user( $integration_page_previous_user );
+	adc_check(
+		str_contains( $integration_page_html, 'data-integration-runtime-timezone="' . wp_timezone_string() . '"' )
+		&& str_contains( $integration_page_html, 'المهام الفاشلة / البريد المعلق' )
+		&& str_contains( $integration_page_html, 'آخر تشغيل مرصود' ),
+		'Integration readiness distinguishes last observed worker health, stale or failed work, and held mail in the site timezone.'
+	);
 	$integration_operator = $make_user( 'integration_http_operator', 'subscriber', $branch_b['id'] );
 	get_userdata( $integration_operator )->add_cap( 'adc_manage_integrations' );
 	$integration_operator_http = $http_auth( $integration_operator );
@@ -1660,6 +1796,19 @@ try {
 	$public_branches = json_decode( $branches_body, true );
 	$public_branch_codes = is_array( $public_branches ) ? array_column( $public_branches, 'code' ) : array();
 	adc_check( 200 === $branches_status && ! in_array( 'VERIFY-A', $public_branch_codes, true ) && in_array( 'VERIFY-B', $public_branch_codes, true ) && in_array( 'VERIFY-C', $public_branch_codes, true ), 'Public HTTP branch list includes active branches and excludes the disabled branch.' );
+	$branch_read_prefix = 'SELECT id,code,name,city FROM ' . Schema::table( 'branches' ) . ' WHERE active = 1';
+	$branch_read_failure = static function ( $query ) use ( $branch_read_prefix ) {
+		return str_starts_with( $query, $branch_read_prefix ) ? 'SELECT * FROM missing_public_branch_table' : $query;
+	};
+	$suppressed_branch_errors = $wpdb->suppress_errors( true );
+	add_filter( 'query', $branch_read_failure );
+	try {
+		$failed_public_branches = \AutoDealership\API\Routes::public_branches();
+	} finally {
+		remove_filter( 'query', $branch_read_failure );
+		$wpdb->suppress_errors( $suppressed_branch_errors );
+	}
+	adc_check( is_wp_error( $failed_public_branches ) && 503 === $failed_public_branches->get_error_data()['status'], 'Public branch API reports a database read failure instead of returning a successful empty list.' );
 	$branches_v2_response = $http_request( $rest_v2_path( $rest_path( '/auto-dealership/v1/branches' ) ) );
 	$branches_v2_envelope = json_decode( $branches_v2_response[1], true );
 	$branches_v2_codes = array_column( (array) ( $branches_v2_envelope['data'] ?? array() ), 'code' );
@@ -1958,6 +2107,23 @@ try {
 			400 === $http_request( $financial_export_path, $manager_b_http, 'POST', array_merge( $operational_export_form, array( 'from' => 'invalid-date' ) ), true )[0],
 			'Operational report export admin-post rejects malformed date ranges.'
 		);
+		$operational_previous_get = $_GET;
+		$_GET = array( 'page'=>'adc-operational-reports', 'from'=>$operational_export_range['from'], 'to'=>$operational_export_range['to'], 'compare_from'=>gmdate( 'Y-m-d', time() - 6 * DAY_IN_SECONDS ), 'compare_to'=>gmdate( 'Y-m-d', time() - 3 * DAY_IN_SECONDS ) );
+		ob_start(); OperationalReportPage::render(); $operational_report_html = ob_get_clean();
+		$_GET = $operational_previous_get;
+		adc_check(
+			str_contains( $operational_report_html, 'data-report-comparison' )
+			&& str_contains( $operational_report_html, 'data-report-section="sales"' )
+			&& str_contains( $operational_report_html, 'data-report-drilldown="leads"' )
+			&& str_contains( $operational_report_html, 'branch_id=' )
+			&& str_contains( $operational_report_html, 'stage=' )
+			&& str_contains( $operational_report_html, 'name="compare_from"' )
+			&& str_contains( $operational_report_html, 'page=adc-crm' )
+			&& ! str_contains( $operational_report_html, $customer_mobile )
+			&& false === strpos( $operational_report_html, (string) $vehicle_identity['vin'] )
+			&& false === strpos( $operational_report_html, (string) $vehicle_identity['stock_number'] ),
+			'Operational report explains optional period comparison, renders section anchors and scoped source navigation without customer or vehicle identity.'
+		);
 	} finally {
 		$wpdb->update( Schema::table( 'branches' ), array( 'name' => $operational_branch_name ), array( 'id' => $branch_b['id'] ), array( '%s' ), array( '%d' ) );
 	}
@@ -2009,6 +2175,47 @@ try {
 	$http_release_path = $rest_path( '/auto-dealership/v1/deliveries/' . $http_delivery_id . '/release' );
 	adc_check( 409 === $http_request( $http_release_path, $manager_a_http, 'POST', array() )[0] && 'approved' === $wpdb->get_var( $wpdb->prepare( "SELECT status FROM $deliveries_table WHERE id = %d", $http_delivery_id ) ), 'Foreign inactive-branch manager cannot release an approved delivery through HTTP.' );
 	adc_check( 200 === $http_request( $http_release_path, $manager_b_http, 'POST', array() )[0] && 'delivered' === $wpdb->get_var( $wpdb->prepare( "SELECT status FROM $deliveries_table WHERE id = %d", $http_delivery_id ) ) && 'delivered' === $wpdb->get_var( $wpdb->prepare( "SELECT status FROM $vehicles WHERE id = %d", $http_sale_vehicle ) ), 'Eligible manager releases the fully verified vehicle through HTTP.' );
+	$return_v1_vehicle = $make_branch_vehicle( (int) $branch_b['id'], '105' );
+	wp_set_current_user( $sales_b );
+	$return_v1_quote = SalesService::create_quote( $customer_b, $return_v1_vehicle, $date );
+	$return_v1_reservation = ReservationService::create( array( 'vehicle_id' => $return_v1_vehicle, 'customer_id' => $customer_b, 'idempotency_key' => wp_generate_uuid4() ) );
+	$return_v1_sale = is_array( $return_v1_quote ) && is_array( $return_v1_reservation ) ? SalesService::create_sale( $return_v1_quote['id'], $return_v1_reservation['id'] ) : new WP_Error( 'adc_http_return_fixture_failed', 'Cannot create return HTTP sale fixture.' );
+	wp_set_current_user( $finance_b_recorder );
+	$return_v1_payment = is_array( $return_v1_sale ) ? PaymentService::record( (int) $return_v1_sale['id'], (int) $return_v1_quote['final_amount'], 'bank_transfer', 'HTTP-RETURN-V1-SETTLEMENT' ) : $return_v1_sale;
+	wp_set_current_user( $finance_b_reviewer );
+	$return_v1_payment_decision = is_array( $return_v1_payment ) ? PaymentService::decide( (int) $return_v1_payment['id'], true, 'Verified return HTTP fixture payment' ) : $return_v1_payment;
+	wp_set_current_user( $manager_b );
+	$return_v1_invoice = is_array( $return_v1_sale ) ? 'HTTP-RETURN-V1-INVOICE' : '';
+	if ( is_array( $return_v1_sale ) ) { adc_fixture_onyx_invoice( (int) $return_v1_sale['id'], $return_v1_invoice ); }
+	$return_v1_approval = is_array( $return_v1_sale ) ? SalesService::approve_sale( (int) $return_v1_sale['id'], $return_v1_invoice ) : $return_v1_sale;
+	$return_v1_delivery = is_array( $return_v1_sale ) && is_array( $return_v1_payment_decision ) && is_array( $return_v1_approval ) ? DeliveryService::prepare( (int) $return_v1_sale['id'] ) : new WP_Error( 'adc_http_return_fixture_failed', 'Cannot prepare return HTTP delivery fixture.' );
+	wp_set_current_user( $inventory_b );
+	$return_v1_vehicle_vin = (string) $wpdb->get_var( $wpdb->prepare( "SELECT vin FROM $vehicles WHERE id=%d", $return_v1_vehicle ) );
+	$return_v1_vin_confirmation = is_array( $return_v1_delivery ) ? DeliveryService::confirm_vin( (int) $return_v1_delivery['id'], $return_v1_vehicle_vin ) : $return_v1_delivery;
+	wp_set_current_user( $manager_b );
+	$return_v1_delivery_approval = is_array( $return_v1_delivery ) && is_array( $return_v1_vin_confirmation ) ? DeliveryService::approve( (int) $return_v1_delivery['id'] ) : new WP_Error( 'adc_http_return_fixture_failed', 'Cannot approve return HTTP delivery fixture.' );
+	$return_v1_delivery_release = is_array( $return_v1_delivery ) && is_array( $return_v1_delivery_approval ) ? DeliveryService::release( (int) $return_v1_delivery['id'] ) : new WP_Error( 'adc_http_return_fixture_failed', 'Cannot release return HTTP delivery fixture.' );
+	if ( ! is_array( $return_v1_sale ) || ! is_array( $return_v1_payment ) || ! is_array( $return_v1_payment_decision ) || ! is_array( $return_v1_approval ) || ! is_array( $return_v1_delivery ) || ! is_array( $return_v1_vin_confirmation ) || ! is_array( $return_v1_delivery_approval ) || ! is_array( $return_v1_delivery_release ) ) { throw new RuntimeException( 'Authenticated HTTP return fixtures could not be prepared.' ); }
+	$return_v1_delivery_id = (int) $return_v1_delivery['id'];
+	$return_v1_input = array( 'location_id' => (int) $location_reference_b['id'], 'condition' => 'good', 'odometer' => 80, 'document_reference' => 'HTTP-RETURN-V1-DOCUMENT', 'reason' => 'Authenticated v1 HTTP return test' );
+	$return_v1_path = $rest_path( '/auto-dealership/v1/deliveries/' . $return_v1_delivery_id . '/return' );
+	$return_v1_rows_before = (int) $wpdb->get_var( $wpdb->prepare( 'SELECT COUNT(*) FROM ' . Schema::table( 'vehicle_returns' ) . ' WHERE delivery_id=%d', $return_v1_delivery_id ) );
+	$return_v1_foreign = $http_request( $return_v1_path, $manager_a_http, 'POST', $return_v1_input );
+	$return_v1_foreign_data = json_decode( $return_v1_foreign[1], true );
+	adc_check( 409 === $return_v1_foreign[0] && 'adc_return_state' === ( $return_v1_foreign_data['code'] ?? '' ) && 'delivered' === $wpdb->get_var( $wpdb->prepare( "SELECT status FROM $deliveries_table WHERE id=%d", $return_v1_delivery_id ) ) && $return_v1_rows_before === (int) $wpdb->get_var( $wpdb->prepare( 'SELECT COUNT(*) FROM ' . Schema::table( 'vehicle_returns' ) . ' WHERE delivery_id=%d', $return_v1_delivery_id ) ), 'Authenticated v1 HTTP return denies a foreign-branch manager without changing delivery or return records.' );
+	$return_v1_success = $http_request( $return_v1_path, $manager_b_http, 'POST', $return_v1_input );
+	$return_v1_success_data = json_decode( $return_v1_success[1], true );
+	adc_check( 200 === $return_v1_success[0] && 'pending_refund' === ( $return_v1_success_data['financial_status'] ?? '' ) && 'returned' === $wpdb->get_var( $wpdb->prepare( "SELECT status FROM $deliveries_table WHERE id=%d", $return_v1_delivery_id ) ) && 'returned' === $wpdb->get_var( $wpdb->prepare( "SELECT status FROM $vehicles WHERE id=%d", $return_v1_vehicle ) ), 'Authenticated v1 HTTP return succeeds for the owning-branch manager.' );
+	$return_v2_path = $rest_v2_path( $rest_path( '/auto-dealership/v1/deliveries/' . $http_delivery_id . '/return' ) );
+	$return_v2_input = array( 'location_id' => (int) $location_reference_b['id'], 'condition' => 'good', 'odometer' => 121, 'document_reference' => 'HTTP-RETURN-V2-DOCUMENT', 'reason' => 'Authenticated v2 HTTP return test' );
+	$return_v2_rows_before = (int) $wpdb->get_var( $wpdb->prepare( 'SELECT COUNT(*) FROM ' . Schema::table( 'vehicle_returns' ) . ' WHERE delivery_id=%d', $http_delivery_id ) );
+	$return_v2_foreign = $http_request( $return_v2_path, $manager_a_http, 'POST', $return_v2_input );
+	$return_v2_foreign_data = json_decode( $return_v2_foreign[1], true );
+	adc_check( 409 === $return_v2_foreign[0] && 'adc_return_state' === ( $return_v2_foreign_data['error']['code'] ?? '' ) && 'delivered' === $wpdb->get_var( $wpdb->prepare( "SELECT status FROM $deliveries_table WHERE id=%d", $http_delivery_id ) ) && $return_v2_rows_before === (int) $wpdb->get_var( $wpdb->prepare( 'SELECT COUNT(*) FROM ' . Schema::table( 'vehicle_returns' ) . ' WHERE delivery_id=%d', $http_delivery_id ) ), 'Authenticated v2 HTTP return denies a foreign-branch manager without changing delivery or return records.' );
+	$return_v2_success = $http_request( $return_v2_path, $manager_b_http, 'POST', $return_v2_input );
+	$return_v2_success_data = json_decode( $return_v2_success[1], true );
+	$return_v2_success_data = (array) ( $return_v2_success_data['data'] ?? array() );
+	adc_check( 200 === $return_v2_success[0] && true === ( json_decode( $return_v2_success[1], true )['success'] ?? false ) && 'pending_refund' === ( $return_v2_success_data['financial_status'] ?? '' ) && 'returned' === $wpdb->get_var( $wpdb->prepare( "SELECT status FROM $deliveries_table WHERE id=%d", $http_delivery_id ) ) && 'returned' === $wpdb->get_var( $wpdb->prepare( "SELECT status FROM $vehicles WHERE id=%d", $http_sale_vehicle ) ), 'Authenticated v2 HTTP return succeeds for the owning-branch manager and preserves the response envelope.' );
 
 	$inventory_c_http = $http_auth( $inventory_c );
 	$vehicles_path = $rest_path( '/auto-dealership/v1/vehicles' );
@@ -2090,6 +2297,26 @@ try {
 	adc_check( 200 === $http_request( $transfer_dispatch_path, $inventory_b_http, 'POST', array() )[0] && 'dispatched' === $wpdb->get_var( $wpdb->prepare( "SELECT status FROM $http_transfers_table WHERE id = %d", $http_transfer['id'] ) ), 'Source requester can dispatch an approved transfer through HTTP.' );
 	adc_check( 403 === $http_request( $transfer_receipt_path, $inventory_b_http, 'POST', array() )[0] && 'dispatched' === $wpdb->get_var( $wpdb->prepare( "SELECT status FROM $http_transfers_table WHERE id = %d", $http_transfer['id'] ) ), 'Source requester cannot receive their own transfer through HTTP.' );
 	adc_check( 200 === $http_request( $transfer_receipt_path, $inventory_c_http, 'POST', array() )[0] && 'received' === $wpdb->get_var( $wpdb->prepare( "SELECT status FROM $http_transfers_table WHERE id = %d", $http_transfer['id'] ) ), 'Destination inventory user can receive a dispatched transfer through HTTP.' );
+	$transfer_v2_create_path = $rest_v2_path( $rest_path( '/auto-dealership/v1/vehicles/' . $http_transfer_v2_vehicle . '/transfer' ) );
+	$transfer_v2_create_response = $http_request( $transfer_v2_create_path, $inventory_b_http, 'POST', array( 'target_branch_id' => (int) $branch_c['id'], 'reason' => 'HTTP V2 transfer lifecycle' ) );
+	$transfer_v2_create_data = json_decode( $transfer_v2_create_response[1], true );
+	$http_transfer_v2_id = (int) ( $transfer_v2_create_data['data']['id'] ?? 0 );
+	adc_check( 200 === $transfer_v2_create_response[0] && true === ( $transfer_v2_create_data['success'] ?? false ) && $http_transfer_v2_id > 0 && 'requested' === $wpdb->get_var( $wpdb->prepare( "SELECT status FROM $http_transfers_table WHERE id=%d", $http_transfer_v2_id ) ), 'V2 source-branch user creates a transfer request through authenticated HTTP.' );
+	$transfer_v2_decision_path = $rest_v2_path( $rest_path( '/auto-dealership/v1/transfers/' . $http_transfer_v2_id . '/decision' ) );
+	$transfer_v2_dispatch_path = $rest_v2_path( $rest_path( '/auto-dealership/v1/transfers/' . $http_transfer_v2_id . '/dispatch' ) );
+	$transfer_v2_receipt_path = $rest_v2_path( $rest_path( '/auto-dealership/v1/transfers/' . $http_transfer_v2_id . '/receipt' ) );
+	adc_check( 403 === $http_request( $transfer_v2_decision_path, $inventory_b_http, 'POST', array( 'approve' => true ) )[0] && 'requested' === $wpdb->get_var( $wpdb->prepare( "SELECT status FROM $http_transfers_table WHERE id=%d", $http_transfer_v2_id ) ), 'V2 transfer requester cannot approve their own request; status remains requested.' );
+	$transfer_v2_approval = $http_request( $transfer_v2_decision_path, $inventory_c_http, 'POST', array( 'approve' => true ) );
+	$transfer_v2_approval_data = json_decode( $transfer_v2_approval[1], true );
+	adc_check( 200 === $transfer_v2_approval[0] && true === ( $transfer_v2_approval_data['success'] ?? false ) && 'approved' === $wpdb->get_var( $wpdb->prepare( "SELECT status FROM $http_transfers_table WHERE id=%d", $http_transfer_v2_id ) ), 'V2 destination-branch user approves the transfer request.' );
+	adc_check( 403 === $http_request( $transfer_v2_dispatch_path, $inventory_c_http, 'POST', array() )[0] && 'approved' === $wpdb->get_var( $wpdb->prepare( "SELECT status FROM $http_transfers_table WHERE id=%d", $http_transfer_v2_id ) ), 'V2 destination user cannot dispatch the source transfer; status remains approved.' );
+	$transfer_v2_dispatch = $http_request( $transfer_v2_dispatch_path, $inventory_b_http, 'POST', array() );
+	$transfer_v2_dispatch_data = json_decode( $transfer_v2_dispatch[1], true );
+	adc_check( 200 === $transfer_v2_dispatch[0] && true === ( $transfer_v2_dispatch_data['success'] ?? false ) && 'dispatched' === $wpdb->get_var( $wpdb->prepare( "SELECT status FROM $http_transfers_table WHERE id=%d", $http_transfer_v2_id ) ), 'V2 source-branch user dispatches the approved transfer.' );
+	adc_check( 403 === $http_request( $transfer_v2_receipt_path, $inventory_b_http, 'POST', array() )[0] && 'dispatched' === $wpdb->get_var( $wpdb->prepare( "SELECT status FROM $http_transfers_table WHERE id=%d", $http_transfer_v2_id ) ), 'V2 source requester cannot receive the transfer; status remains dispatched.' );
+	$transfer_v2_receipt = $http_request( $transfer_v2_receipt_path, $inventory_c_http, 'POST', array() );
+	$transfer_v2_receipt_data = json_decode( $transfer_v2_receipt[1], true );
+	adc_check( 200 === $transfer_v2_receipt[0] && true === ( $transfer_v2_receipt_data['success'] ?? false ) && 'received' === $wpdb->get_var( $wpdb->prepare( "SELECT status FROM $http_transfers_table WHERE id=%d", $http_transfer_v2_id ) ) && 'available' === $wpdb->get_var( $wpdb->prepare( "SELECT status FROM $vehicles WHERE id=%d", $http_transfer_v2_vehicle ) ), 'V2 destination user receives the dispatched transfer and returns the vehicle to available inventory.' );
 	$print_path = '/wp-admin/admin-post.php?action=adc_print_quote&quote_id=' . $pricing_quote['id'] . '&version=1&_wpnonce=';
 	adc_check( 403 === $http_request( $print_path . 'invalid', $admin_http )[0], 'Printable quote action rejects an invalid form nonce over HTTP.' );
 	list( $print_nonce_status, $print_nonce ) = $http_request( '/adc-test-nonce?action=' . rawurlencode( 'adc_print_quote_' . $pricing_quote['id'] . '_1' ), $admin_http );

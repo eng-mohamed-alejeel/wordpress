@@ -9,6 +9,15 @@ final class QueueTable {
 		return mb_substr( sanitize_text_field( wp_unslash( $_GET['search'] ?? '' ) ), 0, 120 );
 	}
 
+	/** Preserve display-only queue context through authorized POST actions. */
+	public static function hidden_context( array $keys = array( 'section', 'search', 'queue_page', 'delivery_id', 'finance_id', 'discount_id', 'sale_id' ) ): void {
+		foreach ( $keys as $key ) {
+			if ( ! in_array( $key, array( 'section', 'search', 'queue_page', 'delivery_id', 'finance_id', 'discount_id', 'sale_id' ), true ) || ! isset( $_GET[$key] ) || ! is_scalar( $_GET[$key] ) ) { continue; }
+			$value = 'search' === $key ? self::search() : ( in_array( $key, array( 'queue_page','delivery_id','finance_id','discount_id','sale_id' ), true ) ? absint( $_GET[$key] ) : sanitize_key( wp_unslash( (string) $_GET[$key] ) ) );
+			echo '<input type="hidden" name="return_' . esc_attr( $key ) . '" value="' . esc_attr( (string) $value ) . '">';
+		}
+	}
+
 	public static function fetch( string $sql, array $args, array $columns ): array {
 		global $wpdb;
 		if ( ! preg_match( '/^(.*) ORDER BY (.*) LIMIT 100$/s', $sql, $parts ) ) { throw new \InvalidArgumentException( 'Expected an ordered queue query.' ); }

@@ -36,6 +36,7 @@ final class VehicleAcquisitionService {
 	public static function update( int $vehicle_id, array $input, string $reason ) {
 		global $wpdb;
 		if ( ! current_user_can( 'adc_manage_vehicle_costs' ) ) { return self::error( 'adc_forbidden', 403 ); }
+		if ( array_key_exists( 'supplier_id', $input ) && ! current_user_can( 'adc_view_suppliers' ) && ! current_user_can( 'adc_manage_suppliers' ) ) { return self::error( 'adc_forbidden', 403 ); }
 		$reason = sanitize_textarea_field( $reason );
 		if ( array_key_exists( 'document_media_ids', $input ) ) {
 			return new \WP_Error( 'adc_acquisition_public_document_unsupported', __( 'Public media-library IDs are no longer accepted for acquisition documents. Use the private upload section.', 'auto-dealership-core' ), array( 'status'=>400 ) );
@@ -49,7 +50,11 @@ final class VehicleAcquisitionService {
 		$row = $wpdb->get_row( $wpdb->prepare( 'SELECT id,branch_id,status,' . implode( ',', self::FIELDS ) . " FROM $table WHERE id=%d FOR UPDATE", $vehicle_id ), ARRAY_A );
 		if ( ! $row || ! BranchScope::allows( (int) $row['branch_id'] ) ) { $wpdb->query( 'ROLLBACK' ); return self::error( 'adc_vehicle_not_found', 404 ); }
 		if ( ! in_array( $row['status'], self::EDITABLE_STATES, true ) ) { $wpdb->query( 'ROLLBACK' ); return self::error( 'adc_acquisition_locked', 409 ); }
-		if ( isset( $changes['supplier_id'] ) && $changes['supplier_id'] > 0 && ! SupplierService::active( $changes['supplier_id'] ) ) { $wpdb->query( 'ROLLBACK' ); return self::error( 'adc_supplier_inactive', 409 ); }
+		if ( isset( $changes['supplier_id'] ) && $changes['supplier_id'] > 0 ) {
+			$supplier = SupplierService::active_result( $changes['supplier_id'] );
+			if ( is_wp_error( $supplier ) ) { $wpdb->query( 'ROLLBACK' ); return $supplier; }
+			if ( ! $supplier ) { $wpdb->query( 'ROLLBACK' ); return self::error( 'adc_supplier_inactive', 409 ); }
+		}
 		$changed_fields = array();
 		foreach ( $changes as $field=>$value ) {
 			$old = $row[$field];

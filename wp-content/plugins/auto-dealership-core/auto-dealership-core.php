@@ -7,7 +7,7 @@
 	 * Copyright: Copyright (c) 2026 Mohamed Alejeel
 	 * License: GPL-2.0-or-later
 	 * License URI: https://www.gnu.org/licenses/gpl-2.0.html
- * Version: 1.78.4
+ * Version: 1.78.5
  * Requires at least: 6.7
  * Requires PHP: 8.0
  * Text Domain: auto-dealership-core
@@ -15,7 +15,7 @@
 
 defined( 'ABSPATH' ) || exit;
 
-define( 'ADC_VERSION', '1.78.4' );
+define( 'ADC_VERSION', '1.78.5' );
 define( 'ADC_FILE', __FILE__ );
 define( 'ADC_PATH', plugin_dir_path( __FILE__ ) );
 
@@ -126,6 +126,9 @@ require_once ADC_PATH . 'src/Operations/JobRuntime.php';
 require_once ADC_PATH . 'src/Operations/AdminDiagnostics.php';
 \AutoDealership\Operations\JobRuntime::boot();
 require_once ADC_PATH . 'src/Sales/OnyxDocuments.php';
+require_once ADC_PATH . 'src/Sales/SaudiInvoiceDraftValidator.php';
+require_once ADC_PATH . 'src/Sales/SaudiInvoiceProfile.php';
+require_once ADC_PATH . 'src/Sales/SaudiInvoiceDraftService.php';
 require_once ADC_PATH . 'src/Integrations/AdapterContract.php';
 require_once ADC_PATH . 'src/Integrations/AdapterReadinessContract.php';
 require_once ADC_PATH . 'src/Integrations/ReconciliationContract.php';
@@ -282,6 +285,7 @@ require_once ADC_PATH . 'src/Admin/SaleCancellationPage.php';
 require_once ADC_PATH . 'src/Admin/TransferPages.php';
 require_once ADC_PATH . 'src/Admin/QuotePages.php';
 require_once ADC_PATH . 'src/Admin/SalesJourneyPage.php';
+require_once ADC_PATH . 'src/Admin/SaudiInvoiceDraftPage.php';
 require_once ADC_PATH . 'src/Admin/AffiliateCommissionPage.php';
 require_once ADC_PATH . 'src/Admin/AffiliateCommissionReportPage.php';
 require_once ADC_PATH . 'src/Admin/CustomerWorkspacePage.php';
@@ -602,6 +606,7 @@ add_action( 'plugins_loaded', array( 'AutoDealership\\Admin\\CustomerWorkspacePa
 add_action( 'plugins_loaded', array( 'AutoDealership\\Admin\\FollowUpPage', 'boot' ) );
 add_action( 'plugins_loaded', array( 'AutoDealership\\Operations\\FollowUpNotifications', 'boot' ) );
 add_action( 'plugins_loaded', array( 'AutoDealership\\Sales\\OnyxDocuments', 'boot' ) );
+add_action( 'plugins_loaded', array( 'AutoDealership\\Admin\\SaudiInvoiceDraftPage', 'boot' ) );
 add_action( 'plugins_loaded', array( 'AutoDealership\\Content\\ReservationPolicyView', 'boot' ) );
 add_action( 'plugins_loaded', array( 'AutoDealership\\Admin\\FinancialExportPage', 'boot' ) );
 add_action( 'plugins_loaded', array( 'AutoDealership\\Admin\\OperationalReportPage', 'boot' ) );

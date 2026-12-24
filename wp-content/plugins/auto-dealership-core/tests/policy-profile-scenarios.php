@@ -6,6 +6,9 @@ use AutoDealership\Admin\PolicyProfilePage;
 use AutoDealership\Admin\PolicyProfileService;
 
 $policy_profile_before = get_option( PolicyProfileService::OPTION, null );
+$policy_operational_option_names = array( 'adc_purchase_policy', 'adc_seller_name', 'adc_seller_tax_number', 'adc_seller_phone', 'adc_seller_address', 'adc_privacy_retention_days' );
+$policy_operational_before = array();
+foreach ( $policy_operational_option_names as $option_name ) { $policy_operational_before[ $option_name ] = get_option( $option_name, null ); }
 $policy_profile_admin = get_current_user_id();
 $policy_profile_users = array();
 $policy_profile_password = wp_generate_password( 40 );
@@ -103,8 +106,19 @@ try {
 	$overdue_status = PolicyProfileService::review_status( $overdue_record );
 	adc_check( str_contains( $overdue_status, 'overdue' ) || str_contains( $overdue_status, 'متأخرة' ), 'Past review dates are visibly marked overdue.' );
 	adc_check( 0 === (int) get_option( 'adc_sales_manager_discount_limit', 0 ), 'Publishing policy evidence does not change runtime financial thresholds.' );
+	update_option( 'adc_purchase_policy', array( 'manager_limit'=>100, 'general_limit'=>200, 'cost_basis'=>'net', 'approved_cancellation'=>'manager_only', 'version'=>'synthetic', 'approved_by'=>1, 'approved_at'=>'2026-01-01 00:00:00' ), false );
+	update_option( 'adc_seller_name', 'Synthetic Dealer', false );
+	update_option( 'adc_seller_tax_number', 'SYNTHETIC-TAX', false );
+	update_option( 'adc_seller_phone', '+966500000000', false );
+	update_option( 'adc_seller_address', 'Synthetic address', false );
+	update_option( 'adc_privacy_retention_days', 90, false );
 	ob_start(); PolicyProfilePage::render(); $policy_profile_page = ob_get_clean();
 	adc_check( ( str_contains( $policy_profile_page, 'does not change role grants' ) || str_contains( $policy_profile_page, 'لا يؤدي نشر هذا السجل' ) ) && ( str_contains( $policy_profile_page, 'Current approved record' ) || str_contains( $policy_profile_page, 'السجل المعتمد الحالي' ) ), 'Policy dashboard clearly distinguishes approved governance evidence from enforced runtime settings.' );
+	adc_check( str_contains( $policy_profile_page, 'Operational readiness snapshot' ) && str_contains( $policy_profile_page, 'Configured for 90 days' ), 'Policy dashboard shows a read-only operational readiness snapshot.' );
+	update_option( 'adc_seller_tax_number', '', false );
+	update_option( 'adc_privacy_retention_days', 12, false );
+	ob_start(); PolicyProfilePage::render(); $policy_invalid_settings_page = ob_get_clean();
+	adc_check( str_contains( $policy_invalid_settings_page, 'Needs review' ) && str_contains( $policy_invalid_settings_page, 'Invalid value' ), 'Read-only readiness snapshot flags missing identity values and invalid retention without changing settings.' );
 	$previous_record = $policy_profile_state['current'];
 	$previous_record['number'] = 1;
 	$policy_profile_state['current']['number'] = 2;
@@ -131,5 +145,6 @@ try {
 } finally {
 	wp_set_current_user( $policy_profile_admin );
 	if ( null === $policy_profile_before ) { delete_option( PolicyProfileService::OPTION ); } else { update_option( PolicyProfileService::OPTION, $policy_profile_before, false ); }
+	foreach ( $policy_operational_before as $option_name => $value ) { if ( null === $value ) { delete_option( $option_name ); } else { update_option( $option_name, $value, false ); } }
 	foreach ( $policy_profile_users as $user_id ) { require_once ABSPATH . 'wp-admin/includes/user.php'; wp_delete_user( $user_id ); }
 }

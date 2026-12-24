@@ -19,6 +19,13 @@ final class OnyxDocuments {
 		add_action('admin_post_adc_download_onyx_document',array(self::class,'download'));
 	}
 	private static function can_read(): bool {return current_user_can('manage_options')||current_user_can('adc_view_finance')||current_user_can('adc_approve_sales');}
+	private static function back_url(): string {
+		if ( 'adc-payments' === sanitize_key( $_GET['return_page'] ?? '' ) && current_user_can( 'adc_view_finance' ) ) {
+			$args = array( 'page'=>'adc-payments' ); foreach ( array( 'payment_id','deposit_id' ) as $key ) { $value = absint( $_GET[$key] ?? 0 ); if ( $value ) { $args[$key] = $value; } }
+			return add_query_arg( $args, admin_url( 'admin.php' ) );
+		}
+		return remove_query_arg( array( 'sale_id','error','return_page','payment_id','deposit_id' ) );
+	}
 	/** Reject inaccessible records before WordPress emits the admin page header. */
 	public static function validate_request(): void {
 		if(!self::can_read()){wp_die('Forbidden','',array('response'=>403));}
@@ -109,7 +116,8 @@ final class OnyxDocuments {
 		if(!self::can_read()){wp_die('Forbidden','',array('response'=>403));}
 		echo '<div class="wrap"><h1>'.esc_html(self::text('مستندات أونكس المالية','Onyx financial documents')).'</h1><p>'.esc_html(self::text('أونكس مصدر الإصدار. ارفع نسخة PDF الأصلية بعد مطابقة العميل والمركبة والمبالغ. ربط مستند لا يسجّل دفعة أو استردادًا.','Onyx is the issuer. Upload the original PDF after verifying the customer, vehicle and amounts. Linking a document does not record a payment or refund.')).'</p>';
 		if(!$id){self::render_sales();echo '</div>';return;}
-		echo '<p><a class="button" href="'.esc_url(remove_query_arg(array('sale_id','error'))).'">'.esc_html(self::text('العودة إلى قائمة المبيعات','Back to sales')).'</a></p>';
+		$is_payment_return = 'adc-payments' === sanitize_key( $_GET['return_page'] ?? '' ) && current_user_can( 'adc_view_finance' );
+		echo '<p><a class="button" href="'.esc_url(self::back_url()).'">'.esc_html(self::text($is_payment_return?'العودة إلى سجل السداد':'العودة إلى قائمة المبيعات',$is_payment_return?'Back to payment record':'Back to sales')).'</a></p>';
 		$sale=self::sale($id);if(!$sale){wp_die('Sale unavailable','',array('response'=>404));}
 		if(isset($_GET['error'])){echo '<p role="alert">'.esc_html(self::text('تعذر حفظ المستند: ','Unable to save document: ').sanitize_key($_GET['error'])).'</p>';}
 		$rows=$wpdb->get_results($wpdb->prepare('SELECT id,document_kind,reference,document_date,checksum FROM '.Schema::table('onyx_documents').' WHERE sale_id=%d ORDER BY id DESC',$id),ARRAY_A)?:array();
@@ -136,6 +144,7 @@ final class OnyxDocuments {
 		$id=absint($_GET['id']??0);check_admin_referer('adc_download_onyx_document_'.$id);
 		$row=$wpdb->get_row($wpdb->prepare('SELECT * FROM '.Schema::table('onyx_documents').' WHERE id=%d',$id),ARRAY_A);
 		if(!$row||!self::sale((int)$row['sale_id'])||!hash_equals($row['checksum'],hash('sha256',$row['file_bytes']))){wp_die('Document unavailable','',array('response'=>404));}
+		if(!AuditLog::record('onyx.document_downloaded','onyx_document',$id,'Authorized staff document download',null,array('sale_id'=>(int)$row['sale_id'],'document_kind'=>(string)$row['document_kind']))){wp_die('Document temporarily unavailable','',array('response'=>503));}
 		nocache_headers();header('Content-Type: application/pdf');header('X-Content-Type-Options: nosniff');header('Content-Disposition: attachment; filename="onyx-'.$id.'.pdf"');header('Content-Length: '.strlen($row['file_bytes']));echo $row['file_bytes'];exit;
 	}
 }

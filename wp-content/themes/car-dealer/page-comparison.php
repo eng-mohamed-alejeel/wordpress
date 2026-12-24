@@ -1,4 +1,7 @@
 <?php
+/**
+ * Template Name: صفحة مقارنة السيارات
+ */
 defined('ABSPATH') || exit;
 get_header(); ?>
 <div class="container cd-comparison-page">

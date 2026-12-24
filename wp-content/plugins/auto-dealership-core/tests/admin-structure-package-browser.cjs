@@ -35,6 +35,13 @@ module.exports = async ({browser, config, check}) => {
       await page.setViewportSize({width,height:950});
       for (const slug of ['adc-workspace','adc-area-settings','adc-contact','adc-social-channels','adc-editorial-setup','adc-transfers','adc-brand-colors']) {
         await visit(slug, `&lang=${language}`);
+        await page.addScriptTag({path:path.join(config.root,'.tmp/accessibility-tools/node_modules/axe-core/axe.min.js')});
+        const accessibility = await page.evaluate(async () => {
+          const scope = document.querySelector('.adc-admin .wrap') || document.querySelector('#wpcontent') || document.body;
+          const result = await window.axe.run(scope,{runOnly:{type:'tag',values:['wcag2a','wcag2aa','wcag21aa','wcag22aa','best-practice']}});
+          return result.violations.map(item=>({id:item.id,impact:item.impact,nodes:item.nodes.map(node=>node.target)}));
+        });
+        check(accessibility.length===0,`${slug}: ${language}/${width} passes axe checks`,accessibility);
         check(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 2), `${slug}: ${language}/${width} has no page overflow`);
         check(await page.locator('html').evaluate(node => getComputedStyle(node).direction) === (language === 'ar' ? 'rtl' : 'ltr'), `${slug}: actual core direction is ${language}`);
         check(await page.locator('#adminmenu').evaluate(node => getComputedStyle(node).listStyleType === 'none'), `${slug}: actual core menu CSS loaded`);

@@ -41,7 +41,12 @@ final class VehicleReturnService {
 			$wpdb->query( 'ROLLBACK' );
 			return self::error( 'adc_return_state', 409 );
 		}
-		if ( ! ReferenceService::active_location( $location_id, (int) $row['branch_id'] ) ) {
+		$location = ReferenceService::active_location_result( $location_id, (int) $row['branch_id'] );
+		if ( is_wp_error( $location ) ) {
+			$wpdb->query( 'ROLLBACK' );
+			return $location;
+		}
+		if ( ! $location ) {
 			$wpdb->query( 'ROLLBACK' );
 			return self::error( 'adc_return_location', 409 );
 		}

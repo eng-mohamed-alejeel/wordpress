@@ -18,6 +18,7 @@ add_action( 'after_setup_theme', 'car_dealer_setup' );
 function car_dealer_register_page_templates( $templates ) {
 	$templates['page-about.php'] = __( 'صفحة من نحن', 'car-dealer' );
 	$templates['page-contact.php'] = __( 'صفحة تواصل معنا', 'car-dealer' );
+	$templates['page-comparison.php'] = __( 'صفحة مقارنة السيارات', 'car-dealer' );
 	return $templates;
 }
 add_filter( 'theme_page_templates', 'car_dealer_register_page_templates', 10, 4 );

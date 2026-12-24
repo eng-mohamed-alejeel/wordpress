@@ -63,17 +63,17 @@ final class IntegrationPage {
 
 	private static function render_health(): void {
 		$next = wp_next_scheduled( 'adc_process_outbox' );
-		$health = get_option( 'adc_outbox_health', array() );
-		$last = is_array( $health ) ? (string) ( $health['finished_at'] ?? '' ) : '';
-		$last_time = $last ? strtotime( $last . ' UTC' ) : false;
 		$runtime = \AutoDealership\Operations\JobRuntime::status();
-		$worker = ! $next ? 'not_scheduled' : ( $runtime['worker_observed'] ? 'healthy' : 'stale' );
+		$last_time = ! empty( $runtime['last_worker'] ) ? (int) $runtime['last_worker'] : 0;
+		$worker = ! $next ? 'not_scheduled' : ( empty( $runtime['worker_observed'] ) ? 'stale' : ( ! empty( $runtime['failed_jobs'] ) || ! empty( $runtime['held_mail'] ) ? 'attention' : 'healthy' ) );
 		?>
 		<h2><?php esc_html_e( 'صحة التشغيل', 'auto-dealership-core' ); ?></h2>
-		<table class="widefat striped"><tbody>
+		<table class="widefat striped" data-integration-runtime-timezone="<?php echo esc_attr( wp_timezone_string() ); ?>"><tbody>
 			<tr><th><?php esc_html_e( 'عامل الطابور', 'auto-dealership-core' ); ?></th><td><code><?php echo esc_html( $worker ); ?></code></td></tr>
-			<tr><th><?php esc_html_e( 'التشغيل التالي UTC', 'auto-dealership-core' ); ?></th><td><?php echo esc_html( $next ? gmdate( 'Y-m-d H:i:s', $next ) : '—' ); ?></td></tr>
-			<tr><th><?php esc_html_e( 'آخر تشغيل UTC', 'auto-dealership-core' ); ?></th><td><?php echo esc_html( $last ?: '—' ); ?></td></tr>
+			<tr><th><?php esc_html_e( 'التشغيل التالي (توقيت الموقع)', 'auto-dealership-core' ); ?></th><td><?php echo esc_html( $next ? wp_date( 'Y-m-d H:i T', $next ) : '—' ); ?></td></tr>
+			<tr><th><?php esc_html_e( 'آخر تشغيل مرصود (توقيت الموقع)', 'auto-dealership-core' ); ?></th><td><?php echo esc_html( $last_time ? wp_date( 'Y-m-d H:i T', $last_time ) : '—' ); ?></td></tr>
+			<tr><th><?php esc_html_e( 'عمر آخر تشغيل', 'auto-dealership-core' ); ?></th><td><?php echo esc_html( $last_time ? human_time_diff( $last_time, time() ) : __( 'Not observed', 'auto-dealership-core' ) ); ?></td></tr>
+			<tr><th><?php esc_html_e( 'المهام الفاشلة / البريد المعلق', 'auto-dealership-core' ); ?></th><td><?php echo absint( $runtime['failed_jobs'] ?? 0 ); ?> / <?php echo absint( $runtime['held_mail'] ?? 0 ); ?></td></tr>
 		</tbody></table>
 		<?php
 	}

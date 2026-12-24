@@ -56,7 +56,13 @@ final class InventoryIdentityPage {
 				$vehicle_page = new \WP_Error( 'adc_inventory_load', 'Unable to load the selected vehicle' );
 			}
 		}
-		$locations          = 'locations' === $section ? ReferenceService::locations() : array();
+		$locations_error = false;
+		$locations       = array();
+		if ( 'locations' === $section ) {
+			$locations = ReferenceService::locations();
+			global $wpdb;
+			$locations_error = (bool) $wpdb->last_error;
+		}
 		$pending_inspection = 'inspection' === $section ? VehicleIntakeService::pending_inspection() : array();
 		$language           = \AutoDealership\Core\Localization::language();
 		?>
@@ -64,6 +70,9 @@ final class InventoryIdentityPage {
 			<h1><?php echo esc_html( $vin_page ? 'تصحيح رقم الهيكل VIN' : 'استلام وفحص المركبات وحركة المواقع' ); ?></h1>
 			<?php if ( ! $vin_page ) : ?><?php Navigation::tabs( 'adc-inventory-identity', $tabs, $section ); ?><?php endif; ?>
 			<?php self::render_notice(); ?>
+			<?php if ( $locations_error ) : ?>
+				<div class="notice notice-error inline"><p><?php esc_html_e( 'تعذر تحميل المواقع؛ أُخفي نموذج النقل حتى تتوفر بيانات صحيحة. أعد المحاولة.', 'auto-dealership-core' ); ?></p></div>
+			<?php endif; ?>
 			<?php if ( $vin_page ) : ?>
 				<p><?php esc_html_e( 'تصحيح رقم الهيكل يتطلب سببًا موثقًا ولا يسمح به بعد بدء البيع أو التسليم.', 'auto-dealership-core' ); ?></p>
 			<?php elseif ( 'receipt' === $section ) : ?>
@@ -72,7 +81,9 @@ final class InventoryIdentityPage {
 				<p><?php esc_html_e( 'لا تصبح المركبة متاحة للبيع إلا بعد اجتياز الفحص واعتماد الإتاحة التجارية.', 'auto-dealership-core' ); ?></p>
 			<?php endif; ?>
 
-			<?php if ( $pending_inspection ) : ?>
+			<?php if ( is_wp_error( $pending_inspection ) ) : ?>
+				<div class="notice notice-error inline"><p><?php esc_html_e( 'تعذر تحميل قائمة المركبات الجاهزة للفحص. أعد المحاولة.', 'auto-dealership-core' ); ?></p></div>
+			<?php elseif ( $pending_inspection ) : ?>
 				<div class="notice notice-warning inline">
 					<p><strong><?php esc_html_e( 'مركبات جاهزة لبدء الفحص', 'auto-dealership-core' ); ?></strong></p>
 					<p><?php esc_html_e( 'تم توثيق استلام هذه المركبات، ويمكن الآن نقلها إلى مرحلة الفحص.', 'auto-dealership-core' ); ?></p>
@@ -93,9 +104,23 @@ final class InventoryIdentityPage {
 				<?php $shown = 0; foreach ( $vehicles as $vehicle ) : ?>
 					<?php
 					$latest_inspection = 'inspection' === $section ? VehicleIntakeService::latest_inspection( (int) $vehicle['id'] ) : null;
+					if ( is_wp_error( $latest_inspection ) ) :
+						++$shown;
+						?>
+						<tr><td><strong><?php echo esc_html( self::vehicle_title( $vehicle ) ); ?></strong></td><td><div class="notice notice-error inline"><p><?php esc_html_e( 'تعذر تحميل نتيجة الفحص. أعد المحاولة.', 'auto-dealership-core' ); ?></p></div></td></tr>
+						<?php
+						continue;
+					endif;
 					if ( ( 'receipt' === $section && 'received' !== $vehicle['status'] ) || ( 'inspection' === $section && ! $latest_inspection ) ) { continue; }
-					++$shown;
 					$receipt           = in_array( $section, array( 'receipt', 'inspection' ), true ) ? VehicleIntakeService::receipt( (int) $vehicle['id'] ) : null;
+					if ( is_wp_error( $receipt ) ) :
+						++$shown;
+						?>
+						<tr><td><strong><?php echo esc_html( self::vehicle_title( $vehicle ) ); ?></strong></td><td><div class="notice notice-error inline"><p><?php esc_html_e( 'تعذر تحميل مستند الاستلام. أعد المحاولة.', 'auto-dealership-core' ); ?></p></div></td></tr>
+						<?php
+						continue;
+					endif;
+					++$shown;
 					?>
 					<tr>
 						<td><strong><?php echo esc_html( self::vehicle_title( $vehicle ) ); ?></strong><br><span class="description"><?php echo esc_html( \AutoDealership\Core\Localization::label( (string) $vehicle['status'] ) ); ?></span></td>
@@ -110,7 +135,7 @@ final class InventoryIdentityPage {
 							<?php elseif ( 'inspection' === $section ) : ?>
 								<?php self::inspection_content( (int) $vehicle['id'], $latest_inspection, (string) $vehicle['status'] ); ?>
 							<?php elseif ( 'locations' === $section ) : ?>
-								<?php if ( $can_move ) : ?><?php self::location_form( $vehicle, $locations ); ?><?php else : ?><p><?php echo esc_html( sprintf( __( 'الموقع الحالي: %s', 'auto-dealership-core' ), self::location_name( (int) $vehicle['location_id'], $locations ) ) ); ?></p><?php endif; ?>
+								<?php if ( $locations_error ) : ?><p class="description"><?php esc_html_e( 'بيانات الموقع غير متاحة مؤقتًا.', 'auto-dealership-core' ); ?></p><?php elseif ( $can_move ) : ?><?php self::location_form( $vehicle, $locations ); ?><?php else : ?><p><?php echo esc_html( sprintf( __( 'الموقع الحالي: %s', 'auto-dealership-core' ), self::location_name( (int) $vehicle['location_id'], $locations ) ) ); ?></p><?php endif; ?>
 							<?php elseif ( $vin_page && current_user_can( 'adc_change_vehicle_vin' ) ) : ?>
 								<?php self::vin_form( $vehicle ); ?>
 							<?php endif; ?>
@@ -149,7 +174,12 @@ final class InventoryIdentityPage {
 	}
 
 	private static function inspection_content( int $id, ?array $latest, string $vehicle_status = '' ): void {
-		self::render_inspection_history( VehicleIntakeService::inspection_history( $id ) );
+		$history = VehicleIntakeService::inspection_history( $id );
+		if ( is_wp_error( $history ) ) {
+			echo '<div class="notice notice-error inline"><p>' . esc_html__( 'تعذر تحميل سجل الفحوصات. أعد المحاولة قبل المتابعة.', 'auto-dealership-core' ) . '</p></div>';
+			return;
+		}
+		self::render_inspection_history( $history );
 		if ( 'available' === $vehicle_status ) { echo '<div class="notice notice-success inline"><p>' . esc_html__( 'تم اعتماد المركبة وإتاحتها للبيع.', 'auto-dealership-core' ) . '</p></div>'; return; }
 		$can_inspect = current_user_can( 'adc_inspect_vehicles' ) || current_user_can( 'adc_manage_inventory' ) || current_user_can( 'manage_options' );
 		$can_approve = current_user_can( 'adc_approve_vehicle_availability' ) || current_user_can( 'adc_manage_inventory' ) || current_user_can( 'manage_options' );
@@ -157,7 +187,12 @@ final class InventoryIdentityPage {
 		if ( $latest && 'passed' === $latest['status'] && ! $can_approve ) { echo '<div class="notice notice-info inline"><p>' . esc_html__( 'اجتاز الفحص وبانتظار اعتماد مستخدم مخول لإتاحته للبيع.', 'auto-dealership-core' ) . '</p></div>'; return; }
 		if ( ! $latest && ! $can_inspect ) { echo '<p class="description">' . esc_html__( 'بانتظار مستخدم مخول لتسجيل نتيجة الفحص.', 'auto-dealership-core' ) . '</p>'; return; }
 		if ( $latest && 'passed' === $latest['status'] ) {
-			if ( VehicleIntakeService::passed( $id ) ) {
+			$passed = VehicleIntakeService::passed( $id );
+			if ( is_wp_error( $passed ) ) {
+				echo '<div class="notice notice-error inline"><p>' . esc_html__( 'تعذر التحقق من صلاحية نتيجة الفحص. أعد المحاولة.', 'auto-dealership-core' ) . '</p></div>';
+				return;
+			}
+			if ( $passed ) {
 				?><div class="notice notice-success inline"><p><strong><?php esc_html_e( 'اجتازت المركبة الفحص الفني.', 'auto-dealership-core' ); ?></strong></p><p><?php esc_html_e( 'يلزم اعتماد الإتاحة التجارية قبل ظهورها في الفرص أو عرضها للبيع.', 'auto-dealership-core' ); ?></p></div><form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>"><input type="hidden" name="action" value="adc_approve_vehicle_availability"><input type="hidden" name="id" value="<?php echo absint( $id ); ?>"><?php wp_nonce_field( 'adc_approve_vehicle_availability_' . $id ); ?><label class="adc-field"><?php esc_html_e( 'سبب اعتماد الإتاحة', 'auto-dealership-core' ); ?><input name="reason" required maxlength="500" value="اجتياز الفحص واعتماد الإتاحة التجارية"></label><button class="button button-primary"><?php esc_html_e( 'اعتماد وإتاحة للبيع', 'auto-dealership-core' ); ?></button></form><?php
 			} else {
 				echo '<div class="notice notice-warning inline"><p>' . esc_html__( 'نتيجة الفحص ناجحة، لكن اعتمادها غير متاح بعد بسبب حالة تشغيلية سابقة أو سجل مفتوح. راجع حالة المركبة قبل إعادة الفحص.', 'auto-dealership-core' ) . '</p></div>';

@@ -9,11 +9,12 @@ $local_document_bytes="%PDF-1.4\nLOCAL_DOCUMENT_BYTES_SECRET";
 $local_document=\AutoDealership\Sales\OnyxDocuments::attach($sa,'contract','LOCAL-DOCUMENT-SECRET',gmdate('Y-m-d'),100000,0,$local_document_bytes,true);
 $check(is_array($local_document),'Create an assigned-branch document to verify authorized HTTP download');
 $document_table=\AutoDealership\Database\Schema::table('onyx_documents');
+$audit_table=\AutoDealership\Audit\AuditLog::table_name();
 $document_before=$wpdb->get_row($wpdb->prepare("SELECT * FROM $document_table WHERE id=%d",$foreign_document['id']),ARRAY_A);
 $foreign_sale_before=$wpdb->get_row($wpdb->prepare('SELECT * FROM '.\AutoDealership\Database\Schema::table('sales').' WHERE id=%d',$sb),ARRAY_A);
 $socket=stream_socket_server('tcp://127.0.0.1:0',$errno,$errstr);if(!$socket){throw new RuntimeException('HTTP socket unavailable');}$address=stream_socket_get_name($socket,false);fclose($socket);
 $log=tempnam(sys_get_temp_dir(),'adc-workspace-http-');$env=getenv();$env['ADC_HTTP_TEST_CONFIG']=ADC_TEST_HTTP_CONFIG;$env['ADC_THEME_TEST']='1';
-$process=proc_open(array(PHP_BINARY,'-d','output_buffering=0','-S',$address,__DIR__.'/http-router.php'),array(0=>array('pipe','r'),1=>array('file',$log,'a'),2=>array('file',$log,'a')),$pipes,ABSPATH,$env,array('bypass_shell'=>true));
+$process=proc_open(array(PHP_BINARY,'-d','output_buffering=0','-d','upload_tmp_dir='.sys_get_temp_dir(),'-S',$address,__DIR__.'/http-router.php'),array(0=>array('pipe','r'),1=>array('file',$log,'a'),2=>array('file',$log,'a')),$pipes,ABSPATH,$env,array('bypass_shell'=>true));
 if(!is_resource($process)){throw new RuntimeException('Cannot start workspace test server');}fclose($pipes[0]);
 $key=hash('sha256',ADC_TEST_HTTP_CONFIG.'|session');$base='http://'.$address;
 $http_completed=false;
@@ -51,8 +52,13 @@ try{
  $check($document_before===$wpdb->get_row($wpdb->prepare("SELECT * FROM $document_table WHERE id=%d",$foreign_document['id']),ARRAY_A)&&$foreign_sale_before===$wpdb->get_row($wpdb->prepare('SELECT * FROM '.\AutoDealership\Database\Schema::table('sales').' WHERE id=%d',$sb),ARRAY_A),'Denied document GET leaves the document bytes, metadata and sale unchanged');
  list($html,$headers)=$get('/wp-admin/admin.php?page=adc-onyx-documents&sale_id='.$sb,$admin_cookie);$check(str_contains($headers[0]??'','200')&&str_contains($html,'FOREIGN-DOCUMENT-SECRET'),'Administrator retains authorized access to the same archived document');
  list($local_nonce,$local_nonce_headers)=$download_nonce($finance_cookie,$local_document['id']);
+ $audit_before=(int)$wpdb->get_var($wpdb->prepare("SELECT COUNT(*) FROM $audit_table WHERE event_key=%s AND subject_type=%s AND subject_id=%d",'onyx.document_downloaded','onyx_document',$local_document['id']));
  list($downloaded_bytes,$download_headers)=$get($download_path($local_document['id'],$local_nonce),$finance_cookie);
- $check(str_contains($local_nonce_headers[0]??'','200')&&str_contains($download_headers[0]??'','200')&&str_contains(implode("\n",$download_headers),'application/pdf')&&str_contains(implode("\n",$download_headers),'attachment;')&&$downloaded_bytes===$local_document_bytes,'Same-branch finance reviewer downloads the exact archived PDF through the protected admin-post action');
+ $audit_after=(int)$wpdb->get_var($wpdb->prepare("SELECT COUNT(*) FROM $audit_table WHERE event_key=%s AND subject_type=%s AND subject_id=%d",'onyx.document_downloaded','onyx_document',$local_document['id']));
+ $check(str_contains($local_nonce_headers[0]??'','200')&&str_contains($download_headers[0]??'','200')&&str_contains(implode("\n",$download_headers),'application/pdf')&&str_contains(implode("\n",$download_headers),'attachment;')&&$downloaded_bytes===$local_document_bytes&&$audit_after===$audit_before+1,'Same-branch finance reviewer downloads the exact archived PDF and the admin download is audited');
+ $audit_unavailable=$audit_table.'_unavailable';$wpdb->query("RENAME TABLE $audit_table TO $audit_unavailable");
+ try { list($audit_failure_bytes,$audit_failure_headers)=$get($download_path($local_document['id'],$local_nonce),$finance_cookie);$check(str_contains($audit_failure_headers[0]??'','503')&&!str_contains($audit_failure_bytes,'LOCAL_DOCUMENT_BYTES_SECRET'),'Admin document download fails closed when its audit record cannot be written'); }
+ finally { $wpdb->query("RENAME TABLE $audit_unavailable TO $audit_table"); }
  list($invalid_bytes,$invalid_headers)=$get($download_path($local_document['id'],'invalid'),$finance_cookie);
  $check(str_contains($invalid_headers[0]??'','403')&&!str_contains($invalid_bytes,'LOCAL_DOCUMENT_BYTES_SECRET'),'Onyx document download rejects an invalid action nonce without revealing file bytes');
  list($sales_nonce)=$download_nonce($sales_cookie,$local_document['id']);
