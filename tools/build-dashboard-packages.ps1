@@ -33,7 +33,7 @@ if (-not $pluginMatch.Success -or -not $themeMatch.Success) { throw 'A release v
 $pluginVersion = $pluginMatch.Groups[1].Value.Trim()
 $themeVersion = $themeMatch.Groups[1].Value.Trim()
 
-$pluginFiles = @(& git -C $repo ls-files -- $pluginRoot) | Where-Object {
+$pluginFiles = @(& git -C $repo ls-files --cached --others --exclude-standard -- $pluginRoot) | Where-Object {
     $_ -notmatch '^wp-content/plugins/auto-dealership-core/tests/' -and
     $_ -notin @(
         'wp-content/plugins/auto-dealership-core/composer.json',
@@ -41,7 +41,7 @@ $pluginFiles = @(& git -C $repo ls-files -- $pluginRoot) | Where-Object {
     ) -and
     $_ -notmatch '^wp-content/plugins/auto-dealership-core/vendor/'
 }
-$themeFiles = @(& git -C $repo ls-files -- $themeRoot) | Where-Object {
+$themeFiles = @(& git -C $repo ls-files --cached --others --exclude-standard -- $themeRoot) | Where-Object {
     $_ -notmatch '^wp-content/themes/car-dealer/tests/' -and
     $_ -notmatch '^wp-content/themes/car-dealer/docs/' -and
     $_ -notin @(
