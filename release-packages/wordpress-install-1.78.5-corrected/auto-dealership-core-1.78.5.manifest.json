@@ -1,0 +1,1796 @@
+﻿{
+    "package":  "auto-dealership-core-1.78.5.zip",
+    "install_mode":  "WordPress dashboard",
+    "source_commit":  "40b904888f2f2554e5a39945c494005ac11bdc00",
+    "working_tree_review":  true,
+    "version":  "1.78.5",
+    "file_count":  357,
+    "package_sha256":  "0ec5c4b961406685ca4573bc014cbe13dc252f565e3fb28ad6af7a004f221f0b",
+    "files":  [
+                  {
+                      "path":  "auto-dealership-core/assets/css/account-work.css",
+                      "bytes":  4046,
+                      "sha256":  "3bf655542b5b43dc71858071185f2884a704e75cda27af0d6c5191ab6cd69574"
+                  },
+                  {
+                      "path":  "auto-dealership-core/assets/css/admin-customizer.css",
+                      "bytes":  1264,
+                      "sha256":  "7c763947d89035cfb8854151b4b7dd4c0997873e2b6812ccc8b0a93ae963a61f"
+                  },
+                  {
+                      "path":  "auto-dealership-core/assets/css/admin-engagement.css",
+                      "bytes":  1474,
+                      "sha256":  "6b309a38ca89d6a3be95fec9d4779c53aa7ed59efc6d8c1163340d23fcedb7f9"
+                  },
+                  {
+                      "path":  "auto-dealership-core/assets/css/admin-native.css",
+                      "bytes":  9191,
+                      "sha256":  "f4974574877df7757a268eea33051cc029b76f19127122c8dde85de4398b020d"
+                  },
+                  {
+                      "path":  "auto-dealership-core/assets/css/admin-newsletter.css",
+                      "bytes":  4993,
+                      "sha256":  "c00544513d261224dd360f61f7090d929623c25623b2eff2fe7b6d17b475d8fa"
+                  },
+                  {
+                      "path":  "auto-dealership-core/assets/css/admin-reports.css",
+                      "bytes":  2510,
+                      "sha256":  "a827e803f2d91aa3a0ff239c738ca122e29ff660bac432d59ccb9c21a96442f7"
+                  },
+                  {
+                      "path":  "auto-dealership-core/assets/css/admin-shell.css",
+                      "bytes":  2063,
+                      "sha256":  "f97891918d4fad669e7f7f9573ece09766162f7f3a5f8aaa3d04a4286e40995a"
+                  },
+                  {
+                      "path":  "auto-dealership-core/assets/css/admin-structure.css",
+                      "bytes":  4433,
+                      "sha256":  "906b042f13019feaa8ef42fe9dd4c643d068b6a2bf0b126bad5cce4590f1017c"
+                  },
+                  {
+                      "path":  "auto-dealership-core/assets/css/admin-tokens.css",
+                      "bytes":  1040,
+                      "sha256":  "d54806e6c924ede3740d19ec6fbc5851d89bd58d6a6292ba616419b3d860fd3f"
+                  },
+                  {
+                      "path":  "auto-dealership-core/assets/css/admin-workspace.css",
+                      "bytes":  13155,
+                      "sha256":  "a5dd0c877c812ff2e4d8339e7ee7b8889c8b964dcc284ee7fc7d1d01f993af10"
+                  },
+                  {
+                      "path":  "auto-dealership-core/assets/css/admin.css",
+                      "bytes":  19985,
+                      "sha256":  "5939472365b509d22c772d34894f5548c6cd78154b86e977ddd251be5bf10725"
+                  },
+                  {
+                      "path":  "auto-dealership-core/assets/css/affiliate-unavailable.css",
+                      "bytes":  1327,
+                      "sha256":  "a8370bf01aa21dd4f0957a53a11b1c41f7623fae69c2302281bb42bd3b7b6c36"
+                  },
+                  {
+                      "path":  "auto-dealership-core/assets/css/branch-locations.css",
+                      "bytes":  2677,
+                      "sha256":  "0f3565de9a414b0db06967a81fa0bb1263c1d48a570b3a4519fe5005c75c4a14"
+                  },
+                  {
+                      "path":  "auto-dealership-core/assets/css/brand-customizer.css",
+                      "bytes":  5053,
+                      "sha256":  "56ed749b82bad70fee9fb19302e585df15fbf8d3e531587b5990a577b7c6c4d8"
+                  },
+                  {
+                      "path":  "auto-dealership-core/assets/css/brand-editor.css",
+                      "bytes":  872,
+                      "sha256":  "625f60955541b10f281c50f1d7f0fb209c826ca63dea32af4b591ffe7993dce6"
+                  },
+                  {
+                      "path":  "auto-dealership-core/assets/css/brand-fields.css",
+                      "bytes":  12487,
+                      "sha256":  "c0b37c1271a8e6ed8d3b97f9962ea35e993956bee1eca2dcc62849d72566e087"
+                  },
+                  {
+                      "path":  "auto-dealership-core/assets/css/brand-palette.css",
+                      "bytes":  8936,
+                      "sha256":  "7416c5b0ec66b8dc44b4af8de86231ae8bf36239a720f7e56aac0326f47abfcb"
+                  },
+                  {
+                      "path":  "auto-dealership-core/assets/css/brand-tokens.css",
+                      "bytes":  3206,
+                      "sha256":  "e11af40c841b4c2c547d915f86438d2586c9c80435dc245a36ab087d2261938e"
+                  },
+                  {
+                      "path":  "auto-dealership-core/assets/css/brand-ui.css",
+                      "bytes":  15969,
+                      "sha256":  "da7bf9100aa4226f7a3a58971e63431e549735ba717dc28ef91cf56699d7b213"
+                  },
+                  {
+                      "path":  "auto-dealership-core/assets/css/brand-wordpress.css",
+                      "bytes":  11579,
+                      "sha256":  "dd23ed980b2cf742733ac10a854969e8f7003a6976ec981253024fdc0e899536"
+                  },
+                  {
+                      "path":  "auto-dealership-core/assets/css/catalog-gallery.css",
+                      "bytes":  381,
+                      "sha256":  "8e8a8ebd420a9cfe514799444bf9c9e603f730eac467997f60d901c56fd8166b"
+                  },
+                  {
+                      "path":  "auto-dealership-core/assets/css/catalog-publishing.css",
+                      "bytes":  3197,
+                      "sha256":  "1cbbca254b02cefec3e3174859b25bc04717a358fb074adf0bedfae3dba0ad58"
+                  },
+                  {
+                      "path":  "auto-dealership-core/assets/css/component-editor.css",
+                      "bytes":  2135,
+                      "sha256":  "9027739825d5cf2428e3e54ae20fd56e3fba2affba1d1ad1adba2477551520a0"
+                  },
+                  {
+                      "path":  "auto-dealership-core/assets/css/crm-admin.css",
+                      "bytes":  14635,
+                      "sha256":  "f5d4df90e3d09041fa72f6eb3cfebba9c66ebe6275c6cac210042a15989998a8"
+                  },
+                  {
+                      "path":  "auto-dealership-core/assets/css/customer-portal.css",
+                      "bytes":  13296,
+                      "sha256":  "8e37f2d934ba77493e4b085cb2fea4a0652114e29f3fa1028e2437ecf59d0374"
+                  },
+                  {
+                      "path":  "auto-dealership-core/assets/css/customer-presence.css",
+                      "bytes":  9243,
+                      "sha256":  "7ae87695d4b89f3b622e2c0cf5acbdad44037c20dd5451a477acbb21a1e40b6e"
+                  },
+                  {
+                      "path":  "auto-dealership-core/assets/css/editorial-translation-fields.css",
+                      "bytes":  989,
+                      "sha256":  "b0e3c5bfcaedcb1dc41d939f59f6f668b40f22318c063a3604f6e3aadf55a838"
+                  },
+                  {
+                      "path":  "auto-dealership-core/assets/css/finance-admin.css",
+                      "bytes":  1575,
+                      "sha256":  "a4b403ae983126874e8a73870092a7d2f1a38caa0260fd514a704587c3cb2a5a"
+                  },
+                  {
+                      "path":  "auto-dealership-core/assets/css/finance-calculator.css",
+                      "bytes":  3876,
+                      "sha256":  "0ab4e232f1adb7228311ec9bf934a634df419c0bcef6617bc90f4c5ded9920eb"
+                  },
+                  {
+                      "path":  "auto-dealership-core/assets/css/model-variants.css",
+                      "bytes":  1047,
+                      "sha256":  "28dd737578cc770016b1d607a12c8c5d346542ce540a3aae4f0fdfedc1bce8cf"
+                  },
+                  {
+                      "path":  "auto-dealership-core/assets/css/site-content-admin.css",
+                      "bytes":  3891,
+                      "sha256":  "e4636c5c1e1d09c42e61569910e254e9ed3517660f186d99c09b4dd47ca7252b"
+                  },
+                  {
+                      "path":  "auto-dealership-core/assets/css/site-content.css",
+                      "bytes":  2752,
+                      "sha256":  "6eaa9688c2f88cabf38a278885860b33a511ce442426be3a9aa8fa2a6a7c6af2"
+                  },
+                  {
+                      "path":  "auto-dealership-core/assets/css/social-channels.css",
+                      "bytes":  5594,
+                      "sha256":  "7bbe4b1bc5386c5ab1d65d325ce289b9e72d12202f59f1732145adb640b860c7"
+                  },
+                  {
+                      "path":  "auto-dealership-core/assets/css/social-settings.css",
+                      "bytes":  1668,
+                      "sha256":  "514231c7f8a264e723f84dd52cac6f681110a75d955514ec34a4b0e434ed3c79"
+                  },
+                  {
+                      "path":  "auto-dealership-core/assets/css/staff-presence.css",
+                      "bytes":  3119,
+                      "sha256":  "0c9fa0e544fc2938489f76d45659d1eb50ef5b9b53c06d9cf0f9db919923815a"
+                  },
+                  {
+                      "path":  "auto-dealership-core/assets/css/structured-page-admin.css",
+                      "bytes":  3091,
+                      "sha256":  "344f4376b27a9865a483a93d27a60475b1129f8f14804abb1dae1e423e46d2c1"
+                  },
+                  {
+                      "path":  "auto-dealership-core/assets/css/success-notices.css",
+                      "bytes":  1415,
+                      "sha256":  "4c2dbdf4bef00d5e7ffe9e190e217c2acc1d262315da8e62c6e09ef0d16aa5f2"
+                  },
+                  {
+                      "path":  "auto-dealership-core/assets/css/typography.css",
+                      "bytes":  1992,
+                      "sha256":  "56ba07aafe00305d5f089b69c521e3ee8985e2c4caeab1ec47074e42b68ee516"
+                  },
+                  {
+                      "path":  "auto-dealership-core/assets/css/user-editor-tabs.css",
+                      "bytes":  1249,
+                      "sha256":  "326ce588a609ab3ed01d0b7237ee994741f69ec64b1600d46da94fa43b317207"
+                  },
+                  {
+                      "path":  "auto-dealership-core/assets/css/user-permissions.css",
+                      "bytes":  3311,
+                      "sha256":  "5be2b09515da24c2b4f329232f4890cd3a977e3ee9751f766ead2fa114625092"
+                  },
+                  {
+                      "path":  "auto-dealership-core/assets/css/vehicle-colors.css",
+                      "bytes":  8822,
+                      "sha256":  "723809eba3ed58e5146e139e21ff60b1db0fd345be10f8efae71926df2dd0a95"
+                  },
+                  {
+                      "path":  "auto-dealership-core/assets/css/vehicle-technical-details.css",
+                      "bytes":  2854,
+                      "sha256":  "6d6a4ae42b21cbb12f014408c1a92616b75cab014be7a8d775edcb79ef6a0dcc"
+                  },
+                  {
+                      "path":  "auto-dealership-core/assets/fonts/tajawal/OFL.txt",
+                      "bytes":  4464,
+                      "sha256":  "9b584984f9db0ee30347391a76eff9c0a6b03dc450c3c6afe3757a2cb3a4db87"
+                  },
+                  {
+                      "path":  "auto-dealership-core/assets/fonts/tajawal/README.md",
+                      "bytes":  592,
+                      "sha256":  "37c0306ecdbde13e274d6059a3f712638d4c0d3cef5a574867c719cda77c044c"
+                  },
+                  {
+                      "path":  "auto-dealership-core/assets/fonts/tajawal/Tajawal-Black.ttf",
+                      "bytes":  59028,
+                      "sha256":  "da582a579d3200869535dc994d2349608a8582042f8776b3679b157015db287c"
+                  },
+                  {
+                      "path":  "auto-dealership-core/assets/fonts/tajawal/Tajawal-Bold.ttf",
+                      "bytes":  59988,
+                      "sha256":  "0342ab6b74b6bd1b4b5bf7beda45a9734a2b3147a31e8a3a45b6a3417a52d9d7"
+                  },
+                  {
+                      "path":  "auto-dealership-core/assets/fonts/tajawal/Tajawal-ExtraBold.ttf",
+                      "bytes":  59648,
+                      "sha256":  "3d1298b747c22579f9e1bdeb0d4165064cb17f7e66145e2f43f9deb12ad7a2cf"
+                  },
+                  {
+                      "path":  "auto-dealership-core/assets/fonts/tajawal/Tajawal-ExtraLight.ttf",
+                      "bytes":  55784,
+                      "sha256":  "a12ffbfaaec30ab8142edc60fa4727b104a90eb54c6a200a76988a1ec2ec11dc"
+                  },
+                  {
+                      "path":  "auto-dealership-core/assets/fonts/tajawal/Tajawal-Light.ttf",
+                      "bytes":  61864,
+                      "sha256":  "ab26ed3e0c5af2c71b469b5780decff8088d290ab91aa29b07321580136e813a"
+                  },
+                  {
+                      "path":  "auto-dealership-core/assets/fonts/tajawal/Tajawal-Medium.ttf",
+                      "bytes":  62280,
+                      "sha256":  "1ff8bd943a261c9dd7906bdb1993cab87b6d925a7fb5f848cdb51ed301531090"
+                  },
+                  {
+                      "path":  "auto-dealership-core/assets/fonts/tajawal/Tajawal-Regular.ttf",
+                      "bytes":  60364,
+                      "sha256":  "6882892da3e03527d5db2bbab3b48bde6ef2e878a43f522d1a4eebda90010a19"
+                  },
+                  {
+                      "path":  "auto-dealership-core/assets/js/admin-layout.js",
+                      "bytes":  4696,
+                      "sha256":  "9ef4c8fb3ba1c7fd502918467d75b4781d03944025686ac49c1941c6d65fe38d"
+                  },
+                  {
+                      "path":  "auto-dealership-core/assets/js/admin-newsletter.js",
+                      "bytes":  5099,
+                      "sha256":  "e790c3f24ca2cc20d62a0e9dbd0735369ffd2111dc505844ecbb173ea15461e2"
+                  },
+                  {
+                      "path":  "auto-dealership-core/assets/js/admin-reports.js",
+                      "bytes":  5317,
+                      "sha256":  "65392c6d99dd2d0fb5703bd647662647d712f41d91cc73b750c292b043ee2a16"
+                  },
+                  {
+                      "path":  "auto-dealership-core/assets/js/affiliate-links.js",
+                      "bytes":  1402,
+                      "sha256":  "809f1364d2ff925f7679e39d29ef18baa7cf21286110cb054bb3871acae2a6d6"
+                  },
+                  {
+                      "path":  "auto-dealership-core/assets/js/branch-assignment.js",
+                      "bytes":  1352,
+                      "sha256":  "fe63e243116c2f0e00864695459652b066982fa83f38aab62ed32442f8e1c719"
+                  },
+                  {
+                      "path":  "auto-dealership-core/assets/js/branch-locations-admin.js",
+                      "bytes":  1026,
+                      "sha256":  "1d32c2bf248b24ee43f0b8af573871ba8253a24091198a813e860a7e4fe8ddce"
+                  },
+                  {
+                      "path":  "auto-dealership-core/assets/js/brand-appearance.js",
+                      "bytes":  3500,
+                      "sha256":  "b6994955b68a431b626911b97164f642f2f322bbf8ba77ddc103161d7b5cf206"
+                  },
+                  {
+                      "path":  "auto-dealership-core/assets/js/brand-color-engine.js",
+                      "bytes":  3584,
+                      "sha256":  "b8f4da15692712fa51784efefca043b839f59e7073f4ce3fbfbfbc1f6634975e"
+                  },
+                  {
+                      "path":  "auto-dealership-core/assets/js/brand-color-lab.js",
+                      "bytes":  2860,
+                      "sha256":  "4bc1d0e7ab967476020db1311b98ff059c2b1fef7ced0d00e390412afbca1b72"
+                  },
+                  {
+                      "path":  "auto-dealership-core/assets/js/brand-color-tools.js",
+                      "bytes":  1729,
+                      "sha256":  "57a974f072b66715c1162d0c9af5d9f054529e137718672c865868462791d33c"
+                  },
+                  {
+                      "path":  "auto-dealership-core/assets/js/brand-customizer-preview.js",
+                      "bytes":  771,
+                      "sha256":  "594f4db9a1acf0e256c9de97aa631bce9d054f4198e7ddc2090b23c649e5f730"
+                  },
+                  {
+                      "path":  "auto-dealership-core/assets/js/brand-customizer.js",
+                      "bytes":  8588,
+                      "sha256":  "bd9df36dc63884647791f39b46538b76bac2f20f9e9be366436924ad2aa831ba"
+                  },
+                  {
+                      "path":  "auto-dealership-core/assets/js/brand-fields.js",
+                      "bytes":  10515,
+                      "sha256":  "7f1d62fab4c5d10d32843dfdfaf5fae2608362771fd08cbcc0a57555d95024bb"
+                  },
+                  {
+                      "path":  "auto-dealership-core/assets/js/brand-studio-pro.js",
+                      "bytes":  12463,
+                      "sha256":  "b263241bdf36328b86fcc74e3ffff03bff71f15ce95e97f03b548f4c729de9ab"
+                  },
+                  {
+                      "path":  "auto-dealership-core/assets/js/brand-studio.js",
+                      "bytes":  24835,
+                      "sha256":  "51fa72417bf42db98d01bcc62ab0ab409d853ee5e6a78a5475c2a65580e319e7"
+                  },
+                  {
+                      "path":  "auto-dealership-core/assets/js/brand-wordpress.js",
+                      "bytes":  4893,
+                      "sha256":  "838fc7f0801663f9adc8a45de2620c6f15f6ab2ca24cca0f576c16527922986d"
+                  },
+                  {
+                      "path":  "auto-dealership-core/assets/js/catalog-publishing.js",
+                      "bytes":  8839,
+                      "sha256":  "eb821d2336928c790c927019372ae9762919eaeb3375baf5dce163ee3b12a34f"
+                  },
+                  {
+                      "path":  "auto-dealership-core/assets/js/component-editor.js",
+                      "bytes":  11167,
+                      "sha256":  "b74541cdfb81a65cb21e788042a26a83162d9ae8bd8d861aab9ae2242bd3731d"
+                  },
+                  {
+                      "path":  "auto-dealership-core/assets/js/crm-board.js",
+                      "bytes":  40748,
+                      "sha256":  "825eaa5cb6e8b8811fefe060fba3046afa67939f9e435412761ccd42f2d4d913"
+                  },
+                  {
+                      "path":  "auto-dealership-core/assets/js/currency-settings.js",
+                      "bytes":  900,
+                      "sha256":  "e5fcc48095e28c0b28c04f1fc5b0460d74ddf15ec816ca445c93087a50a676ee"
+                  },
+                  {
+                      "path":  "auto-dealership-core/assets/js/customer-favorites.js",
+                      "bytes":  2556,
+                      "sha256":  "b5597640d3b2c0884a3c90143af579411fb6b360196bbd4325d7b9f842b5abc5"
+                  },
+                  {
+                      "path":  "auto-dealership-core/assets/js/customer-portal.js",
+                      "bytes":  8102,
+                      "sha256":  "3cf45b7af01ec9d9fa52593cc89348df1c85cf48c178a5ab3564f47b7aad31bf"
+                  },
+                  {
+                      "path":  "auto-dealership-core/assets/js/customer-presence.js",
+                      "bytes":  12092,
+                      "sha256":  "2134d6293783ace1dfca76f6d4c8587949d7b40a3fd4328d1ee4fda5d1a14a33"
+                  },
+                  {
+                      "path":  "auto-dealership-core/assets/js/customer-typing.js",
+                      "bytes":  5847,
+                      "sha256":  "747267431be9ec44de88e154369d0b27039ea1e8488ec04d851c88ebbe1c082c"
+                  },
+                  {
+                      "path":  "auto-dealership-core/assets/js/editorial-translation-fields.js",
+                      "bytes":  2130,
+                      "sha256":  "d8c9994319c5f175d65d7e7a3a6e30991a2677de7c963cd35729bb1192216539"
+                  },
+                  {
+                      "path":  "auto-dealership-core/assets/js/finance-admin.js",
+                      "bytes":  3519,
+                      "sha256":  "3a104565b77db17ba4e161e03a628723e5e229a6696408923c452ecbb2ba77e1"
+                  },
+                  {
+                      "path":  "auto-dealership-core/assets/js/job-runtime.js",
+                      "bytes":  4455,
+                      "sha256":  "1a73aa5ca628bb30f1dd655f24bd3f1898630df94d1f475597b44ae18ad5c1f8"
+                  },
+                  {
+                      "path":  "auto-dealership-core/assets/js/model-variants.js",
+                      "bytes":  920,
+                      "sha256":  "d090b4c12b807b04cec097af4c62169226f979e49a666350d38812a9bded26c5"
+                  },
+                  {
+                      "path":  "auto-dealership-core/assets/js/plate-fields.js",
+                      "bytes":  358,
+                      "sha256":  "042c78bfed7ad72fef0f549363c918339818e5462648463b9e8f5743c4a6de61"
+                  },
+                  {
+                      "path":  "auto-dealership-core/assets/js/profit-margin.js",
+                      "bytes":  2431,
+                      "sha256":  "9dbc6b1c636728de61279955964bdd3e37db4869a8939d3da977b153899c560f"
+                  },
+                  {
+                      "path":  "auto-dealership-core/assets/js/public-intake.js",
+                      "bytes":  5179,
+                      "sha256":  "e09d2870b6eb2d424ada66487683ed0962b0db72503d34938a84dc814b5874af"
+                  },
+                  {
+                      "path":  "auto-dealership-core/assets/js/public-tools.js",
+                      "bytes":  14074,
+                      "sha256":  "c895cd71abd1d970535720ab4d5d66e6694967b5b8ff163ba62763a56eafd828"
+                  },
+                  {
+                      "path":  "auto-dealership-core/assets/js/site-content-admin.js",
+                      "bytes":  7698,
+                      "sha256":  "d2b682e9cd34a8c9d40b8a1134f94e8fc21269286e1cad479b22e5b4ac34e73a"
+                  },
+                  {
+                      "path":  "auto-dealership-core/assets/js/social-channels.js",
+                      "bytes":  3045,
+                      "sha256":  "e1e09b57a11b5b351008e646d787162f971466e3203186b64f6ac2965d88ac58"
+                  },
+                  {
+                      "path":  "auto-dealership-core/assets/js/social-settings.js",
+                      "bytes":  4070,
+                      "sha256":  "68a3c2d17ef2e392e57b7cdb258c8eb943d67d1c8c401e91b57d9095d6d1ed4c"
+                  },
+                  {
+                      "path":  "auto-dealership-core/assets/js/structured-page-admin.js",
+                      "bytes":  3828,
+                      "sha256":  "e0386c2081d58854c1e26227383892545b9c8b28455ddb8e48202cffdc46b83c"
+                  },
+                  {
+                      "path":  "auto-dealership-core/assets/js/success-notices.js",
+                      "bytes":  2467,
+                      "sha256":  "fcc57ae56c67e3380ccf2428976f38a96d7cf8f520de2d2d35b74684130fb6e7"
+                  },
+                  {
+                      "path":  "auto-dealership-core/assets/js/user-editor-tabs.js",
+                      "bytes":  3669,
+                      "sha256":  "6230f1bf1a327e1824304790279a5f413d5721c2132048e45af795fd3ffbca9f"
+                  },
+                  {
+                      "path":  "auto-dealership-core/assets/js/user-permissions.js",
+                      "bytes":  11320,
+                      "sha256":  "99a74f9c05a4939baa9986d1c6efc03e0728115be7d5b43dc14f92b25638cb2f"
+                  },
+                  {
+                      "path":  "auto-dealership-core/assets/js/vehicle-colors-admin.js",
+                      "bytes":  1175,
+                      "sha256":  "896fc5c7c2e37f6023b204f1b0c33a1b17458b12a9012d12aba76450c2411b9b"
+                  },
+                  {
+                      "path":  "auto-dealership-core/assets/js/vehicle-colors.js",
+                      "bytes":  12131,
+                      "sha256":  "1dff11a45a7c63cc6e3bf823aaadfd9fc96842d27af3b678cd256abb1a7d1e4a"
+                  },
+                  {
+                      "path":  "auto-dealership-core/assets/js/vehicle-technical-details.js",
+                      "bytes":  1885,
+                      "sha256":  "7beb46bcb0d497d1ba910b31de133dab5d1cd08f1fc43fa88241001263712230"
+                  },
+                  {
+                      "path":  "auto-dealership-core/assets/js/vin-lookup.js",
+                      "bytes":  3172,
+                      "sha256":  "6659a8adc9fb68c0d657063a402a83177261648e58b04ebf92fd3ba7f6c81b37"
+                  },
+                  {
+                      "path":  "auto-dealership-core/auto-dealership-core.php",
+                      "bytes":  40039,
+                      "sha256":  "5ecc2c164b1e4c8be737b7d710ca956427116263753ed4ae1c71c43dcb91d767"
+                  },
+                  {
+                      "path":  "auto-dealership-core/bin/run-jobs.php",
+                      "bytes":  833,
+                      "sha256":  "f169773e5b1c8d5de7bf3fa321e26a6c23aa2b3713247e7d546cf396a5798e05"
+                  },
+                  {
+                      "path":  "auto-dealership-core/languages/labels.php",
+                      "bytes":  5101,
+                      "sha256":  "3dc2605fe866cac8ebe5d0c0fdc79c4df00e44b8c8e4a6645f700fcba493bdc8"
+                  },
+                  {
+                      "path":  "auto-dealership-core/languages/permissions.php",
+                      "bytes":  8487,
+                      "sha256":  "6d75ac32dd6f877b232e86a10eb959c79a4dfed79382bfe91237424ba913c2d9"
+                  },
+                  {
+                      "path":  "auto-dealership-core/languages/ui.php",
+                      "bytes":  527541,
+                      "sha256":  "796e2e882ad543e97ae6fbfa84c5be362899fa65d32fba013b268ac29b94ddbc"
+                  },
+                  {
+                      "path":  "auto-dealership-core/readme.txt",
+                      "bytes":  21943,
+                      "sha256":  "8a99afc62fd61b1886f82d88dcfaf2c3f96d4459e825c91ae49010b93e180ad7"
+                  },
+                  {
+                      "path":  "auto-dealership-core/resources/release.json",
+                      "bytes":  301,
+                      "sha256":  "3924fb61263ab70894c780db05804edc26ba28e4eaf064983bce3b76744e2bae"
+                  },
+                  {
+                      "path":  "auto-dealership-core/resources/site-defaults.json",
+                      "bytes":  33572,
+                      "sha256":  "4a1b4f908312cb0194fe6b7019779ed35d830a9025dd40da939a8e295f85b58c"
+                  },
+                  {
+                      "path":  "auto-dealership-core/resources/text-registry.php",
+                      "bytes":  811965,
+                      "sha256":  "115c824bb30bcb831f829c26be2219faa337649b7880c37eca2c8ec050d4118a"
+                  },
+                  {
+                      "path":  "auto-dealership-core/src/API/CurrencyContract.php",
+                      "bytes":  6524,
+                      "sha256":  "5d904e6df54d6c79f9eb877727155dcdfba2d7131a096334ba1491997b0e2aa3"
+                  },
+                  {
+                      "path":  "auto-dealership-core/src/API/OpenApiSpecification.php",
+                      "bytes":  4925,
+                      "sha256":  "ed50911ed8e814275eecf9836942096f258e63483b804411b76c59da02c16cef"
+                  },
+                  {
+                      "path":  "auto-dealership-core/src/API/ResponseContract.php",
+                      "bytes":  2609,
+                      "sha256":  "d37878bcda975ff7b4fa57da0878470edd97e86ce7e60a24269e7a91b5e7483a"
+                  },
+                  {
+                      "path":  "auto-dealership-core/src/API/Routes.php",
+                      "bytes":  50086,
+                      "sha256":  "56df68175a60f535f57087545e4b0a8f4ae4780a23f5d7d27cca5ba37961ac0b"
+                  },
+                  {
+                      "path":  "auto-dealership-core/src/Accounts/BrandedMail.php",
+                      "bytes":  3973,
+                      "sha256":  "aef2b96015d25d5d09c53d1adbd1b413019d407698dfbfe2fce77227dddf1b66"
+                  },
+                  {
+                      "path":  "auto-dealership-core/src/Accounts/CustomerAccount.php",
+                      "bytes":  16728,
+                      "sha256":  "f6a7c0be784e349a267f8242333952130ff4dc6fb6fc69a1d6180c14caa6cb46"
+                  },
+                  {
+                      "path":  "auto-dealership-core/src/Accounts/CustomerRequestView.php",
+                      "bytes":  5628,
+                      "sha256":  "01846eeb53370f899e202225a9eb78009d7bc3b62c27959b55b1b8e3597a2a2d"
+                  },
+                  {
+                      "path":  "auto-dealership-core/src/Accounts/EmailVerification.php",
+                      "bytes":  41456,
+                      "sha256":  "97bd62eed38eaae4fa6e8a5d93511a3ab02966a73fc0311b9988b17a5477935e"
+                  },
+                  {
+                      "path":  "auto-dealership-core/src/Accounts/PasswordRecovery.php",
+                      "bytes":  10128,
+                      "sha256":  "9d4d56aa6032e108889e90ecf2ff4db2bc0f36659c6d4a711e41d4815a39e080"
+                  },
+                  {
+                      "path":  "auto-dealership-core/src/Accounts/VerificationExperience.php",
+                      "bytes":  12159,
+                      "sha256":  "8885fa183ddf54b1aa638e1dfc24dab59ca5374d8de438306d6c3046a92d9dfe"
+                  },
+                  {
+                      "path":  "auto-dealership-core/src/Admin/AccessReviewPage.php",
+                      "bytes":  17871,
+                      "sha256":  "4269305cadca46d14e8a35deaddf4f0662a41af7903521341c12040cb7ffec61"
+                  },
+                  {
+                      "path":  "auto-dealership-core/src/Admin/AdminStructure.php",
+                      "bytes":  9704,
+                      "sha256":  "a16e552bcbcdb242bb98edb7b7e4cbbe1df9254cee1cf4846837befd6c5c3491"
+                  },
+                  {
+                      "path":  "auto-dealership-core/src/Admin/AdministrativeAlertPage.php",
+                      "bytes":  4828,
+                      "sha256":  "1d4d9a740c823dc79971fdecac0369c001f8fe639f3cb8daaeaef8b7d6e61cf7"
+                  },
+                  {
+                      "path":  "auto-dealership-core/src/Admin/AffiliateCommissionPage.php",
+                      "bytes":  32334,
+                      "sha256":  "4d2f79e2d2ab782606dbf70690b97af682182989e19b5e5e58eaafa7aba93c83"
+                  },
+                  {
+                      "path":  "auto-dealership-core/src/Admin/AffiliateCommissionReportPage.php",
+                      "bytes":  8890,
+                      "sha256":  "568ef45d185ed74a404d4a9025439f33fd8b80640dca57c10ff8f63915b3cfa7"
+                  },
+                  {
+                      "path":  "auto-dealership-core/src/Admin/AffiliateLinksPage.php",
+                      "bytes":  15922,
+                      "sha256":  "db3b85e16c0c98aef3b73bb75455567d657ed03bda06492158918acdb32e2894"
+                  },
+                  {
+                      "path":  "auto-dealership-core/src/Admin/AreaReportsPage.php",
+                      "bytes":  39787,
+                      "sha256":  "caf5f179614156c9787940538a208f7c57bff1702e123b7a7dc199597db91a77"
+                  },
+                  {
+                      "path":  "auto-dealership-core/src/Admin/AuditPage.php",
+                      "bytes":  5613,
+                      "sha256":  "56e14d99830b374a923e1120c0eafb12dfa43c12ed72b402920b0ede0254c8b8"
+                  },
+                  {
+                      "path":  "auto-dealership-core/src/Admin/CatalogCutoverPage.php",
+                      "bytes":  10677,
+                      "sha256":  "a92ee8a4219d881c6c810643e52980464565eeba4de8fe6ee1468c4105100b5a"
+                  },
+                  {
+                      "path":  "auto-dealership-core/src/Admin/CatalogPublishingPage.php",
+                      "bytes":  35886,
+                      "sha256":  "a4825b8d48a11dacaaeb8da0bb22f7656625ba49c7773e0016565774283478a6"
+                  },
+                  {
+                      "path":  "auto-dealership-core/src/Admin/CustomerIdentityPage.php",
+                      "bytes":  7063,
+                      "sha256":  "16f897a4596e1ae2f8a9f05af33f88e47c06e602e9ddbc47edab3bb63d004903"
+                  },
+                  {
+                      "path":  "auto-dealership-core/src/Admin/CustomerWorkspacePage.php",
+                      "bytes":  13529,
+                      "sha256":  "6d3d14f2b3cfa49e9682865a22aaa033938d61bc3661436432b109c80a16890c"
+                  },
+                  {
+                      "path":  "auto-dealership-core/src/Admin/DiagnosticsPage.php",
+                      "bytes":  14309,
+                      "sha256":  "83da81075aa77616d7218f14f31fcfac66bf36abf2698613677972699a1e0f4f"
+                  },
+                  {
+                      "path":  "auto-dealership-core/src/Admin/EditorialContentPage.php",
+                      "bytes":  24639,
+                      "sha256":  "dd4a73b0697f7e2f5343cbd9453b8349aca462f45c5dd09a5642eabf7d40a10c"
+                  },
+                  {
+                      "path":  "auto-dealership-core/src/Admin/EditorialSetupPage.php",
+                      "bytes":  6725,
+                      "sha256":  "453b37dfb133c3bfe99fd953da6f1950b9c705ebe1ab9e800b6804a7d2d55e7a"
+                  },
+                  {
+                      "path":  "auto-dealership-core/src/Admin/EngagementPages.php",
+                      "bytes":  9402,
+                      "sha256":  "fe866632c34f93ea1464283e2b3eb32371c86d5d0baa9e6d838f869a370d438e"
+                  },
+                  {
+                      "path":  "auto-dealership-core/src/Admin/FinanceCalculatorPage.php",
+                      "bytes":  21262,
+                      "sha256":  "31054e56e8e4132e95d82c30a63509f588f15382af2565ac01d17d83d706fdd1"
+                  },
+                  {
+                      "path":  "auto-dealership-core/src/Admin/FinancialExportPage.php",
+                      "bytes":  7385,
+                      "sha256":  "94b74bc74096e6ab9d67fe2f2b79766e99d0a826fb13d0b84c16aafba2fbc3de"
+                  },
+                  {
+                      "path":  "auto-dealership-core/src/Admin/FollowUpPage.php",
+                      "bytes":  8284,
+                      "sha256":  "bc6db44ffc2b1c93fb12680df8cb137806edf005b07f2ea5054157a86dd23016"
+                  },
+                  {
+                      "path":  "auto-dealership-core/src/Admin/IntegrationPage.php",
+                      "bytes":  12609,
+                      "sha256":  "7e9837e381d14dcfde236a895402ad8f9a56e7fcfe88acafc78dbaaa647b1801"
+                  },
+                  {
+                      "path":  "auto-dealership-core/src/Admin/InventoryIdentityPage.php",
+                      "bytes":  26718,
+                      "sha256":  "2a93a78cf3681bfedeea7e8099934e8e7b8af5308ebc38eff50e7bcbb5e3d1de"
+                  },
+                  {
+                      "path":  "auto-dealership-core/src/Admin/InventoryListState.php",
+                      "bytes":  5976,
+                      "sha256":  "42f71d10c57b4c41525378713cffb85dbf46c35020c96f3e72cf92903ab818b7"
+                  },
+                  {
+                      "path":  "auto-dealership-core/src/Admin/InventoryWorkspacePage.php",
+                      "bytes":  15597,
+                      "sha256":  "5a606b30f778c51430582901e340661e57ff642dc656cf91cca50602f1ceeca4"
+                  },
+                  {
+                      "path":  "auto-dealership-core/src/Admin/Navigation.php",
+                      "bytes":  31299,
+                      "sha256":  "58fbe6177f232b6c86e3b2a02799beb38aa71eab94f2e1993f6cf84765bf0c77"
+                  },
+                  {
+                      "path":  "auto-dealership-core/src/Admin/NewsletterPage.php",
+                      "bytes":  32877,
+                      "sha256":  "8451e9e5240e3af3f6fbb3e19f1f8c557f5b6dbadb3f789efea3ff4c43a14987"
+                  },
+                  {
+                      "path":  "auto-dealership-core/src/Admin/OfferPublishingPage.php",
+                      "bytes":  15495,
+                      "sha256":  "e9c8845d5af4f92186a9b4bc997d7727d4d6c1e81120b82c2d350f159ab38cac"
+                  },
+                  {
+                      "path":  "auto-dealership-core/src/Admin/OnyxInventoryPage.php",
+                      "bytes":  17711,
+                      "sha256":  "dc6b8fbf6172e8ffba33945b09f5072d916d8f36d136effd6c36003c3daf7c57"
+                  },
+                  {
+                      "path":  "auto-dealership-core/src/Admin/OperationalReportPage.php",
+                      "bytes":  14921,
+                      "sha256":  "eb0416886a006e1f2ecddbf5c29b60296f1551043d6baeea6e71d31ecd05418e"
+                  },
+                  {
+                      "path":  "auto-dealership-core/src/Admin/OperationsPages.php",
+                      "bytes":  155351,
+                      "sha256":  "fd28fb103026b6c448ff6396aa34b81f1de290aeebb6eb53b2ed549211ceacba"
+                  },
+                  {
+                      "path":  "auto-dealership-core/src/Admin/OrganizationalCapabilityMap.php",
+                      "bytes":  12428,
+                      "sha256":  "9726fa5fd243e71a849f6b46903069c39fcc0f7757bd2711408229ec37bafddc"
+                  },
+                  {
+                      "path":  "auto-dealership-core/src/Admin/OutboxPage.php",
+                      "bytes":  14017,
+                      "sha256":  "8ece0241f37d3ad4baf3ce8d6da60243562061e017b46139bc44f974696c5e0b"
+                  },
+                  {
+                      "path":  "auto-dealership-core/src/Admin/PaymentPages.php",
+                      "bytes":  16200,
+                      "sha256":  "96048e75ea9fa58b6445347dcdd4115ecfafa0c07ff524c58093987ea50a337c"
+                  },
+                  {
+                      "path":  "auto-dealership-core/src/Admin/PlateFeeProfilesPage.php",
+                      "bytes":  9358,
+                      "sha256":  "e86476e2d9f7b8544ae98c3c61fd216be08ae065f620be3820963c19d73b4f71"
+                  },
+                  {
+                      "path":  "auto-dealership-core/src/Admin/PolicyProfilePage.php",
+                      "bytes":  26471,
+                      "sha256":  "4a72eb1d14a5d88c31348fedd1b1a33db46f17a3b5059be2843d3dccef121845"
+                  },
+                  {
+                      "path":  "auto-dealership-core/src/Admin/PolicyProfileService.php",
+                      "bytes":  24536,
+                      "sha256":  "738bed14358512fb29b2d448c87b61c2538231fe793fee72a7b5a021133bfd24"
+                  },
+                  {
+                      "path":  "auto-dealership-core/src/Admin/ProfitMarginPage.php",
+                      "bytes":  7288,
+                      "sha256":  "d493992c715615356e7c696834d7384d41cdd0234644d30a97f15f09739a7c29"
+                  },
+                  {
+                      "path":  "auto-dealership-core/src/Admin/PurchaseOrderPage.php",
+                      "bytes":  15214,
+                      "sha256":  "e9d60ab210f1c58cb028a822aa15978dbe9a1bebdd024fc1b61de657ed57d663"
+                  },
+                  {
+                      "path":  "auto-dealership-core/src/Admin/QueueTable.php",
+                      "bytes":  4614,
+                      "sha256":  "dbce9c685b2d65b7aa17b2199ced50b76a0055c1d11d0c49be772d5a11584f98"
+                  },
+                  {
+                      "path":  "auto-dealership-core/src/Admin/QuotePages.php",
+                      "bytes":  8975,
+                      "sha256":  "81c12db5df7e1169bcd0ecdf3423f5371d044284fc817e148d49841ed9fe852f"
+                  },
+                  {
+                      "path":  "auto-dealership-core/src/Admin/ReferencePage.php",
+                      "bytes":  9668,
+                      "sha256":  "0601150bd972557748814b244d1b3a2c51dde6f31a7e187f0cd84ad73abd5737"
+                  },
+                  {
+                      "path":  "auto-dealership-core/src/Admin/RefundPage.php",
+                      "bytes":  10862,
+                      "sha256":  "17efe14fcf1138ed981fdc33ff4f5348de7bf7d3f6575c2436eef2146ebe3b64"
+                  },
+                  {
+                      "path":  "auto-dealership-core/src/Admin/ReleaseEvidencePage.php",
+                      "bytes":  5622,
+                      "sha256":  "53e6002f73f96e069108a6daea2a6ce0f91842789aba0fc16e21960a044f1446"
+                  },
+                  {
+                      "path":  "auto-dealership-core/src/Admin/ReportView.php",
+                      "bytes":  4633,
+                      "sha256":  "f3742133b36cf2deffaa483a5b0c8b4035ad82fd89c519b2cf59f2be47766c69"
+                  },
+                  {
+                      "path":  "auto-dealership-core/src/Admin/RequestPage.php",
+                      "bytes":  4846,
+                      "sha256":  "b751a19766fa3efd7d20e44487f2b325bacb7a3475bbb2b90438e28b96f77e2e"
+                  },
+                  {
+                      "path":  "auto-dealership-core/src/Admin/RoleManager.php",
+                      "bytes":  30915,
+                      "sha256":  "fd44674f56ccf9a86d533bd9965b0753140b5853dd17feb97fdae8a5295d6ab2"
+                  },
+                  {
+                      "path":  "auto-dealership-core/src/Admin/SaleCancellationPage.php",
+                      "bytes":  3267,
+                      "sha256":  "e060ea6645e2aa1cf03f9547904c52d60993968df1ef3ce79ffb043cefbe5e48"
+                  },
+                  {
+                      "path":  "auto-dealership-core/src/Admin/SalesJourneyPage.php",
+                      "bytes":  34651,
+                      "sha256":  "26df2e4b31ccd8691221e87cc97de4402d5fb65e024c02e44f80e35bb52e8e11"
+                  },
+                  {
+                      "path":  "auto-dealership-core/src/Admin/SaudiInvoiceDraftPage.php",
+                      "bytes":  14649,
+                      "sha256":  "20a4d765535447a3a9b7ffaae501c19a97ed16265417b57a24ee41f806acb686"
+                  },
+                  {
+                      "path":  "auto-dealership-core/src/Admin/SecurityPage.php",
+                      "bytes":  7705,
+                      "sha256":  "a72a30bf155645a0ae98ebe8759e449fd435c5afd646cd033170ab5e19652052"
+                  },
+                  {
+                      "path":  "auto-dealership-core/src/Admin/SeoSettingsPage.php",
+                      "bytes":  8032,
+                      "sha256":  "d99947d04b0b199811a3ac77e329a33b7d823bdea1dbfbdf83a68b2dd2b20df0"
+                  },
+                  {
+                      "path":  "auto-dealership-core/src/Admin/SettingsOwnerControl.php",
+                      "bytes":  819,
+                      "sha256":  "ad717ad3cb34248c1f81f757497f36607300535d963c1e756d8dcbb9fbb43005"
+                  },
+                  {
+                      "path":  "auto-dealership-core/src/Admin/SettingsPage.php",
+                      "bytes":  59406,
+                      "sha256":  "3596124cc95ceb76a86b912fa97b961acd9e721be222dcdf0e0c5d0f3796eac1"
+                  },
+                  {
+                      "path":  "auto-dealership-core/src/Admin/SiteContentPage.php",
+                      "bytes":  22991,
+                      "sha256":  "1b98d728b90fc994d8c9889de59b727a38e203f86bf6e09ed699a07ca60da18d"
+                  },
+                  {
+                      "path":  "auto-dealership-core/src/Admin/SocialCustomizeControl.php",
+                      "bytes":  460,
+                      "sha256":  "159aeef59ee972b133f5a61dc4bbc299a6bd0b25b4c84c1539b87d60d2d22c95"
+                  },
+                  {
+                      "path":  "auto-dealership-core/src/Admin/StoredTranslationsPage.php",
+                      "bytes":  6711,
+                      "sha256":  "77378ef178801d57e7d46def2a1d10aab46eb825351ad078dd14c569889079c3"
+                  },
+                  {
+                      "path":  "auto-dealership-core/src/Admin/SupplierPage.php",
+                      "bytes":  7524,
+                      "sha256":  "f6be7c06589c100ec68737d16bfa90f184710429f7f76fc6eab33e5ade26248c"
+                  },
+                  {
+                      "path":  "auto-dealership-core/src/Admin/TextStudioPage.php",
+                      "bytes":  8591,
+                      "sha256":  "67e97fe2dbf695d8151ce0f14dbd606b68c5661899dbd035898dba40631b1b08"
+                  },
+                  {
+                      "path":  "auto-dealership-core/src/Admin/TransferPages.php",
+                      "bytes":  8582,
+                      "sha256":  "17bdcda2a6f5cda2a4996cbe40e45664446317f1bcb0b65c5612a866c1f4dfd5"
+                  },
+                  {
+                      "path":  "auto-dealership-core/src/Admin/UserPermissions.php",
+                      "bytes":  16633,
+                      "sha256":  "5aa7efb27894a325c4b31f67d7b55adcb62fc76e0d3f4bd950efcab3f591ec02"
+                  },
+                  {
+                      "path":  "auto-dealership-core/src/Admin/VehicleAcquisitionPage.php",
+                      "bytes":  17248,
+                      "sha256":  "c61106c1990c2601786932c5f5f91cefbea629aab4b21a325ecd33c342488c9f"
+                  },
+                  {
+                      "path":  "auto-dealership-core/src/Admin/VehicleIssuePage.php",
+                      "bytes":  5249,
+                      "sha256":  "cfc143cefbe3abec15198c8fd84c3c0cd5f4935d3c2ee44678db318fe5b2c921"
+                  },
+                  {
+                      "path":  "auto-dealership-core/src/Admin/VehicleReturnPage.php",
+                      "bytes":  5725,
+                      "sha256":  "c8a5e05dbc8b0e936109eb0c5311b257b5bf68e45c783ae263a3943836294647"
+                  },
+                  {
+                      "path":  "auto-dealership-core/src/Admin/VehicleSpecificationsPage.php",
+                      "bytes":  12344,
+                      "sha256":  "6729e16592999231e04e10b60a89f2de7f49c4bc861e2082a68eded81cae3f42"
+                  },
+                  {
+                      "path":  "auto-dealership-core/src/Admin/WorkflowPages.php",
+                      "bytes":  34440,
+                      "sha256":  "758a36de9548d1f899096081060ce673bb6eef0c5b46b5ef113f5b0c995a2615"
+                  },
+                  {
+                      "path":  "auto-dealership-core/src/Admin/WorkspaceOverview.php",
+                      "bytes":  12165,
+                      "sha256":  "dd35fdb33e7440add0c093265d399bd272f51db9a496d8e2dca416b7a1181635"
+                  },
+                  {
+                      "path":  "auto-dealership-core/src/Admin/WorkspaceOverviewView.php",
+                      "bytes":  11480,
+                      "sha256":  "455d555226cb4acdbb7f499376e4c5d5af9d2bc5c61eb0abbba19114983510b7"
+                  },
+                  {
+                      "path":  "auto-dealership-core/src/Admin/WorkspacePage.php",
+                      "bytes":  45057,
+                      "sha256":  "4f06512023c67233838ef900cea1e5e6577799c24aececb8b278414d57858524"
+                  },
+                  {
+                      "path":  "auto-dealership-core/src/Audit/AuditLog.php",
+                      "bytes":  3344,
+                      "sha256":  "0b1a168a9a12dc2df730099a92bb1c75162ab5482dde4285fab288a4f9d3e456"
+                  },
+                  {
+                      "path":  "auto-dealership-core/src/Branches/BranchService.php",
+                      "bytes":  2410,
+                      "sha256":  "15644f92d8f4284bdd9b486301ed926aa2f35acae9dfb0a56a3877bcbf46a3e4"
+                  },
+                  {
+                      "path":  "auto-dealership-core/src/Cache/CacheManager.php",
+                      "bytes":  5723,
+                      "sha256":  "e196facb45cfbb962f132d3e323c826b424875082140aa5978cd03c04b93e7aa"
+                  },
+                  {
+                      "path":  "auto-dealership-core/src/Cache/OfferCache.php",
+                      "bytes":  13760,
+                      "sha256":  "c53fa3e17d7ff351de4224fc61c4338c7e4e8e41688ac4c3caa8b0f23826b577"
+                  },
+                  {
+                      "path":  "auto-dealership-core/src/Content/CatalogPublishingService.php",
+                      "bytes":  17154,
+                      "sha256":  "f9dd52bb819cc987c88fe02c75f788c42775ed360c4efb11e00651f0f7ae1e23"
+                  },
+                  {
+                      "path":  "auto-dealership-core/src/Content/ComponentEditor.php",
+                      "bytes":  14568,
+                      "sha256":  "86c18a586c8f5cccef774baf62542fb81ec2a3489821bff54f68391721cef196"
+                  },
+                  {
+                      "path":  "auto-dealership-core/src/Content/ContentRegistry.php",
+                      "bytes":  16666,
+                      "sha256":  "ee2744183d3c6af6219df77169df5beef7c822372c492a1fc382ecb68fa86f4d"
+                  },
+                  {
+                      "path":  "auto-dealership-core/src/Content/ContentTransfer.php",
+                      "bytes":  11122,
+                      "sha256":  "bff7442fdc045956106a49824be21b692e2d795fabbb9da079f0b778bf619931"
+                  },
+                  {
+                      "path":  "auto-dealership-core/src/Content/EditorialPageSetup.php",
+                      "bytes":  7606,
+                      "sha256":  "170e432768a45dad3d1ec9c4205eb3d97329fc32666fdd8562d5f8467f99a218"
+                  },
+                  {
+                      "path":  "auto-dealership-core/src/Content/HomeDiscovery.php",
+                      "bytes":  9245,
+                      "sha256":  "fa7814bc6075adf99a71d10a08b42395a8d20819affb5c2952250811e17107e3"
+                  },
+                  {
+                      "path":  "auto-dealership-core/src/Content/HomePageView.php",
+                      "bytes":  2941,
+                      "sha256":  "004f375076cd387724538a2cdc31f4e8fe57f3a1513b577611b2729cdd494c89"
+                  },
+                  {
+                      "path":  "auto-dealership-core/src/Content/OfferPostEditor.php",
+                      "bytes":  13092,
+                      "sha256":  "a0937b29a1f8c56c32c8fee71d22682a9591ffca2991171fac86b4066bd347f8"
+                  },
+                  {
+                      "path":  "auto-dealership-core/src/Content/OfferPublishingService.php",
+                      "bytes":  8933,
+                      "sha256":  "9a2f6a49ab21dc19954266d0c9a867b5989371c459913776ae7e81f3d95e974b"
+                  },
+                  {
+                      "path":  "auto-dealership-core/src/Content/PostMetaStore.php",
+                      "bytes":  4077,
+                      "sha256":  "f962bf5b0956479eb2df8d5a910e7c261c69846d94d09f6e1b926e60013424e3"
+                  },
+                  {
+                      "path":  "auto-dealership-core/src/Content/PublicEditorialTranslations.php",
+                      "bytes":  25470,
+                      "sha256":  "f650d8c144bfc0476db9be76ca03106335b427be48099fb0917cf84d19ae5da3"
+                  },
+                  {
+                      "path":  "auto-dealership-core/src/Content/PublicOfferView.php",
+                      "bytes":  10802,
+                      "sha256":  "4bedd37c67bb7f6b3d69d932f86ce4af2d2f500f961921e1a206d0212d2b0251"
+                  },
+                  {
+                      "path":  "auto-dealership-core/src/Content/PublicShortcodes.php",
+                      "bytes":  8015,
+                      "sha256":  "08f125bf6be05a9b0027d9dba49839c85e0f50c332792804f89acbf9aaa71446"
+                  },
+                  {
+                      "path":  "auto-dealership-core/src/Content/PublicStructuredData.php",
+                      "bytes":  14402,
+                      "sha256":  "ce7adc8defb549c86579ceda481e980a3ce1db2c80a170a7444791a0bb2288e9"
+                  },
+                  {
+                      "path":  "auto-dealership-core/src/Content/PublicVehicleView.php",
+                      "bytes":  4055,
+                      "sha256":  "f1e8e4e4c1ce5b5228a69f8b5d5a7e0f8c685090125e2d12d31c87ffe387f1a0"
+                  },
+                  {
+                      "path":  "auto-dealership-core/src/Content/ReservationPolicyView.php",
+                      "bytes":  2840,
+                      "sha256":  "2fb498a98bd9e80e55efd7613522f5764bb6fdb075956c5fde48fa3af8f7afac"
+                  },
+                  {
+                      "path":  "auto-dealership-core/src/Content/SiteContent.php",
+                      "bytes":  27691,
+                      "sha256":  "743a9d2d93b27bafec0b5d25d37e6e14a7972859d999647bf33c19ec79eb4ee3"
+                  },
+                  {
+                      "path":  "auto-dealership-core/src/Content/StoredTranslations.php",
+                      "bytes":  7022,
+                      "sha256":  "8b4ee5d61ffcc40226f8cb7fc6efc3b75c692335b99d27319c81418d71a6c368"
+                  },
+                  {
+                      "path":  "auto-dealership-core/src/Content/StructuredPage.php",
+                      "bytes":  34566,
+                      "sha256":  "16f169c9c5f9bc89cc8a4f0b556f75603ac9970d948b75a89794dff46209bb1b"
+                  },
+                  {
+                      "path":  "auto-dealership-core/src/Content/TermTranslations.php",
+                      "bytes":  4254,
+                      "sha256":  "87ed6e6ec821b38dc41d5e1f6b12e4bd2bc7e1ebab7e0aeb52d13885fd98f2d7"
+                  },
+                  {
+                      "path":  "auto-dealership-core/src/Content/TextCatalog.php",
+                      "bytes":  9608,
+                      "sha256":  "a142d2696d6cf1c7b2bd450abe03d5d10363b48b165b29a4268da1faf361babe"
+                  },
+                  {
+                      "path":  "auto-dealership-core/src/Content/VehiclePostEditor.php",
+                      "bytes":  12889,
+                      "sha256":  "8a6e796e0271d65e11c971e23f27c56248b240d7a80de70fec8ccc22eda40c64"
+                  },
+                  {
+                      "path":  "auto-dealership-core/src/Core/AboutPage.php",
+                      "bytes":  6003,
+                      "sha256":  "3bcb70a9a0ab75eeb9b4daf4b855befaf2bd578baf121d604f3beb34c289414b"
+                  },
+                  {
+                      "path":  "auto-dealership-core/src/Core/BranchLocations.php",
+                      "bytes":  17297,
+                      "sha256":  "d61949d08df635f1fdfabc9b32ddb725d7fee1fa494b955d135bc8fe65f05ae1"
+                  },
+                  {
+                      "path":  "auto-dealership-core/src/Core/BrandColorLibrary.php",
+                      "bytes":  4459,
+                      "sha256":  "847b11097e7b4bdf703c08da317dd0528559393f1410999d1cf74ddeec199868"
+                  },
+                  {
+                      "path":  "auto-dealership-core/src/Core/BrandCustomizer.php",
+                      "bytes":  12852,
+                      "sha256":  "c5478ca24b1865d6d9dbc37eb22c32f0e94a0214e37af916331671d90f889399"
+                  },
+                  {
+                      "path":  "auto-dealership-core/src/Core/BrandIdentity.php",
+                      "bytes":  8211,
+                      "sha256":  "0da08b8747756ddee8b90ae740c4d2b281c16c71b8c2a3da7d44e7bc2204fd0d"
+                  },
+                  {
+                      "path":  "auto-dealership-core/src/Core/BrandLogo.php",
+                      "bytes":  3053,
+                      "sha256":  "ecbb3ed5d69183c9398c02b050645669b54c41d013479db6910c9e62b764c891"
+                  },
+                  {
+                      "path":  "auto-dealership-core/src/Core/BrandPalette.php",
+                      "bytes":  19482,
+                      "sha256":  "d1b886fe5f08bcbcdb076b012c40900e5108a3ac7499c3ebd968462db9b640b4"
+                  },
+                  {
+                      "path":  "auto-dealership-core/src/Core/Capabilities.php",
+                      "bytes":  32147,
+                      "sha256":  "aae4c792b044e84ae6d64d4ba18ee990bb4b1a214e3d062a9f118f51d7252ce5"
+                  },
+                  {
+                      "path":  "auto-dealership-core/src/Core/ConfigurationService.php",
+                      "bytes":  20227,
+                      "sha256":  "0691b08c30785d0641b8b3443ceda0df8105d55a28c02a0b2151af50c61a87dd"
+                  },
+                  {
+                      "path":  "auto-dealership-core/src/Core/CurrencySettings.php",
+                      "bytes":  29970,
+                      "sha256":  "254bc52bedd765a7bfb66008f5be47cb0546e7df507931c101db38f7cc3e71aa"
+                  },
+                  {
+                      "path":  "auto-dealership-core/src/Core/LegacyLeadMigrationCommand.php",
+                      "bytes":  3333,
+                      "sha256":  "3636a4b218b7fddf6fabcb42b64a3007fb495ef0bf5f275cc81c0c005ac5a6dc"
+                  },
+                  {
+                      "path":  "auto-dealership-core/src/Core/Localization.php",
+                      "bytes":  4749,
+                      "sha256":  "5a6c02d9d310553af847db1a96ffe995bd23997b01eea43cd3054953c7b77456"
+                  },
+                  {
+                      "path":  "auto-dealership-core/src/Core/MigrationReportCommand.php",
+                      "bytes":  1539,
+                      "sha256":  "65d248755153bab72ff6e70ef5d0372e1704a4e590053e932e7eecb0120a7594"
+                  },
+                  {
+                      "path":  "auto-dealership-core/src/Core/ProductSetup.php",
+                      "bytes":  80792,
+                      "sha256":  "7deb5b67a38c89f08e6e87cae9a1834e3f38df9aa9dde051c23fac8d904d3e77"
+                  },
+                  {
+                      "path":  "auto-dealership-core/src/Core/SocialChannels.php",
+                      "bytes":  22713,
+                      "sha256":  "727c69c98ce15a99705ff79d7d411dbe18be9678fa7630dd0ec686c6ba2f960c"
+                  },
+                  {
+                      "path":  "auto-dealership-core/src/Core/SuccessNotices.php",
+                      "bytes":  1147,
+                      "sha256":  "0e08699c3e4ece76491cfb1e8c29e1c77d1316c76385634fe617b39a1dcaf845"
+                  },
+                  {
+                      "path":  "auto-dealership-core/src/Core/Typography.php",
+                      "bytes":  1925,
+                      "sha256":  "ef4a9fc6488dda5a80766fcb878e87c1d95bbeeb232d211ece5371d465bee0bf"
+                  },
+                  {
+                      "path":  "auto-dealership-core/src/Core/UpdateCompatibility.php",
+                      "bytes":  8565,
+                      "sha256":  "df3efcb3d53ab98e618c62c6a9ec3772c92aad715b43d247e70d755f632b287d"
+                  },
+                  {
+                      "path":  "auto-dealership-core/src/Core/VehicleMigrationCommand.php",
+                      "bytes":  6385,
+                      "sha256":  "c8fa052b74d1e32ef31c3a7db9a10249a47531c3a24e11763b62a92a9ce7fa68"
+                  },
+                  {
+                      "path":  "auto-dealership-core/src/Database/ExtensionSchema.php",
+                      "bytes":  8681,
+                      "sha256":  "d63727fdf4441e13ac0007a500cfff62817224c3c6d618068a8bd4a82f0f8f67"
+                  },
+                  {
+                      "path":  "auto-dealership-core/src/Database/OnyxSchema.php",
+                      "bytes":  2832,
+                      "sha256":  "6629469c4fbb38d2e5991c2e9fe2120100cf48b0854281191291e022cb17c816"
+                  },
+                  {
+                      "path":  "auto-dealership-core/src/Database/Schema.php",
+                      "bytes":  43714,
+                      "sha256":  "176cc704736b9cd2d8539801d9f0b188b49ff991c2ce81f078beb470f5c96fa3"
+                  },
+                  {
+                      "path":  "auto-dealership-core/src/Database/SchemaGuard.php",
+                      "bytes":  1308,
+                      "sha256":  "d715b83c045e61c6faefcd9c139518c6fffec17f1397803128d3df12b6f4cbcf"
+                  },
+                  {
+                      "path":  "auto-dealership-core/src/Database/SchemaInspector.php",
+                      "bytes":  3512,
+                      "sha256":  "3806fa54fa13b7ec933bf8f71f8f6c6e3381664a08490925cac105eb5f2d63f6"
+                  },
+                  {
+                      "path":  "auto-dealership-core/src/Database/Transaction.php",
+                      "bytes":  1249,
+                      "sha256":  "db86f27ca168a25d45ee6477bba03ccf32c11a15af057865d19165ec78b2bb97"
+                  },
+                  {
+                      "path":  "auto-dealership-core/src/Delivery/DeliveryService.php",
+                      "bytes":  19402,
+                      "sha256":  "ab626169dc7c3e9c8e1e4529419ed914b4c2cf8cf3da993c32cb3114856fa3a0"
+                  },
+                  {
+                      "path":  "auto-dealership-core/src/Integrations/AcknowledgementService.php",
+                      "bytes":  12963,
+                      "sha256":  "4fbb6b2bfa5afd8c78de38ca66d2cce130c4c121867403c123b21313b7db770f"
+                  },
+                  {
+                      "path":  "auto-dealership-core/src/Integrations/AdapterContract.php",
+                      "bytes":  529,
+                      "sha256":  "520c5fba852bfc51a52ff1ec02a054286619300eb2dfc88d125895f733ff83de"
+                  },
+                  {
+                      "path":  "auto-dealership-core/src/Integrations/AdapterReadinessContract.php",
+                      "bytes":  405,
+                      "sha256":  "7abe2f197244765dfe85b74718124eeec049e458d9118868a4562226a075533b"
+                  },
+                  {
+                      "path":  "auto-dealership-core/src/Integrations/DomainEventPublisher.php",
+                      "bytes":  1957,
+                      "sha256":  "ba1871beefbcf57334f95c033f94f57f6a69290c054ca9aeb1ac3f0b778ed130"
+                  },
+                  {
+                      "path":  "auto-dealership-core/src/Integrations/IntegrationActivation.php",
+                      "bytes":  3014,
+                      "sha256":  "877c47f617340c9c7170bf599030f1de648a8c85262304e330a2305cb055a0c9"
+                  },
+                  {
+                      "path":  "auto-dealership-core/src/Integrations/IntegrationRegistry.php",
+                      "bytes":  5628,
+                      "sha256":  "028830f476569fdf5989b3d47c7f1dc99ba9a98310082ed81fd38c1a31480187"
+                  },
+                  {
+                      "path":  "auto-dealership-core/src/Integrations/ProviderResult.php",
+                      "bytes":  1713,
+                      "sha256":  "e27d9459ed85698cc86835f65a4ce1732c6f6a30993d973e1942a8e78c8e9ab5"
+                  },
+                  {
+                      "path":  "auto-dealership-core/src/Integrations/ReconciliationContract.php",
+                      "bytes":  369,
+                      "sha256":  "7d9fd6e9ea1372e2dc0b5e573bf976394c07e2a5d7d9215cb831fc18e1accbe7"
+                  },
+                  {
+                      "path":  "auto-dealership-core/src/Inventory/CatalogMappingService.php",
+                      "bytes":  8386,
+                      "sha256":  "45bf3401b7bd47283c7e0e794216968e3772ed10fcf5b95c386ddc4ddc77e21b"
+                  },
+                  {
+                      "path":  "auto-dealership-core/src/Inventory/CatalogPresentation.php",
+                      "bytes":  8305,
+                      "sha256":  "2ac6f3e432eedf05c4130b9e106f330c9964f80b42f6ee615f286e8611a865c4"
+                  },
+                  {
+                      "path":  "auto-dealership-core/src/Inventory/GroupedModelCatalog.php",
+                      "bytes":  17723,
+                      "sha256":  "16eebe0111be72bdeb0d18e1437fca94c176b7f430cf4d4d5d9abfc50a8f531a"
+                  },
+                  {
+                      "path":  "auto-dealership-core/src/Inventory/InventoryIdentityLookup.php",
+                      "bytes":  5454,
+                      "sha256":  "d6b1a484dc5c98d08f44107ae011fe7f15ac3e47ae7471138bbcc47fbdc638f3"
+                  },
+                  {
+                      "path":  "auto-dealership-core/src/Inventory/InventoryWorkspace.php",
+                      "bytes":  4543,
+                      "sha256":  "598f75cd6d16dadc3d4d9067e2b2971fbaeddafcfe94cf315a1bda877a9a372c"
+                  },
+                  {
+                      "path":  "auto-dealership-core/src/Inventory/OnyxCatalogConfigurations.php",
+                      "bytes":  2778,
+                      "sha256":  "8d6761ae7c1812952e84d70c1ce4d4c115ee47567daa0830c3c8990a74f7eec4"
+                  },
+                  {
+                      "path":  "auto-dealership-core/src/Inventory/OnyxCatalogNames.php",
+                      "bytes":  3855,
+                      "sha256":  "d0aeecc8b9a54475fc04cebe4163a1181eda5c4d4ccdd51c43c1d3cb17ced304"
+                  },
+                  {
+                      "path":  "auto-dealership-core/src/Inventory/OnyxImportService.php",
+                      "bytes":  17198,
+                      "sha256":  "3e2445f8ea67541c0ef43372e092ad15064d12e2cdbd2dda2a45577b14b89372"
+                  },
+                  {
+                      "path":  "auto-dealership-core/src/Inventory/OnyxModelDrafts.php",
+                      "bytes":  5487,
+                      "sha256":  "2394b142c7fc0def561de934c3a3c3a286aed4e9b519155554610694ca315915"
+                  },
+                  {
+                      "path":  "auto-dealership-core/src/Inventory/OnyxOperationalPolicy.php",
+                      "bytes":  1431,
+                      "sha256":  "4cfd260de3cb08aba91d2722042cf04a3d7c3e3f7210592b777cf8f46d2aee6e"
+                  },
+                  {
+                      "path":  "auto-dealership-core/src/Inventory/OnyxPublicationSync.php",
+                      "bytes":  3673,
+                      "sha256":  "f8f57673b16c7deaa4b49b43bdf5a3dadc82c818e86f7716d5bccbb53ce0b523"
+                  },
+                  {
+                      "path":  "auto-dealership-core/src/Inventory/OnyxWorkbook.php",
+                      "bytes":  3364,
+                      "sha256":  "8b87e0c47f3060936bacf33e51ad8ef4df71e15dc1c520dd3bcaf3ec1bd661d1"
+                  },
+                  {
+                      "path":  "auto-dealership-core/src/Inventory/PublicCatalog.php",
+                      "bytes":  27229,
+                      "sha256":  "3799f132986a7c44f63f7b3e48ba8f3e792c66d23fdc4a5aeb240e68d20bc4a0"
+                  },
+                  {
+                      "path":  "auto-dealership-core/src/Inventory/TransferService.php",
+                      "bytes":  13189,
+                      "sha256":  "b646e8f64d9450a2c8e0bda3c40ebac8d48cfd776bb54324e9c4df63ef461457"
+                  },
+                  {
+                      "path":  "auto-dealership-core/src/Inventory/VehicleAcquisitionDocuments.php",
+                      "bytes":  13072,
+                      "sha256":  "556a3c19362e9e4efe5bf10a45868f4144157cf0e657a0473ef855f73007fec9"
+                  },
+                  {
+                      "path":  "auto-dealership-core/src/Inventory/VehicleAcquisitionService.php",
+                      "bytes":  7791,
+                      "sha256":  "b88129961853e4a46d914cef8e65b5975293fd2c2cb791e30335825a7c89e187"
+                  },
+                  {
+                      "path":  "auto-dealership-core/src/Inventory/VehicleColors.php",
+                      "bytes":  21454,
+                      "sha256":  "73155f5e2604cc01417ba0f96441d76e26bd7bb2b6b98baa3732c34bf1603763"
+                  },
+                  {
+                      "path":  "auto-dealership-core/src/Inventory/VehicleIntakeService.php",
+                      "bytes":  14232,
+                      "sha256":  "6905550f0825c4dd36ca16eee57a0c2a43d60c101d943f482c67a744563bcab3"
+                  },
+                  {
+                      "path":  "auto-dealership-core/src/Inventory/VehicleIssueService.php",
+                      "bytes":  8093,
+                      "sha256":  "e0964cbeab470c65659c0ce20d99610f1b7320db304173300b1e7fa1fd86f080"
+                  },
+                  {
+                      "path":  "auto-dealership-core/src/Inventory/VehicleReturnService.php",
+                      "bytes":  8160,
+                      "sha256":  "9d7125744267c9025e058e4e3cef6460fc442281dec2208eafc4d4519de9f0e2"
+                  },
+                  {
+                      "path":  "auto-dealership-core/src/Inventory/VehicleService.php",
+                      "bytes":  26763,
+                      "sha256":  "bad2cccfa733a8c5f041a9094092fab698687229c8252aef2ff7cce46226be8b"
+                  },
+                  {
+                      "path":  "auto-dealership-core/src/Inventory/VehicleSpecifications.php",
+                      "bytes":  5973,
+                      "sha256":  "8b3f1ead760694022c3865775551bfb4abf6d87c9825999a576a3209ed813a45"
+                  },
+                  {
+                      "path":  "auto-dealership-core/src/Inventory/VehicleTechnicalDetails.php",
+                      "bytes":  29301,
+                      "sha256":  "2474ccd94e40d1cf4cd530cb9061dd6fdf17867f54001f41ddd623b8dd6dd954"
+                  },
+                  {
+                      "path":  "auto-dealership-core/src/Leads/ContactIdentity.php",
+                      "bytes":  2238,
+                      "sha256":  "60e69c152093e5aac8f4cc670e3bd8bf0c43f313eaee6c2066d4535cc345a629"
+                  },
+                  {
+                      "path":  "auto-dealership-core/src/Leads/CustomerIdentity.php",
+                      "bytes":  30573,
+                      "sha256":  "27ffe3c98493872d65b726a5b4beadcae7c19b102f924fae10701416c291f4d0"
+                  },
+                  {
+                      "path":  "auto-dealership-core/src/Leads/EngagementQuery.php",
+                      "bytes":  2627,
+                      "sha256":  "cc941d42fbd0b1149083571f09a9a107377544fe75a436d4640b478de1d54905"
+                  },
+                  {
+                      "path":  "auto-dealership-core/src/Leads/LeadService.php",
+                      "bytes":  167340,
+                      "sha256":  "e11a43dcc0de49a6716eecf9cf3380f55ccb55270aae2516d4286855f123476f"
+                  },
+                  {
+                      "path":  "auto-dealership-core/src/Leads/LeadStageHistoryBackfill.php",
+                      "bytes":  13072,
+                      "sha256":  "eb47bb23ad6d36382810f8cf65d6f418e01f11c37e7b53bfb09016b42606c831"
+                  },
+                  {
+                      "path":  "auto-dealership-core/src/Leads/LegacyCrmBridge.php",
+                      "bytes":  4825,
+                      "sha256":  "20b65690dcd2d3090801da4b289b2f66e5670b16b2ec16dbe901f1a8a22330a0"
+                  },
+                  {
+                      "path":  "auto-dealership-core/src/Leads/LegacyEngagementStore.php",
+                      "bytes":  3769,
+                      "sha256":  "20d4f8d4092cfa7deb908e4c6c19e5b3236e061e377cb18cb648e257f9521aa2"
+                  },
+                  {
+                      "path":  "auto-dealership-core/src/Leads/MarketingSubscription.php",
+                      "bytes":  9728,
+                      "sha256":  "43bb30cb3b5df23767b5345a77685adc295d82417a8e9e493ebf7eca9efef8ac"
+                  },
+                  {
+                      "path":  "auto-dealership-core/src/Leads/NewsletterService.php",
+                      "bytes":  44851,
+                      "sha256":  "9c1361808092d0a39c11fa0b8e299a7d61ff7d9de3b3528bcf661f0be83defd6"
+                  },
+                  {
+                      "path":  "auto-dealership-core/src/Leads/PublicIntake.php",
+                      "bytes":  12238,
+                      "sha256":  "9b6e0cc51f55a549077b4f1795be0b1000a4bdee6de11ae4a134b5fa2cceb8b9"
+                  },
+                  {
+                      "path":  "auto-dealership-core/src/Leads/RequestWorkflow.php",
+                      "bytes":  18130,
+                      "sha256":  "066c8ac60075c280da95d45a30bb23ca17bfb35d7f9508230d1ce173933501e0"
+                  },
+                  {
+                      "path":  "auto-dealership-core/src/Mail/LegacyHooks.php",
+                      "bytes":  831,
+                      "sha256":  "844f04b75178f96588ee65424b34d31bae5a015d9927f38600179af414099e67"
+                  },
+                  {
+                      "path":  "auto-dealership-core/src/Mail/PasswordReset.php",
+                      "bytes":  8535,
+                      "sha256":  "8fa7130186ebbbe55d0636c1cd7ede437f7ac230e79a53edca02f3dad8bb168a"
+                  },
+                  {
+                      "path":  "auto-dealership-core/src/Mail/Transport.php",
+                      "bytes":  5385,
+                      "sha256":  "ab7ee188d664bb3fad5c67ac172d86721a4b1cfef457fd974cb8836fadb884a3"
+                  },
+                  {
+                      "path":  "auto-dealership-core/src/Marketing/AffiliateCommissionHealth.php",
+                      "bytes":  2474,
+                      "sha256":  "8f4819c9fe36f21abd55ce42010435058c5bb8a0e3a5d5be677234fe0386017b"
+                  },
+                  {
+                      "path":  "auto-dealership-core/src/Marketing/AffiliateCommissionMigration.php",
+                      "bytes":  18670,
+                      "sha256":  "0e957573c0ffa08180a24f4331b2ca8a0ff2f245f23c753a4b0038989946356e"
+                  },
+                  {
+                      "path":  "auto-dealership-core/src/Marketing/AffiliateCommissionNotificationTemplate.php",
+                      "bytes":  2492,
+                      "sha256":  "7e34813e8468cc75a2593122f025eb759e098039f1e5f3b5491ec3a7f2420719"
+                  },
+                  {
+                      "path":  "auto-dealership-core/src/Marketing/AffiliateCommissionPerformance.php",
+                      "bytes":  2388,
+                      "sha256":  "12f7cd92524d1a636ef56bcbebeeb810ed213cbd88eeef4db7848f22a400e1f3"
+                  },
+                  {
+                      "path":  "auto-dealership-core/src/Marketing/AffiliateCommissionReconciliation.php",
+                      "bytes":  4957,
+                      "sha256":  "ef2931405bb66e91d54ccc295a6a95d67daf87dded3ba2c2f88c347a92bd54e0"
+                  },
+                  {
+                      "path":  "auto-dealership-core/src/Marketing/AffiliateCommissionService.php",
+                      "bytes":  47756,
+                      "sha256":  "b638f0274a248ef8bf9456036455627ae99f81d76ce593430d6a61c75246763d"
+                  },
+                  {
+                      "path":  "auto-dealership-core/src/Marketing/AffiliateNotificationPreferences.php",
+                      "bytes":  2751,
+                      "sha256":  "8a36689c8eae7473fa8f3fa31358e76e73f932c98dfb489ae0eabb6364c0fba0"
+                  },
+                  {
+                      "path":  "auto-dealership-core/src/Marketing/AffiliateReferralService.php",
+                      "bytes":  30693,
+                      "sha256":  "421d524e633baa40c282a883eba0cb9dd1f6393c2327c831dd099bc2a43d27b4"
+                  },
+                  {
+                      "path":  "auto-dealership-core/src/Migration/CompatibilityRetirement.php",
+                      "bytes":  4715,
+                      "sha256":  "2618a2d681ab333575f3b97069bd82ed57111e1772781090d45a1c095f1f72e4"
+                  },
+                  {
+                      "path":  "auto-dealership-core/src/Migration/LegacyVehicleMapper.php",
+                      "bytes":  3872,
+                      "sha256":  "1a60768e80eff269c3b5d734014dfe629ecb5f659fa775d394a99d16a1651b48"
+                  },
+                  {
+                      "path":  "auto-dealership-core/src/Migration/MigrationInventory.php",
+                      "bytes":  5520,
+                      "sha256":  "d1b421c723547a32e4581b369e609569dc591e3a51fb9c946d2603fe3e86bba8"
+                  },
+                  {
+                      "path":  "auto-dealership-core/src/Operations/AdminDiagnostics.php",
+                      "bytes":  9576,
+                      "sha256":  "8018af1d0a2b632d2658cc21ff58f3bd868485e6de3d36f8ffdb40ba64427a7c"
+                  },
+                  {
+                      "path":  "auto-dealership-core/src/Operations/AdministrativeAlert.php",
+                      "bytes":  8931,
+                      "sha256":  "316b50c35b8005175442a89a9d492936a4970bc4d86b56bac507b55bfbc7cc37"
+                  },
+                  {
+                      "path":  "auto-dealership-core/src/Operations/FollowUpNotifications.php",
+                      "bytes":  32343,
+                      "sha256":  "ad8450cf1fbb0cfc18d9b1a0574694718c9e27821e4809e73d525ba5677a0b2c"
+                  },
+                  {
+                      "path":  "auto-dealership-core/src/Operations/JobRuntime.php",
+                      "bytes":  24022,
+                      "sha256":  "e663b4aa3dd6cdd157f0a40980bc855fdcc2fd7c8d9a8ead2e2bddc555304de9"
+                  },
+                  {
+                      "path":  "auto-dealership-core/src/Operations/OutboxService.php",
+                      "bytes":  14495,
+                      "sha256":  "a89dcc8eca22b3ecd812f3467e7ab7d7d4fd20a75bfcaba3341c2702ef80424b"
+                  },
+                  {
+                      "path":  "auto-dealership-core/src/Operations/ReleaseEvidence.php",
+                      "bytes":  5092,
+                      "sha256":  "8936c46d6c13c424f4900a556e6a345522ac6b1b21ae82600d1d51ea5e0effb8"
+                  },
+                  {
+                      "path":  "auto-dealership-core/src/Payments/PaymentService.php",
+                      "bytes":  8117,
+                      "sha256":  "805ab2ce3ddac4087d3642ae411c17b560b53a74e1bb3f132ae255c29f7d9d02"
+                  },
+                  {
+                      "path":  "auto-dealership-core/src/Payments/RefundService.php",
+                      "bytes":  20040,
+                      "sha256":  "a7c231585a76c863c9b0f484795cba793ddcd76dea32a7009b498172dfd1ee43"
+                  },
+                  {
+                      "path":  "auto-dealership-core/src/Portal/AccountDashboard.php",
+                      "bytes":  3516,
+                      "sha256":  "14339b1e44062aa5482cfa95cf79b05916c902df004d8b60ed6c572652193342"
+                  },
+                  {
+                      "path":  "auto-dealership-core/src/Portal/AccountFilters.php",
+                      "bytes":  3428,
+                      "sha256":  "2c2a48340cf8f4bcce2b6eef32e6d8df1301ffc1a3d657541042ce6674e7c549"
+                  },
+                  {
+                      "path":  "auto-dealership-core/src/Portal/AccountOverview.php",
+                      "bytes":  14776,
+                      "sha256":  "e4da102a72b0ee061e49f4e0fa37ff9ab1b9d9e59385f693beadf1a07236e7f3"
+                  },
+                  {
+                      "path":  "auto-dealership-core/src/Portal/Conversations.php",
+                      "bytes":  19930,
+                      "sha256":  "d28858900f6e436f58a0dd62dea031c9babdd6c7c07549085fe94c229da6345c"
+                  },
+                  {
+                      "path":  "auto-dealership-core/src/Portal/CustomerJourney.php",
+                      "bytes":  33142,
+                      "sha256":  "6daf6c88e150a0949b7b9e4a55944beee85165db25b91b24101fdf3ce1183c19"
+                  },
+                  {
+                      "path":  "auto-dealership-core/src/Portal/LiveChat.php",
+                      "bytes":  15148,
+                      "sha256":  "f9eca0f1920b9d5a5889502f99ae6b7c7d1a68840e8dc30a5ae573919eedc644"
+                  },
+                  {
+                      "path":  "auto-dealership-core/src/Portal/Portal.php",
+                      "bytes":  11096,
+                      "sha256":  "4595e5527b0064e7049197e9042f3186ab24b6942e3d4fa6e90970ad36c7d670"
+                  },
+                  {
+                      "path":  "auto-dealership-core/src/Portal/PortalAccess.php",
+                      "bytes":  8434,
+                      "sha256":  "73c7a9267553898acd56999ec8c360fcca9ac007f6328f8183e8f37a587965cc"
+                  },
+                  {
+                      "path":  "auto-dealership-core/src/Portal/PortalAdmin.php",
+                      "bytes":  8501,
+                      "sha256":  "8881d2f1e00b6751c5e1fa5a081924d170812d08328ac2591d8dfda4176d5463"
+                  },
+                  {
+                      "path":  "auto-dealership-core/src/Portal/PortalMail.php",
+                      "bytes":  4777,
+                      "sha256":  "4dddde3867d8ca9090bb95a3555ac2bf5796ab57fcfbd45b0b30eac3fc9f674f"
+                  },
+                  {
+                      "path":  "auto-dealership-core/src/Portal/PortalMigration.php",
+                      "bytes":  1265,
+                      "sha256":  "b8cc2daaa2ad0832bc6b5490b5423905cbd5624184dbc2bcc8e468d0f2c05218"
+                  },
+                  {
+                      "path":  "auto-dealership-core/src/Portal/PortalOperations.php",
+                      "bytes":  16185,
+                      "sha256":  "a757f6059ff5677d2ee1634fee2dded8fce12386fdd93822b13fa2a53291a80e"
+                  },
+                  {
+                      "path":  "auto-dealership-core/src/Portal/PortalPrivacy.php",
+                      "bytes":  6334,
+                      "sha256":  "75c4610d9ed8481609ca0d5c728ab3127dae5bb155fed878d621b69f0ae7f7ae"
+                  },
+                  {
+                      "path":  "auto-dealership-core/src/Portal/PortalSchema.php",
+                      "bytes":  5663,
+                      "sha256":  "b8afcd3a8292d7bb6da764325b58b3a34b61ced9b6c3f4642a4c15a77f83ffb2"
+                  },
+                  {
+                      "path":  "auto-dealership-core/src/Portal/PortalView.php",
+                      "bytes":  34415,
+                      "sha256":  "b05fba3a231be2f36b50ff871f04fd8e4d88233661e994e8cc6b2006a3a775a0"
+                  },
+                  {
+                      "path":  "auto-dealership-core/src/Portal/Reviews.php",
+                      "bytes":  10772,
+                      "sha256":  "720fc646b9c2052269aba03d4759eed659c4eedbcf446bd8af9f86e54859cd3e"
+                  },
+                  {
+                      "path":  "auto-dealership-core/src/Portal/StaffPresence.php",
+                      "bytes":  7565,
+                      "sha256":  "b304b06f3db136d1dcf0ea6fc16cf73dfc11d63d076876b1f1c6ade90099ab0c"
+                  },
+                  {
+                      "path":  "auto-dealership-core/src/Portal/WorkDashboard.php",
+                      "bytes":  5148,
+                      "sha256":  "ad2a600bc78c65517112f0b3aa0b2170ce515e1c9148af0d91302976699e42a9"
+                  },
+                  {
+                      "path":  "auto-dealership-core/src/Portal/WorkDashboardView.php",
+                      "bytes":  10837,
+                      "sha256":  "6e118e9e67288eb3b428925e3a9f3defd90b75b9c948b17f7ea8f44979327fab"
+                  },
+                  {
+                      "path":  "auto-dealership-core/src/Pricing/ArchivedQuotationTemplateV2.php",
+                      "bytes":  5964,
+                      "sha256":  "274981660e5b7cb70d3a4f365243c9d3ab4457a81b10678c1b89d1e9b860d5da"
+                  },
+                  {
+                      "path":  "auto-dealership-core/src/Pricing/DocumentArchive.php",
+                      "bytes":  3853,
+                      "sha256":  "2d83f2294e40c5c4501bab4dcb9b8129f1c17c69a6dcb7599cf56b4f98e003d8"
+                  },
+                  {
+                      "path":  "auto-dealership-core/src/Pricing/Money.php",
+                      "bytes":  6870,
+                      "sha256":  "0afee0d16c8ec89e79ad68d01a3b185d28aaf72607d4be9a8a97390282a2a69e"
+                  },
+                  {
+                      "path":  "auto-dealership-core/src/Pricing/PlateFeeService.php",
+                      "bytes":  14245,
+                      "sha256":  "5395a16de57cd31519d1e13164d088d438a4868986d00e022eb36f99ee47bf85"
+                  },
+                  {
+                      "path":  "auto-dealership-core/src/Pricing/PricingPolicy.php",
+                      "bytes":  8141,
+                      "sha256":  "c7efc1d5d30bbb667d097d444a30fd3f73732b340aec54d69c6a73213e41e112"
+                  },
+                  {
+                      "path":  "auto-dealership-core/src/Pricing/ProfitMargin.php",
+                      "bytes":  3505,
+                      "sha256":  "e375099555243179726207c31daa9ca32919b579219574cafd4f80bd2d7cb24a"
+                  },
+                  {
+                      "path":  "auto-dealership-core/src/Pricing/PublicVehiclePrice.php",
+                      "bytes":  6029,
+                      "sha256":  "594b5bb1ace951493338f664d07b1807c9271cfbdb208de8e704e5580b0c5814"
+                  },
+                  {
+                      "path":  "auto-dealership-core/src/Pricing/QuoteDocument.php",
+                      "bytes":  6483,
+                      "sha256":  "7535ea21fe2bfbed32596a27164abc12dd1e28a882f56eac95cb309f005f21f6"
+                  },
+                  {
+                      "path":  "auto-dealership-core/src/Pricing/QuoteHistory.php",
+                      "bytes":  10425,
+                      "sha256":  "010981a75815a6dab3417fb29d2a3c117970208f5e7b84ee8064b06e0514a713"
+                  },
+                  {
+                      "path":  "auto-dealership-core/src/Privacy/PrivacyTools.php",
+                      "bytes":  28204,
+                      "sha256":  "8dbabe34de46f362d33c28ab664289b69c8f9181971bd8ef8b5d68024323aacd"
+                  },
+                  {
+                      "path":  "auto-dealership-core/src/Privacy/RetentionService.php",
+                      "bytes":  7404,
+                      "sha256":  "8d6b8aa9fc641017264be21a647b592ef8c6313826097dd690aba5c28d5617e1"
+                  },
+                  {
+                      "path":  "auto-dealership-core/src/Purchasing/PurchaseOrderService.php",
+                      "bytes":  11948,
+                      "sha256":  "02962d8f216ccdc6d466df4cf624c8a389ae00742c5559bcd65bed486370700c"
+                  },
+                  {
+                      "path":  "auto-dealership-core/src/Purchasing/SupplierNameDirectory.php",
+                      "bytes":  3180,
+                      "sha256":  "8dde19160cf7a40845ff0e59effce8fe4160fe15a057d8bdd2d2c5ca4010919a"
+                  },
+                  {
+                      "path":  "auto-dealership-core/src/Purchasing/SupplierService.php",
+                      "bytes":  6287,
+                      "sha256":  "4d680ff49473252bffbfd3d4b24b8a100822c264214101dab97fdff24d6ba8da"
+                  },
+                  {
+                      "path":  "auto-dealership-core/src/Reference/ReferenceService.php",
+                      "bytes":  7486,
+                      "sha256":  "1c04fedec9b6db5ea7056ee44e919219992ff492e188f400a5a6c7c4d4738e44"
+                  },
+                  {
+                      "path":  "auto-dealership-core/src/Reports/AffiliateCommissionExport.php",
+                      "bytes":  8436,
+                      "sha256":  "d0131e7ba7ff85a40afe4432c885d2f55dea9438dc02aeab179c30b8f675fd33"
+                  },
+                  {
+                      "path":  "auto-dealership-core/src/Reports/AffiliateCommissionReport.php",
+                      "bytes":  17404,
+                      "sha256":  "41fa72016f7f127a2db062c63de026245f71f9df1a13976640b5f15bc4d20cb1"
+                  },
+                  {
+                      "path":  "auto-dealership-core/src/Reports/FinancialExport.php",
+                      "bytes":  4261,
+                      "sha256":  "eed9766681ae56050265fc00c07ca2903042465b0d5a480018ed803464797868"
+                  },
+                  {
+                      "path":  "auto-dealership-core/src/Reports/LeadPerformanceReport.php",
+                      "bytes":  11136,
+                      "sha256":  "ff81c3bb9daa43eff9d2eb0a002c802b1f58be7fe56682dbee96728d098eb70f"
+                  },
+                  {
+                      "path":  "auto-dealership-core/src/Reports/OperationalReport.php",
+                      "bytes":  11912,
+                      "sha256":  "e4808a737e3cf5f94b49725f93805070f0f6352063aa18477c86933ca9464178"
+                  },
+                  {
+                      "path":  "auto-dealership-core/src/Reports/ReportDateRange.php",
+                      "bytes":  1561,
+                      "sha256":  "354c2cd8c8d42d26eeb404812296d7fd51e8bc3c57b509e97c5946730d21eaea"
+                  },
+                  {
+                      "path":  "auto-dealership-core/src/Reservations/ReservationService.php",
+                      "bytes":  25048,
+                      "sha256":  "451ddaa0f252261681f397dba53acf42cba567815c85508cc286bfed0210e4a2"
+                  },
+                  {
+                      "path":  "auto-dealership-core/src/SEO/PublicSeo.php",
+                      "bytes":  25382,
+                      "sha256":  "e0e608deecb8413f5357f23ba2b35992709b02bd9056d309f34960a9ef6109b1"
+                  },
+                  {
+                      "path":  "auto-dealership-core/src/SEO/SeoHealth.php",
+                      "bytes":  14724,
+                      "sha256":  "f0f5be1815574680d73ae39e92a242d05fc4644c9de8e75d2c0921430cf71fe3"
+                  },
+                  {
+                      "path":  "auto-dealership-core/src/Sales/OnyxDocuments.php",
+                      "bytes":  17644,
+                      "sha256":  "8c041d68f2391907de48ae76e9977400372b4e41a185eb172496608729094507"
+                  },
+                  {
+                      "path":  "auto-dealership-core/src/Sales/SaleCancellationService.php",
+                      "bytes":  8054,
+                      "sha256":  "aaea2715f4619f35877a377fcfd1a8a7d4fc2e75890e9aa58449bb66e046df75"
+                  },
+                  {
+                      "path":  "auto-dealership-core/src/Sales/SalesService.php",
+                      "bytes":  39495,
+                      "sha256":  "127544854119f702b671bdb7ec90db22e2fc1dd93c715c3cf75d9a83450597b0"
+                  },
+                  {
+                      "path":  "auto-dealership-core/src/Sales/SaudiInvoiceDraftService.php",
+                      "bytes":  12881,
+                      "sha256":  "74c6be7793d61ac4bdcf087b8873c8d094ba636ef319d50541e33772b057a65a"
+                  },
+                  {
+                      "path":  "auto-dealership-core/src/Sales/SaudiInvoiceDraftValidator.php",
+                      "bytes":  3043,
+                      "sha256":  "25e3ddaa8e7352c2ebd3901cf982413ac6b82d4dd2fbe1bf18547d14cffd9a0c"
+                  },
+                  {
+                      "path":  "auto-dealership-core/src/Sales/SaudiInvoiceProfile.php",
+                      "bytes":  1350,
+                      "sha256":  "dee9ba1db8a426e20b9c765f397c0194acd6a68140d17b5f383f6f40b863a920"
+                  },
+                  {
+                      "path":  "auto-dealership-core/src/Security/AccessPolicy.php",
+                      "bytes":  10462,
+                      "sha256":  "d708c4a5cc73065281149e732f75c193e0c9f93fbd677297b65e2b050805c11d"
+                  },
+                  {
+                      "path":  "auto-dealership-core/src/Security/AuthenticationGuard.php",
+                      "bytes":  5030,
+                      "sha256":  "5f286d411bab69b08731ca0df890474be38497daf8818c760635a4d064cd5d32"
+                  },
+                  {
+                      "path":  "auto-dealership-core/src/Security/BranchScope.php",
+                      "bytes":  6403,
+                      "sha256":  "4dca7a8acd0cf52b8902e22509a8212b45d2860d2c58459dcc4b22a757aff152"
+                  },
+                  {
+                      "path":  "auto-dealership-core/src/Security/ClientAddress.php",
+                      "bytes":  3106,
+                      "sha256":  "4c9c1ca73113028789645f6e3b601258a0a5c8fa65f60f7231dda2368a56e442"
+                  },
+                  {
+                      "path":  "auto-dealership-core/src/Security/CustomerScope.php",
+                      "bytes":  1442,
+                      "sha256":  "6c036ddf90706e3d8f143606a4954e1711c14ef323d8a2384805d816b9a9be97"
+                  },
+                  {
+                      "path":  "auto-dealership-core/src/Security/PublicRequestGuard.php",
+                      "bytes":  5534,
+                      "sha256":  "d26b2af7ed1e6972f44ddbf199ffd25ac25bab8a9e7e106b1656ab3b3544e7a9"
+                  },
+                  {
+                      "path":  "auto-dealership-core/src/Security/SecurityAudit.php",
+                      "bytes":  4203,
+                      "sha256":  "491d3c0ab2718d8de21c7b049536df34c32be2a083b551e4500079b267bbcb77"
+                  },
+                  {
+                      "path":  "auto-dealership-core/src/Tools/FinanceConfiguration.php",
+                      "bytes":  17852,
+                      "sha256":  "56a097fed66f02cceae97e843c066d22676ff79fc9392bda6abe40bbda05a303"
+                  },
+                  {
+                      "path":  "auto-dealership-core/src/Tools/LoanCalculator.php",
+                      "bytes":  16906,
+                      "sha256":  "f624d8b712c36b44235d0d052933cb7d0dab063a593827ee21803fa2903338c3"
+                  },
+                  {
+                      "path":  "auto-dealership-core/src/Tools/PublicTools.php",
+                      "bytes":  4499,
+                      "sha256":  "9b1d7822e4b8413af0f2f127130f8de3a282f0125995e53c2c845a8ccaf2a15c"
+                  },
+                  {
+                      "path":  "auto-dealership-core/src/Tools/VehicleComparison.php",
+                      "bytes":  3683,
+                      "sha256":  "2dd3abcda3ef846e3f4d7fd54993c73dcf463771dbb25afda13898f8290c2215"
+                  },
+                  {
+                      "path":  "auto-dealership-core/src/Tools/views/loan-calculator.php",
+                      "bytes":  8635,
+                      "sha256":  "f0e6c2f7a46fb65adbb1f434c8b99d69e805faf2348896958447ee69e1f83ae2"
+                  }
+              ]
+}
