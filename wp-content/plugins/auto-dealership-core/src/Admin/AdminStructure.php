@@ -116,7 +116,7 @@ final class AdminStructure {
 		$rows[] = array( 'adc-release-evidence', ProductSetup::t( 'أدلة اعتماد النشر', 'Deployment approval evidence' ), $state, ProductSetup::t( 'أدلة معتمدة وسارية لهذه البيئة وهذا الإصدار؛ لا تستبدلها الفحوص الآلية.', 'Valid approved evidence for this environment and release; automated checks do not replace it.' ) );
 		echo '<h2>' . esc_html( ProductSetup::t( 'التحقق التشغيلي واعتماد النشر', 'Operational verification and deployment approval' ) ) . '</h2><table class="widefat striped"><thead><tr><th>' . esc_html( ProductSetup::t( 'المصدر المختص', 'Responsible source' ) ) . '</th><th>' . esc_html( ProductSetup::t( 'الحالة', 'Status' ) ) . '</th><th>' . esc_html( ProductSetup::t( 'النطاق', 'Scope' ) ) . '</th></tr></thead><tbody>';
 		foreach ( $rows as $row ) {
-			echo '<tr><th><a href="' . esc_url( admin_url( 'admin.php?page=' . $row[0] ) ) . '">' . esc_html( $row[1] ) . '</a></th><td>' . esc_html( $row[2] ) . '</td><td>' . esc_html( $row[3] ) . '</td></tr>';
+			echo '<tr><th><a href="' . esc_url( admin_url( 'admin.php?page=' . $row[0] ) ) . '" target="_blank" rel="noopener">' . esc_html( $row[1] ) . '</a></th><td>' . esc_html( $row[2] ) . '</td><td>' . esc_html( $row[3] ) . '</td></tr>';
 		}
 		echo '</tbody></table>';
 	}

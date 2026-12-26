@@ -90,10 +90,12 @@ final class ProductSetup {
 	public static function template( string $text, string $lang ): string {
 		return strtr( $text, array( '{site_name}' => self::brand( $lang ), '{legal_name}' => self::legal_name( $lang ) ) );
 	}
+	/** Interpolate site identity after a caller has resolved an exact source/translation pair. */
+	public static function interpolate_text( string $text, string $lang ): string { return self::template( $text, $lang ); }
 	/** Resolve an editable UI string without changing customer records. */
 	public static function text( string $text, string $lang ): string {
 		$text = class_exists( '\\AutoDealership\\Content\\TextCatalog' ) ? \AutoDealership\Content\TextCatalog::resolve_single( $text, $lang ) : $text;
-		return strtr( $text, array( '{site_name}' => self::brand( $lang ), '{legal_name}' => self::legal_name( $lang ) ) );
+		return self::interpolate_text( $text, $lang );
 	}
 	/** @deprecated Use text(); retained for extensions released before the text namespace migration. */
 	public static function copy( string $text, string $lang ): string { return self::text( $text, $lang ); }
@@ -665,12 +667,12 @@ final class ProductSetup {
 		} else {
 			echo '<p class="description">' . esc_html( self::t( 'لكل فحص سبب واضح ووجهة مسؤولة. هذه الشاشة للقراءة ولا تغيّر الإعدادات تلقائيًا.', 'Each check includes a reason and responsible destination. This screen is read-only and never changes settings automatically.' ) ) . '</p><table class="widefat striped adc-readiness-table"><thead><tr><th>' . esc_html( self::t( 'الفحص', 'Check' ) ) . '</th><th>' . esc_html( self::t( 'الحالة', 'Status' ) ) . '</th><th>' . esc_html( self::t( 'السبب أو الخطوة التالية', 'Reason or next step' ) ) . '</th><th>' . esc_html( self::t( 'الجهة المسؤولة', 'Responsible destination' ) ) . '</th></tr></thead><tbody>';
 			foreach ( self::readiness_rows() as $row ) {
-				echo '<tr class="adc-readiness-row ' . esc_attr( $row['ready'] ? 'is-ready' : 'is-blocked' ) . '" data-readiness-status="' . esc_attr( $row['status_key'] ) . '"><th>' . esc_html( $row['label'] ) . '</th><td><strong>' . esc_html( $row['status'] ) . '</strong></td><td>' . esc_html( $row['detail'] ) . '</td><td><a href="' . esc_url( $row['url'] ) . '">' . esc_html( $row['owner'] ) . '</a></td></tr>';
+				echo '<tr class="adc-readiness-row ' . esc_attr( $row['ready'] ? 'is-ready' : 'is-blocked' ) . '" data-readiness-status="' . esc_attr( $row['status_key'] ) . '"><th>' . esc_html( $row['label'] ) . '</th><td><strong>' . esc_html( $row['status'] ) . '</strong></td><td>' . esc_html( $row['detail'] ) . '</td><td><a href="' . esc_url( $row['url'] ) . '" target="_blank" rel="noopener">' . esc_html( $row['owner'] ) . '</a></td></tr>';
 			}
 			echo '</tbody></table><p>' . esc_html( self::t( 'الجاهزية الآلية لا تثبت تسليم البريد أو تشغيل جدولة الخادم أو نجاح استعادة النسخ الاحتياطية؛ يجب اختبارها على الاستضافة.', 'Automatic checks do not prove email delivery, server scheduling or backup restoration; verify these on the host.' ) ) . '</p>';
             echo '<h2>' . esc_html( self::t( 'جاهزية محتوى الموقع', 'Site content readiness' ) ) . '</h2><table class="widefat striped"><thead><tr><th>' . esc_html( self::t( 'الفحص', 'Check' ) ) . '</th><th>' . esc_html( self::t( 'الحالة', 'Status' ) ) . '</th><th>' . esc_html( self::t( 'المتابعة', 'Follow up' ) ) . '</th></tr></thead><tbody>';
             foreach ( \AutoDealership\Admin\SiteContentPage::readiness() as $row ) {
-                echo '<tr><th>' . esc_html( $row['name'] ) . '</th><td>' . esc_html( $row['status'] ) . '<p class="description">' . esc_html( $row['detail'] ) . '</p></td><td><a href="' . esc_url( $row['url'] ) . '">' . esc_html( self::t( 'فتح الشاشة المختصة', 'Open responsible screen' ) ) . '</a></td></tr>';
+                echo '<tr><th>' . esc_html( $row['name'] ) . '</th><td>' . esc_html( $row['status'] ) . '<p class="description">' . esc_html( $row['detail'] ) . '</p></td><td><a href="' . esc_url( $row['url'] ) . '" target="_blank" rel="noopener">' . esc_html( self::t( 'فتح الشاشة المختصة', 'Open responsible screen' ) ) . '</a></td></tr>';
             }
             echo '</tbody></table>';
             \AutoDealership\Admin\AdminStructure::verification_sources();

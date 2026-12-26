@@ -362,7 +362,6 @@ T10 استندر	T10 Standard
 التنظيف المحدود التالي (التوقيت العالمي)	Next bounded cleanup (UTC)
 لا	No
 لا توجد مركبات متاحة في فرعك.	No available vehicles in your branch.
-بدون فرع	No branch
 لا توجد متطلبات مستندات معدّة للتسليمات الحالية.	No configured document requirements apply to current deliveries.
 لا توجد إثباتات عربون ضمن نطاق فرعك.	No reservation deposit evidence is available in your branch scope.
 لم يُحدّد مورد	No supplier selected
@@ -488,7 +487,6 @@ T10 استندر	T10 Standard
 تعذر تنفيذ خطوة النقل. راجع الحالة والفرع المسند إليك.	Transfer step failed. Check its status and your branch assignment.
 تم حفظ خطوة النقل.	Transfer step saved.
 قواعد الوسطاء الموثوقين معدّة	Trusted proxy rules configured
-غير مسند	Unassigned
 تكلفة قديمة غير معروفة	Unknown legacy cost
 تحديث	Update
 رقم الهيكل	VIN
@@ -709,7 +707,6 @@ VIN الجديد	New VIN
 السعر أو الحد الأدنى المعتمد غير صالح.	The price or approved minimum is invalid.
 السعر أو نسبة الضريبة غير صالحين للحساب.	The price or tax rate is invalid for calculation.
 السعر المقترح أقل من الحد الأدنى المعتمد.	The proposed price is below the approved minimum.
-السعر (%s)	Price (%s)
 السعر بعد العرض	Offer price
 السعر قبل العرض	Original price
 السنة	Year
@@ -752,7 +749,6 @@ VIN الجديد	New VIN
 اللون الرئيسي	Primary color
 الماركات	Brands
 المبالغ المستردة	Refunds
-المبلغ (%s)	Amount (%s)
 المبلغ الأقصى (%s)	Maximum amount (%s)
 المبلغ المجمع (%s)	Total amount (%s)
 المبلغ المستلم (%s)	Received amount (%s)
@@ -1000,7 +996,6 @@ VIN الجديد	New VIN
 تعذر تحميل مراحل تقرير CRM.	Could not load CRM pipeline stages.
 وضع إسناد الفرص أو مهلة الاستلام غير صالحة.	Lead assignment mode or claim timeout is invalid.
 التوزيع بالتناوب	Round robin
-تقارير التسويق	Marketing reports
 أداء CRM	CRM performance
 تم إنشاء الفرع.	The branch was created.
 تم استلام طلبك بنجاح.	Your request was received successfully.
@@ -1338,7 +1333,6 @@ VIN الجديد	New VIN
 محتجزة	Hold
 ناقصة	Incomplete
 قيد الفحص	Inspection
-خاسرة	Lost
 قيد الصيانة	Maintenance
 اجتماع	Meeting
 تفاوض	Negotiation
@@ -1479,7 +1473,6 @@ VIN الجديد	New VIN
 ريال سعودي	SAR
 قيد النقل	In transfer
 حجز تجربة قيادة	Test drive booking
-طلب شراء	Purchase request
 مفعّل	Enabled
 معطلة	Disabled
 معطّل	Disabled
@@ -1581,7 +1574,6 @@ VIN الجديد	New VIN
 بانتظار الخصم	Pending discount
 جاهزة للتسليم	Ready for delivery
 تمت المعالجة	Resolved
-إعادة المحاولة	Retry
 تم التقديم	Submitted
 تم الطلب	Ordered
 مسترد جزئيًا	Partially refunded
@@ -1633,34 +1625,20 @@ VIN الجديد	New VIN
 جهة التمويل	provider
 السبب	reason
 الإجراء المنفذ والنتيجة	resolution
-الاسم العربي	Arabic name
-الفروع	Branches
 المواقع	Locations
 المركبات	Vehicles
-الموردون	Suppliers
-طلبات التمويل	Finance requests
 فحوص المركبات	Vehicle inspections
 استلام المركبات	Vehicle receipts
 حالات المركبات	Vehicle issues
 حركات المركبات	Vehicle movements
-الاسم	Name
-المدينة	City
-العنوان	Address
 الماركة	Brand
 الموديل	Model
 الفئة	Trim
 اللون الخارجي	Exterior color
 اللون الداخلي	Interior color
 بلد المنشأ	Origin country
-الضمان	Warranty
-التجهيزات الداخلية	Interior features
-التجهيزات الخارجية	Exterior features
-تجهيزات السلامة	Safety features
 الملاحظات الداخلية	Internal notes
-الاسم المعروض	Display name
 الملاحظات	Notes
-جهة التمويل	Finance provider
-السبب	Reason
 الإجراء المنفذ والنتيجة	Resolution
 
 أدخل مبلغًا صحيحًا بوحدة %s بدقة العملة المفعّلة.	Enter a valid %s amount using the configured currency precision.
@@ -1726,7 +1704,6 @@ VIN الجديد	New VIN
 
 البحث في القائمة	Search the queue
 إجمالي النتائج: %d	Total results: %d
-قراءة العداد	Odometer reading
 حالة المركبة	Vehicle condition
 تاريخ المراجعة	Review date
 تاريخ الوصول	Arrival date
@@ -1755,7 +1732,6 @@ VIN الجديد	New VIN
 إدارة فئات السيارات في كتالوج الموقع.	Manage car categories in the website catalog.
 
 # Arabic<TAB>English
-عميل المعرض	Dealership Customer
 موظف المبيعات	Dealership Sales
 مدير المبيعات	Dealership Sales Manager
 المدير العام	Dealership General Manager
@@ -1766,7 +1742,6 @@ VIN الجديد	New VIN
 مسؤول التسليم	Dealership Delivery
 مسؤول خدمة العملاء	Dealership Customer Service
 مسؤول التسويق	Dealership Marketing
-مدقق المعرض	Dealership Auditor
 مساحة العمل	Workspace
 دخول مساحة العمل	Access workspace
 العملاء والمبيعات	Leads and sales
@@ -1777,7 +1752,6 @@ VIN الجديد	New VIN
 إسناد الفرص التسويقية	Assign marketing leads
 تتيح هذه الصلاحية إسناد الفرص التسويقية فقط.	This permission only allows assigning marketing leads.
 تتيح هذه الصلاحية تحرير إسناد الفرص التسويقية فقط.	This permission only allows releasing marketing lead assignments.
-التسويق	Marketing
 إنشاء فرص تسويقية	Create marketing leads
 عرض فرص التسويق	View marketing leads
 تعديل بيانات الفرص التسويقية	Edit marketing lead identity
@@ -1785,7 +1759,6 @@ VIN الجديد	New VIN
 إضافة نشاط تسويقي	Add marketing activity
 المخزون والمشتريات	Inventory and purchasing
 عرض المخزون	View inventory
-إدارة المخزون	Manage inventory
 نقل المخزون	Transfer inventory
 تأكيد رقم الهيكل	Confirm vehicle VIN
 تعديل رقم الهيكل	Change vehicle VIN
@@ -1799,10 +1772,8 @@ VIN الجديد	New VIN
 اعتماد الخصومات المرتفعة	Approve high discounts
 اعتماد المبيعات	Approve sales
 إلغاء المبيعات	Cancel sales
-اعتماد التسليم	Approve delivery
 معالجة المرتجعات	Process returns
 إدارة التسعير	Manage pricing
-المالية	Financial operations
 عرض المالية	View finance
 إدارة المالية	Manage finance
 تسجيل المدفوعات	Record payments
@@ -1817,7 +1788,6 @@ VIN الجديد	New VIN
 عرض التكاملات	View integrations
 إدارة التكاملات	Manage integrations
 عرض مشتركي التسويق	View marketing subscribers
-كتالوج الموقع	Website catalog
 تحرير السيارات	Edit vehicles
 تحرير محتوى الآخرين: السيارات	Edit others: vehicles
 نشر السيارات	Publish vehicles
@@ -1892,8 +1862,6 @@ VIN الجديد	New VIN
 جميع الفروع	All branches
 لم يُعيّن فرع نشط	No active branch assigned
 تشمل الصلاحيات الفعلية افتراضيات الدور والاستثناءات الفردية والمنح المؤقتة وتعليق الحساب. تبقى قيود المحتوى والعمليات المالية سارية.	Effective permissions include role defaults, individual overrides, temporary grants and suspension. Object-specific and financial restrictions still apply.
-الصلاحية	Permission
-المصدر	Source
 الوصول الفعلي	Effective access
 تنتهي في	Expires
 ممنوحة	Granted
@@ -1971,8 +1939,6 @@ VIN الجديد	New VIN
 تعذر تحميل القائمة. أعد المحاولة.	Unable to load this list. Please retry.
 تغيّر السعر. أعد معاينة العرض قبل الحفظ.	Pricing changed. Preview the quotation again before saving.
 معرّف المستخدم	User ID
-الحدث	Event
-نوع السجل	Record type
 معرّف السجل	Record ID
 من (UTC)	From (UTC)
 إلى (UTC)	To (UTC)
@@ -2064,6 +2030,7 @@ VIN الجديد	New VIN
 تشغيل بوابة العميل	Customer portal operations
 مشاركة عقود العميل وفواتيره	Share customer contracts and invoices
 اختر موعدًا آخر؛ هذا الموعد غير متاح حاليًا.	Choose another time; this appointment slot is currently unavailable.
+مسند	Assigned
 مسندة	Assigned
 منخفضة	Low priority
 عادية	Normal priority
@@ -2664,3 +2631,360 @@ PHP	PHP
 غير متاح	Not available
 سجل المستخدم غير متوفر	User record unavailable
 إنشاء تلقائي من النظام	System-generated intake
+
+# Reviewed coverage additions for interface copy found missing by tools/check-ui-localization.php.
+لم نتمكن من تحميل بيانات الفروع. مرشح الفرع غير متاح، بينما تظل بقية مرشحات الحساب متاحة.	Branch data could not be loaded. The branch filter is unavailable; account records and other filters remain available.
+بيانات الفروع غير متاحة	Branch data unavailable
+تعذر تحميل بيانات الفروع. يظل تقرير صلاحيات الحساب متاحًا، لكن قد تكون معلومات الفرع غير مكتملة.	Branch data could not be loaded. The account permission report remains available, but branch information may be incomplete.
+أدخل مبلغًا صحيحًا وفق دقة العملة المفعّلة.	Enter a valid amount using the active currency precision.
+اللون غير محدد	Color not specified
+لا تملك صلاحية إنشاء روابط الإحالة.	You are not allowed to create referral links.
+لا تملك صلاحية عرض روابط الإحالة.	You are not allowed to view referral links.
+تم نسخ الرابط.	Link copied.
+تعذر النسخ تلقائيًا؛ حدّد الرابط وانسخه يدويًا.	Automatic copying failed. Select the link and copy it manually.
+نسخ الرابط	Copy link
+اختر السيارة أو العرض	Choose a vehicle or offer
+روابط المسوقين بالعمولة	Affiliate referral links
+ملخص الإحالة	Referral summary
+إجمالي الروابط	Total links
+الروابط النشطة	Active links
+النقرات	Clicks
+الفرص المحالة	Referred leads
+الفرص الناجحة	Successful leads
+إجمالي العمولات	Total commissions
+تم إنشاء الرابط. انسخه وانشره في القناة المناسبة:	Link created. Copy it and share it on the appropriate channel:
+إنشاء رابط إحالة	Create referral link
+عند وجود أكثر من لون أو فئة، اختر الخيار المحدد حتى يصل العميل إلى النسخة الصحيحة.	If there is more than one color or trim, select the exact option so the customer reaches the correct version.
+المسوق	Affiliate
+السيارة أو العرض	Vehicle or offer
+اسم الحملة	Campaign name
+يبدأ في (اختياري)	Starts (optional)
+ينتهي في (اختياري)	Ends (optional)
+رابط وجهة مخصص (اختياري)	Custom destination URL (optional)
+إنشاء الرابط	Create link
+الروابط الحالية والمشاركة	Current links and sharing
+الأصل	Item
+الرابط	Link
+الأداء	Performance
+اطّلع على %s	View %s
+نقرة	Click
+فرصة	Lead
+الرابط نشط	Link active
+الرابط موقوف	Link paused
+إيقاف	Pause
+لا توجد روابط إحالة بعد.	No referral links yet.
+الفرص الناتجة عن الإحالات	Referral leads
+لا توجد فرص محالة بعد.	No referred leads yet.
+تُفسر التواريخ حسب المنطقة الزمنية للموقع (%s).	Dates are interpreted in the site timezone (%s).
+تظهر لك المؤشرات المجمعة فقط. تفاصيل الموظفين وبيانات العملاء محجوبة عن هذا الدور.	You can view aggregate metrics only. Employee details and customer data are hidden for this role.
+تعذر تحميل قائمة الفروع؛ أُخفي مرشح الفرع وتُعرض النتائج دون تقييد بهذا المرشح.	Branch list could not be loaded. The branch filter is hidden, and results are shown without that filter.
+تعذر تحميل بيانات الفترة السابقة؛ تظهر نتائج الفترة المحددة فقط.	Previous-period data could not be loaded. Only results for the selected period are shown.
+التشغيل التالي (توقيت الموقع)	Next run (site timezone)
+آخر تشغيل مرصود (توقيت الموقع)	Last observed run (site timezone)
+عمر آخر تشغيل	Last run age
+غير مرصود	Not observed
+المهام الفاشلة / البريد المعلق	Failed jobs / held email
+تعذر تحميل المواقع؛ أُخفي نموذج النقل حتى تتوفر بيانات صحيحة. أعد المحاولة.	Locations could not be loaded. The transfer form is hidden until valid data is available. Please retry.
+سجّل الاستلام مرة واحدة، ثم ابدأ الفحص من بطاقة المركبة. لن يتكرر نموذج الاستلام بعد حفظه.	Record receipt once, then start inspection from the vehicle card. The receipt form will not appear again after it is saved.
+لا تصبح المركبة متاحة للبيع إلا بعد اجتياز الفحص واعتماد الإتاحة التجارية.	A vehicle is not available for sale until it passes inspection and commercial availability is approved.
+تعذر تحميل قائمة المركبات الجاهزة للفحص. أعد المحاولة.	The list of vehicles ready for inspection could not be loaded. Please retry.
+مركبات جاهزة لبدء الفحص	Vehicles ready for inspection
+تم توثيق استلام هذه المركبات، ويمكن الآن نقلها إلى مرحلة الفحص.	These vehicles have documented receipt and can now move to inspection.
+بدء الفحص	Start inspection
+تعذر تحميل نتيجة الفحص. أعد المحاولة.	The inspection result could not be loaded. Please retry.
+تعذر تحميل مستند الاستلام. أعد المحاولة.	The receipt document could not be loaded. Please retry.
+تم توثيق الاستلام	Receipt documented
+مرجع المستند: %s	Document reference: %s
+تم الاستلام. بانتظار مستخدم مخول ببدء الفحص.	Received. Waiting for an authorized user to start inspection.
+بانتظار تسجيل الاستلام من مستخدم مخول.	Waiting for an authorized user to record receipt.
+بيانات الموقع غير متاحة مؤقتًا.	Location data is temporarily unavailable.
+الموقع الحالي: %s	Current location: %s
+حالة المركبة عند الاستلام	Vehicle condition at receipt
+ملاحظات الاستلام	Receipt notes
+تعذر تحميل سجل الفحوصات. أعد المحاولة قبل المتابعة.	Inspection history could not be loaded. Please retry before continuing.
+تم اعتماد المركبة وإتاحتها للبيع.	Vehicle approved and made available for sale.
+للاطلاع فقط: لا تملك صلاحية تنفيذ دورة الفحص.	Read-only: you are not allowed to perform the inspection workflow.
+اجتاز الفحص وبانتظار اعتماد مستخدم مخول لإتاحته للبيع.	Inspection passed; waiting for an authorized user to approve sale availability.
+بانتظار مستخدم مخول لتسجيل نتيجة الفحص.	Waiting for an authorized user to record the inspection result.
+تعذر التحقق من صلاحية نتيجة الفحص. أعد المحاولة.	Inspection approval could not be verified. Please retry.
+اجتازت المركبة الفحص الفني.	Vehicle passed the technical inspection.
+يلزم اعتماد الإتاحة التجارية قبل ظهورها في الفرص أو عرضها للبيع.	Commercial availability must be approved before the vehicle appears in opportunities or can be offered for sale.
+سبب اعتماد الإتاحة	Availability approval reason
+اعتماد وإتاحة للبيع	Approve and make available for sale
+نتيجة الفحص ناجحة، لكن اعتمادها غير متاح بعد بسبب حالة تشغيلية سابقة أو سجل مفتوح. راجع حالة المركبة قبل إعادة الفحص.	Inspection passed, but approval is unavailable because of an earlier operational state or an open record. Review the vehicle state before inspecting again.
+آخر فحص لم يجتز المتطلبات. انتقلت المركبة إلى الصيانة وتحتاج إلى معالجة ثم إعادة فحص.	The latest inspection did not pass. The vehicle moved to maintenance and needs repair before another inspection.
+سجل الفحوصات السابقة	Previous inspection records
+ملاحظات الفحص أو الإخفاق	Inspection notes or failure details
+حفظ نتيجة الفحص	Save inspection result
+يلزم تحديد تاريخي المقارنة.	Both comparison dates are required.
+مقارنة من (اختياري)	Compare from (optional)
+مقارنة إلى (اختياري)	Compare to (optional)
+فتح القائمة المصدر	Open source list
+مقارنة الفترات	Compare periods
+الفترة الحالية مقابل %1$s إلى %2$s. المقارنة تعرض فرق العدد فقط ولا تستنتج معدل تحويل أو ربحًا.	Current period versus %1$s to %2$s. The comparison shows count differences only and does not infer conversion rates or profit.
+القسم	Section
+الحالي	Current
+المقارنة	Comparison
+الفرق	Difference
+أكد نقل الفرصة إلى «%s» وأضف ملاحظة عند الحاجة:	Confirm moving the opportunity to “%s”. Add a note if needed:
+سيتم إسناد هذه الفرصة إلى حسابك ونقلها إلى مرحلة «مسندة». هل تريد المتابعة؟	This opportunity will be assigned to your account and moved to the “Assigned” stage. Continue?
+لا يوجد موظف مبيعات نشط متاح لإسناد الفرصة حاليًا.	No active sales employee is available for assignment right now.
+طلبات خدمة العملاء	Customer service requests
+تعذر تحميل قائمة الفروع؛ أُوقف نموذج إضافة السيارة حتى تتوفر بيانات صحيحة.	Branch list could not be loaded. The vehicle form is disabled until valid data is available.
+تعذر تحميل قائمة الفروع؛ أُوقف نموذج النقل حتى تتوفر بيانات صحيحة.	Branch list could not be loaded. The transfer form is disabled until valid data is available.
+تعذر تحميل قائمة الفروع؛ أعد المحاولة.	Branch list could not be loaded. Please retry.
+تعذر تحميل قائمة الفروع؛ أُوقف مرشح الفرع ونماذج الإدخال التي تعتمد عليها.	Branch list could not be loaded. The branch filter and dependent entry forms are disabled.
+تعذر تحميل مؤشرات CRM. أعد المحاولة لاحقًا.	CRM metrics could not be loaded. Please try again later.
+السيارة المباعة #%d	Sold vehicle #%d
+لا تملك صلاحية عرض طلبات خدمة العملاء.	You are not allowed to view customer service requests.
+اختر سيارة لتحويل الطلب	Choose a vehicle to convert this request
+اختر السيارة والمخزون المحدد	Choose the vehicle and exact inventory item
+هذه الطلبات عامة ولا تظهر في CRM. عند تحديد سيارة، أنشئ منها فرصة بيع مرتبطة مع الاحتفاظ بسجل الطلب الأصلي.	These public requests are not shown in CRM. When a vehicle is selected, create a linked sales opportunity while retaining the original request record.
+تعذر تحميل قائمة الفروع؛ أُوقف تحويل الطلبات إلى فرص بيع حتى تتوفر بيانات صحيحة. ما زال بإمكانك متابعة الطلبات وتحديث حالتها.	Branch list could not be loaded. Converting requests to sales opportunities is disabled until valid data is available. You can still review requests and update their status.
+بحث بالاسم أو الجوال أو الرقم	Search by name, mobile or number
+النوع والمصدر	Type and source
+تحويل إلى فرصة بيع	Convert to sales opportunity
+حالة الطلب	Request status
+ملاحظة اختيارية	Optional note
+موظف خدمة العملاء	Customer service employee
+إسناد إلى موظف	Assign to employee
+فتح الفرصة #%d	Open opportunity #%d
+تعذر تحميل بيانات الفروع؛ لا يمكن تحويل الطلب الآن.	Branch data could not be loaded. This request cannot be converted right now.
+سبب أو ملاحظة التحويل	Conversion reason or note
+إنشاء فرصة بيع	Create sales opportunity
+بانتظار تحديد السيارة	Waiting for vehicle selection
+لا توجد طلبات خدمة عملاء ضمن نطاقك.	No customer service requests are available in your scope.
+حسابك مخصص للتقارير المجمعة فقط؛ لا تظهر لك بيانات العملاء أو لوحة تشغيل الفرص.	Your account is limited to aggregate reports. Customer data and the opportunity workspace are not available to you.
+تعذر تحميل قائمة الفروع؛ أُوقف نموذج التسويق حتى تتوفر بيانات صحيحة.	Branch list could not be loaded. The marketing form is disabled until valid data is available.
+اختر السيارة المرتبطة بالفرصة	Choose the vehicle linked to this opportunity
+تعذر تحميل قائمة الفروع؛ أُوقف نموذج المبيعات حتى تتوفر بيانات صحيحة.	Branch list could not be loaded. The sales form is disabled until valid data is available.
+لا توجد سيارة محددة / استفسار عام	No vehicle selected / general enquiry
+إضافة فرصة مبيعات مباشرة	Add direct sales opportunity
+ستُسند الفرصة تلقائيًا إلى حسابك ولن تظهر لموظفي المبيعات الآخرين.	The opportunity will be assigned to your account automatically and will not appear to other sales employees.
+مصدر العميل	Customer source
+هاتف	Phone
+زيارة مباشرة	Walk-in
+إحالة شخصية	Personal referral
+نوع المعالجة: فرصة بيع مرتبطة بسيارة	Processing type: vehicle-linked sales opportunity
+الفرع المرتبط بحسابك	Branch assigned to your account
+وافق العميل على تواصل فريق المبيعات معه	The customer agreed to be contacted by the sales team
+إنشاء وإسناد الفرصة لي	Create and assign the opportunity to me
+تُحسب فلاتر الفترات حسب المنطقة الزمنية للموقع (%s).	Period filters use the site timezone (%s).
+السيارة المرتبطة بالفرصة	Vehicle linked to the opportunity
+إنشاء عرض سعر مرتبط بالفرصة	Create a quotation linked to the opportunity
+لا تملك صلاحية إنشاء فرص مبيعات مباشرة.	You are not allowed to create direct sales opportunities.
+آخر تشغيل معروف (توقيت الموقع)	Last known run (site timezone)
+العمر والحالة	Age and status
+النتيجة أو سبب التعطل	Result or failure reason
+الموعد التالي (توقيت الموقع)	Next scheduled time (site timezone)
+مستندات البيع	Sale documents
+لقطة جاهزية التشغيل	Operational readiness snapshot
+تعذر قراءة الإعدادات المدعومة بأمان. لم يُستنتج مستوى الجاهزية.	The supported settings could not be read safely. No readiness conclusion was made.
+سياسة الشراء	Purchase policy
+مهيأ	Configured
+إعدادات هوية البائع	Seller identity settings
+تتطلب المراجعة؛ البيانات الناقصة: %s	Needs review; missing: %s
+القيم موجودة، لكن لم يُتحقق من صحتها النظامية.	Values present; legal validity is not assessed here
+إعداد الاحتفاظ بالهوية	Identity retention setting
+القيمة غير صالحة؛ يلزم مراجعتها	Invalid value; needs review
+مهيأ لمدة %d يومًا	Configured for %d days
+عرض للقراءة فقط لإعدادات التشغيل المدعومة. لا يعتمد هذا الملخص أي إعداد ولا ينشره أو يغيره.	Read-only view of supported runtime settings. This summary does not approve, publish, or change any setting.
+القسم	Area
+الحالة الحالية	Current state
+مراجعة إعدادات هوية البائع	Review seller identity settings
+مراجعة إعداد الاحتفاظ	Review retention setting
+تعذر تحميل قائمة المواقع. لم تُعرض القائمة على أنها فارغة؛ أعد المحاولة.	Locations could not be loaded. The list was not treated as empty; please retry.
+تعذر تحميل قائمة الفروع؛ أُوقف نموذج إضافة المواقع حتى تتوفر بيانات صحيحة.	Branch list could not be loaded. The location form is disabled until valid data is available.
+لا تملك صلاحية مراجعة مسودات الفواتير.	You are not allowed to review invoice drafts.
+مسودات الفواتير المحلية	Local invoice drafts
+هذه مساحة إعداد داخلية فقط. المسودة ليست فاتورة صادرة ولا تُصدّر أو تُرسل إلى أي جهة.	This is an internal preparation workspace only. A draft is not an issued invoice and is not exported or sent to any authority.
+حُفظت المسودة المحلية بحالة غير مكتملة.	The local draft was saved as incomplete.
+حُفظت التفاصيل المحلية وبقيت المسودة غير صادرة.	Local details were saved; the draft remains unissued.
+أكمل بيانات البائع الأساسية في إعدادات التسعير قبل إنشاء مسودة.	Complete the seller’s basic details in pricing settings before creating a draft.
+إعدادات التسعير	Pricing settings
+رقم البيع	Sale number
+تاريخ البيع	Sale date
+حالة المسودة	Draft status
+لا توجد مبيعات معتمدة ضمن نطاقك في آخر 100 سجل.	No approved sales are available in your scope among the latest 100 records.
+غير مكتملة	Incomplete
+لا توجد مسودة	No draft
+نوع المشتري	Buyer type
+فرد	Individual
+منشأة	Business
+رقم ضريبي اختياري	Optional tax number
+لا يُطلب رقم هوية للفرد. يُفحص تنسيق الرقم الضريبي فقط إذا أُدخل.	No identity number is requested from an individual. The tax number format is checked only if one is provided.
+نوع المسودة	Draft type
+قياسية	Standard
+مبسطة	Simplified
+إنشاء مسودة محلية	Create local draft
+تفاصيل المسودة المحلية #%d	Local draft details #%d
+أدخل بيانات المشتري وبنود البيع. مجموع الصافي والضريبة يجب أن يطابق لقطة البيع. التصنيف اختيار محلي ولا يثبت صحة المعاملة الضريبية.	Enter buyer details and sale lines. Net and tax totals must match the sale snapshot. The classification is a local selection and does not establish the tax treatment.
+اسم المشتري	Buyer name
+الاسم النظامي للمنشأة المشترية	Buyer’s registered business name
+عنوان المشتري	Buyer address
+وصف البند	Line description
+التصنيف الضريبي المحلي	Local tax classification
+الصافي	Net amount
+الضريبة	Tax amount
+اختر التصنيف	Choose a classification
+حفظ تفاصيل المسودة محليًا	Save draft details locally
+المسودة غير متاحة ضمن صلاحياتك أو تعذر التحقق من سلامتها.	This draft is unavailable to your account or its integrity could not be verified.
+حدود المسودة الحالية	Current draft boundaries
+تظل المسودة غير مكتملة حتى مراجعة البيانات والبنود. لا يوجد إجراء إصدار أو طباعة أو تنزيل أو إرسال من هذه الشاشة.	The draft remains incomplete until its details and lines are reviewed. This screen has no issue, print, download or send action.
+بيانات تشغيلية للقراءة فقط. لا تُعرض عناوين العملاء أو بصمات حدود الطلبات أو قواعد الشبكات الموثوقة أو بيانات الاعتماد. لا يوجد هنا خيار لتعطيل حماية الطلبات.	Read-only operational metadata. Client addresses, bucket fingerprints, trusted network rules and credentials are never displayed. No control here disables request protection.
+مسارات REST المتاحة للزوار دون تسجيل دخول	Anonymous REST routes
+جميع سياسات الطلبات المهيأة	All configured request policies
+يعرض هذا الجدول سياسات PublicRequestGuard::POLICIES من منظور إداري. ويشمل حدود الحساب والشبكة والتسجيل والاستعادة وكلمات مرور التطبيقات والبوابة، حتى إن لم تكن السياسة لمسار REST متاح للزوار.	This table is the administrative view of PublicRequestGuard::POLICIES. It includes account, network, registration, recovery, application-password and portal limits, even when a policy is not an anonymous REST route.
+الغرض / النطاق	Purpose / scope
+سياسة الطلب المهيأة	Configured request policy
+تخزين ذري لحدود الطلبات	Atomic request-limit storage
+قواعد الوكيل الموثوق المعرّفة	Trusted proxy rules declared
+(عدد الإعدادات فقط؛ لا يتحقق من سلوك الوكيل)	(configuration count only; does not validate proxy behavior)
+جدولة تنظيف محدودة (توقيت الموقع)	Bounded cleanup schedule (site timezone)
+آخر تنظيف (توقيت الموقع)	Last cleanup (site timezone)
+مضى على التنظيف	Cleanup age
+استقبال فرص العملاء من الواجهة العامة	Public lead intake
+القراءة العامة	Public read access
+تسجيل الدخول بكلمة مرور الحساب	Account password authentication
+تسجيل الدخول بكلمة مرور التطبيق	Application password authentication
+الحد الشبكي لمحاولات تسجيل الدخول بكلمة مرور	Password authentication network ceiling
+الحد الشبكي لمحاولات تسجيل الدخول بكلمة مرور التطبيق	Application password network ceiling
+تسجيل الحسابات	Account registration
+الحد الشبكي لتسجيل الحسابات	Registration network ceiling
+التحقق من البريد الإلكتروني	Email verification
+الحد الشبكي للتحقق	Verification network ceiling
+الحد الشبكي لاستعادة كلمة المرور	Password recovery network ceiling
+حد استعادة كلمة المرور لكل حساب	Password recovery account limit
+إرسال رسالة التحقق بالبريد	Verification email sending
+رسائل البوابة	Portal messages
+سياق البوابة	Portal context
+تقييمات البوابة	Portal reviews
+حالة التواجد في البوابة	Portal presence
+تعذر تحميل بيانات الفروع؛ أُخفيت خيارات الفرع حتى تتوفر بيانات صحيحة. تبقى بقية الإعدادات متاحة.	Branch data could not be loaded. Branch options are hidden until valid data is available. Other settings remain available.
+الاسم النظامي للبائع	Seller’s registered name
+الرقم الضريبي السعودي	Saudi tax number
+عنوان البائع	Seller address
+العملة الأساسية SAR	Base currency SAR
+فحص اكتمال محلي لبيانات البائع	Local completeness check for seller details
+هذا الفحص شكلي فقط ولا يثبت الامتثال أو الجاهزية للإرسال إلى أي جهة.	This is a structural check only. It does not establish compliance or readiness to submit to any authority.
+مكتمل شكليًا	Structurally complete
+ناقص أو غير صالح	Missing or invalid
+قائمة الفروع غير متاحة حاليًا؛ أعد المحاولة لعرضها.	The branch list is temporarily unavailable. Please retry to view it.
+تعذر تحميل الفروع النشطة؛ لم يُعرض محرر نطاق الفروع، ولن يتغير الإسناد الحالي عند حفظ بقية بيانات الحساب.	Active branches could not be loaded. The branch-scope editor is hidden, and the current assignments will not change when the other account details are saved.
+تعذر تحميل بيانات الفروع؛ نطاق الفرع المعروض غير مكتمل، لكن حالة الحساب وصلاحياته تبقى كما هي.	Branch data could not be loaded. The displayed branch scope is incomplete, but account status and permissions remain unchanged.
+تعذر تحميل الفروع الآن.	Branches could not be loaded right now.
+روابط الإحالة التسويقية	Marketing referral links
+تعذر التحقق من حالة السيارة. أعد المحاولة.	Vehicle status could not be verified. Please retry.
+يلزم توثيق الاستلام قبل بدء الفحص.	Receipt evidence is required before inspection.
+يلزم اجتياز الفحص قبل إتاحة المركبة.	A passed inspection is required before availability.
+تعذر التحقق من حركة نقل السيارة. أعد المحاولة.	Vehicle transfer status could not be verified. Please retry.
+تعذر التحقق من الحالة التشغيلية للسيارة. أعد المحاولة.	Vehicle operational status could not be verified. Please retry.
+خيار السيارة المحدد غير صالح.	The selected vehicle option is invalid.
+خيار السيارة المحدد لم يعد متاحًا.	The selected vehicle option is no longer available.
+لم يتم العثور على المركبة التشغيلية المحددة.	The selected operational vehicle was not found.
+المركبة التشغيلية لا تطابق السيارة المطلوبة في الموقع العام.	The operational vehicle does not match the requested public vehicle.
+المركبة التشغيلية لا تتبع فرع الفرصة.	The operational vehicle does not belong to the opportunity branch.
+المركبة التشغيلية غير متاحة لهذه العملية.	The operational vehicle is not available for this operation.
+المركبة التشغيلية لا تطابق خيار السيارة المطلوب.	The operational vehicle does not match the requested vehicle option.
+تأهيل الفرصة	Opportunity qualification
+اختر أقرب وصف لحالة العميل الحالية.	Choose the description that best matches the customer’s current situation.
+نتيجة التأهيل	Qualification outcome
+مهتم وجاد	Interested and serious
+يحتاج مقارنة بين الخيارات	Needs to compare options
+يحتاج مراجعة الميزانية	Needs a budget review
+غير جاهز حاليًا	Not ready at this time
+متابعة عرض السعر	Quotation follow-up
+حدد حالة عرض السعر قبل نقل الفرصة.	Set the quotation status before moving the opportunity.
+حالة العرض	Quotation status
+تم طلب عرض السعر	Quotation requested
+تم إرسال عرض السعر	Quotation sent
+العميل يراجع العرض	Customer reviewing the quotation
+متابعة التمويل	Financing follow-up
+حدد حالة طلب التمويل أو المستندات المطلوبة.	Set the financing request status or the required documents.
+حالة التمويل	Financing status
+تم تقديم طلب التمويل	Financing request submitted
+بانتظار المستندات	Waiting for documents
+قبول مبدئي	Preliminarily approved
+تم رفض التمويل	Financing declined
+متابعة التفاوض	Negotiation follow-up
+سجل نتيجة التفاوض والخطوة التالية.	Record the negotiation outcome and next step.
+نتيجة التفاوض	Negotiation outcome
+تم إرسال العرض النهائي	Final offer sent
+اعتراض على السعر	Price objection
+بانتظار قرار العميل	Waiting for the customer’s decision
+تم الاتفاق على الشروط	Terms agreed
+متابعة الحجز	Reservation follow-up
+حدد حالة الحجز والعربون المسجل.	Set the reservation status and recorded deposit.
+حالة الحجز	Reservation status
+تم طلب الحجز	Reservation requested
+العربون بانتظار التحقق	Deposit awaiting verification
+تم استلام العربون	Deposit received
+استفسار عام	General enquiry
+فرصة بيع مرتبطة بسيارة	Vehicle-linked sales opportunity
+طلب خدمة عملاء	Customer service request
+بانتظار العميل	Waiting for customer
+يحتاج تحديد سيارة	Vehicle selection required
+حوّل إلى فرصة بيع	Convert to sales opportunity
+يجب تسجيل الدخول لإنشاء فرصة مبيعات مباشرة.	You must sign in to create a direct sales opportunity.
+يجب أن يكون لك فرع نشط لإنشاء الفرصة.	An active branch is required to create an opportunity.
+الطلبات العامة تُدار من خدمة العملاء. اختر سيارة لإنشاء فرصة بيع مرتبطة.	General requests are managed by customer service. Choose a vehicle to create a linked sales opportunity.
+اختر السيارة قبل إنشاء فرصة بيع.	Choose a vehicle before creating a sales opportunity.
+السيارة المحددة غير منشورة أو غير متاحة.	The selected vehicle is unpublished or unavailable.
+المركبة التشغيلية المحددة غير متاحة في الفرع المحدد.	The selected operational vehicle is not available in the selected branch.
+السيارة يجب أن تكون منشورة ومتاحة في فرعك.	The vehicle must be published and available in your branch.
+موافقة العميل على التواصل مطلوبة.	Customer consent to be contacted is required.
+لا تملك صلاحية تحويل طلب خدمة إلى فرصة بيع.	You are not allowed to convert a customer service request into a sales opportunity.
+اختر سيارة منشورة ومتاحة قبل إنشاء فرصة البيع.	Choose a published and available vehicle before creating the sales opportunity.
+تعذر بدء عملية التحويل.	The conversion could not be started.
+طلب الخدمة غير موجود أو خارج نطاق صلاحيتك أو تم تحويله سابقًا.	The service request was not found, is outside your scope, or has already been converted.
+حدد المركبة التشغيلية المطابقة قبل تحويل هذا الطلب.	Select the exact operational vehicle before converting this request.
+السيارة غير متاحة في فرع طلب الخدمة.	The vehicle is not available in the service request’s branch.
+تعذر إنشاء فرصة البيع المرتبطة.	The linked sales opportunity could not be created.
+تعذر إكمال تحويل الطلب بأمان.	The request could not be converted safely.
+لا تملك صلاحية إدارة طلبات خدمة العملاء.	You are not allowed to manage customer service requests.
+حالة طلب الخدمة غير صالحة.	The customer service request status is invalid.
+تعذر بدء عملية تحديث الطلب.	The request update could not be started.
+طلب الخدمة غير موجود أو خارج نطاق صلاحيتك.	The service request was not found or is outside your scope.
+تعذر حفظ حالة طلب الخدمة.	The service request status could not be saved.
+لا تملك صلاحية إسناد طلبات خدمة العملاء.	You are not allowed to assign customer service requests.
+يجب إسناد الطلب إلى موظف خدمة عملاء صالح.	Assign the request to a valid customer service employee.
+الموظف أو فرع طلب الخدمة غير صالح للإسناد.	The employee or service request branch is invalid for assignment.
+تعذر حفظ إسناد طلب الخدمة.	The service request assignment could not be saved.
+يجب اختيار السيارة قبل إنشاء فرصة بيع. يمكنك إنشاء استفسار عام إذا لم يحدد العميل سيارة.	Choose a vehicle before creating a sales opportunity. If the customer has not selected one, create a general enquiry.
+تعذر حفظ مصدر الإحالة للفرصة.	The opportunity referral source could not be saved.
+تعذر تحميل مؤشرات CRM الأساسية.	Unable to load CRM summary metrics.
+تغيرت الفرصة في نافذة أخرى. أعد تحميلها قبل المتابعة.	The opportunity changed in another window. Reload it before continuing.
+طلبات خدمة العملاء لا تستخدم مراحل CRM. حوّل الطلب إلى سيارة أولًا لإنشاء فرصة بيع.	Customer service requests do not use CRM stages. Convert the request to a vehicle-linked sales opportunity first.
+الخيار المحدد غير متوافق مع المرحلة المطلوبة.	The selected option is not compatible with the requested stage.
+يجب أن يكون موعد المتابعة في المستقبل.	The follow-up date must be in the future.
+يجب ربط فرصة البيع بسيارة قبل الوصول إلى هذه المرحلة.	A vehicle must be linked to the sales opportunity before it can reach this stage.
+أنشئ عرض سعر مرتبطًا بهذه الفرصة واعتمده، ثم أكد حجزه قبل نقل الفرصة إلى مرحلة الحجز.	Create and approve a quotation linked to this opportunity, then confirm its reservation before moving it to the reserved stage.
+لا يمكن إغلاق الفرصة على أنها ناجحة إلا بعد وجود عرض سعر وحجز وبيع معتمد مرتبط بها. تُستكمل المدفوعات والتسليم في مساحتيهما المخصصتين.	The opportunity can be marked as won only after a linked quotation, reservation and approved sale exist. Payments and delivery are completed in their dedicated workspaces.
+البيع المعتمد مرتبط بسيارة أو خيار مختلف عن هذه الفرصة. صحح عرض السعر والحجز قبل إغلاق الفرصة.	The approved sale is linked to a different vehicle or vehicle option than this opportunity. Correct the quotation and reservation before closing the opportunity.
+تعذر تثبيت هوية المركبة قبل إتمام البيع.	The vehicle identity could not be confirmed before completing the sale.
+لا تملك صلاحية إصلاح إسناد العمولة.	You are not allowed to repair the commission assignment.
+يجب تحديد مبلغ عمولة صحيح وسبب موثق للإصلاح.	Enter a valid commission amount and a documented reason for the repair.
+لا يمكن إصلاح إسناد العمولة لهذه الصفقة أو أنها عولجت مسبقًا.	The commission assignment cannot be repaired for this sale or has already been processed.
+تعذر حفظ إسناد العمولة.	The commission assignment could not be saved.
+تعذر إنشاء سجل العمولة بعد الإصلاح.	The commission record could not be created after the repair.
+تعذر توثيق إصلاح إسناد العمولة.	The commission repair could not be recorded in the audit log.
+رابط المتابعة:	Follow-up link:
+بيانات المسوق أو الأصل التسويقي غير صالحة.	The affiliate or marketing item is invalid.
+يمكن للمسوق إنشاء روابط لحسابه فقط.	Affiliates can create links only for their own account.
+الخيار المحدد للسيارة غير متاح أو غير صالح.	The selected vehicle option is unavailable or invalid.
+يجب أن تكون وجهة الرابط داخل موقعك.	The link destination must be on your site.
+تواريخ رابط الإحالة غير صالحة.	The referral link dates are invalid.
+تعذر حفظ رابط الإحالة.	The referral link could not be saved.
+لا تملك صلاحية تعديل روابط الإحالة.	You are not allowed to edit referral links.
+رابط الإحالة غير متاح لحسابك.	This referral link is unavailable to your account.
+تعذر تحديث حالة رابط الإحالة.	The referral link status could not be updated.
+تعذر على خدمة الاحتفاظ قراءة سجلات العملاء المؤهلة بأمان.	Retention could not safely read eligible customer records.
+تعذر تحميل التقرير المالي.	The financial report could not be loaded.
+يلزم وجود عرض سعر معتمد ومرتبط بفرصة البيع قبل تأكيد الحجز.	An approved quotation linked to this sales opportunity is required before confirming the reservation.
+يجب ربط عرض السعر بفرصة البيع النشطة والعميل والسيارة المطلوبة فيها.	The quotation must be linked to the active sales opportunity, its customer and its requested vehicle.
+يجب أن يتضمن عرض السعر المرتبط بفرصة بيع مرجع تلك الفرصة.	A quotation for a sales opportunity must include that opportunity.
+تعذر إنشاء مسودة الفاتورة المحلية.	Local invoice draft could not be created.
+تعذر التحقق من بيانات مسودة الفاتورة.	Invoice draft validation failed.
+صفحة مقارنة السيارات	Vehicle comparison page
+مرشح الفروع غير متاح مؤقتًا.	The branch filter is temporarily unavailable.
+أهداف المبيعات الشهرية	Monthly sales targets

@@ -90,10 +90,14 @@ final class Localization {
 		$display = $labels[$text] ?? $text;
 		$language = self::language();
 		$fallback = self::$catalog[ $language ][ $display ] ?? ( $display !== $text ? $display : $translation );
+		if ( ! array_key_exists( $display, self::$catalog[ $language ] ) && class_exists( '\AutoDealership\Content\TextCatalog' ) ) {
+			$registered = \AutoDealership\Content\TextCatalog::resolve_single( $display, $language );
+			if ( $registered !== $display ) { return ProductSetup::interpolate_text( $registered, $language ); }
+		}
 		$ar = self::$catalog['ar'][ $display ] ?? $display;
 		$en = self::$catalog['en'][ $display ] ?? ( $display !== $text ? $text : $translation );
 		$value = class_exists( '\\AutoDealership\\Content\\TextCatalog' ) ? \AutoDealership\Content\TextCatalog::resolve( $ar, $en, $language, $fallback ) : $fallback;
-		return ProductSetup::text( $value, $language );
+		return ProductSetup::interpolate_text( $value, $language );
 	}
 
 	public static function gettext_context( string $translation, string $text, string $context, string $domain ): string {
