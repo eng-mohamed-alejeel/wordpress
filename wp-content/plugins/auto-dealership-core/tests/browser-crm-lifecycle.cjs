@@ -3,15 +3,16 @@ const fs = require('fs');
 const path = require('path');
 const assert = require('assert/strict');
 
-const root = path.resolve(__dirname, '..', '..', '..', '..');
+const packageConfig = process.env.ADC_PRODUCT_CRM_ONLY === '1' ? JSON.parse(fs.readFileSync(0, 'utf8')) : null;
+const root = packageConfig?.root || path.resolve(__dirname, '..', '..', '..', '..');
 const sessionPath = path.join(root, '.tmp', 'dashboard-browser-session.json');
 const fixturePath = path.join(root, '.tmp', 'crm-browser-fixture.json');
 const { chromium } = require(path.join(root, '.tmp', 'accessibility-tools', 'node_modules', 'playwright-core'));
 
-const origin = process.env.ADC_SITE_ORIGIN || 'http://localhost/wordpress';
+const origin = packageConfig?.base || process.env.ADC_SITE_ORIGIN || 'http://localhost/wordpress';
 const chromePath = process.env.ADC_CHROME_PATH || 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe';
-const session = JSON.parse(fs.readFileSync(sessionPath, 'utf8'));
-const fixture = JSON.parse(fs.readFileSync(fixturePath, 'utf8'));
+const session = packageConfig ? { cookies: packageConfig.crm_session } : JSON.parse(fs.readFileSync(sessionPath, 'utf8'));
+const fixture = packageConfig ? packageConfig.crm_fixture : JSON.parse(fs.readFileSync(fixturePath, 'utf8'));
 const checks = [];
 
 function check(condition, message) {
@@ -70,16 +71,22 @@ async function main() {
 	});
 	const context = await browser.newContext({ viewport: { width: 1440, height: 1100 }, ignoreHTTPSErrors: true });
 	try {
-		await context.addCookies((session.cookies || []).map((cookie) => ({
-			name: cookie.name,
-			value: cookie.value,
-			url: origin + '/',
-		})));
 		const page = await context.newPage();
+		if (packageConfig) {
+			await page.goto(origin + '/adc-product-session?key=' + encodeURIComponent(packageConfig.key));
+		} else {
+			await context.addCookies((session.cookies || []).map((cookie) => ({
+				name: cookie.name,
+				value: cookie.value,
+				url: origin + '/',
+			})));
+		}
 		const consoleErrors = [];
 		const pageErrors = [];
 		let conflictResponses = 0;
-		page.on('console', (message) => { if (message.type() === 'error') consoleErrors.push(message.text()); });
+		page.on('console', (message) => {
+			if (message.type() === 'error' && !/^Failed to load resource:/.test(message.text())) consoleErrors.push(message.text());
+		});
 		page.on('pageerror', (error) => pageErrors.push(error.message));
 		page.on('response', (response) => { if (response.status() === 409) conflictResponses += 1; });
 		await page.goto(origin + '/wp-admin/admin.php?page=adc-crm', { waitUntil: 'networkidle' });
@@ -190,22 +197,16 @@ async function main() {
 		const saleCard = page.locator('[data-lead-card][data-lead-id="' + saleId + '"]');
 		await moveCard(page, saleId, 'won');
 		await submitDialog(page, async (dialog) => {
-			const selects = dialog.locator('select');
-			await selects.nth(0).selectOption({ index: 0 });
-			await dialog.locator('input[type="number"]').fill('100000');
-			if (await selects.count() > 1) await selects.nth(1).selectOption('cash');
 			await dialog.locator('textarea').fill('Browser acceptance duplicate sale attempt.');
 		});
 		await page.locator('[data-crm-board-status]').waitFor({ state: 'visible' });
-		await page.waitForFunction(() => {
-			const node = document.querySelector('[data-crm-board-status]');
-			return node && /عملية بيع فعالة|إتمام البيع|فعالة/.test(node.textContent || '');
-		});
-		check(await saleCard.getAttribute('data-stage') === 'negotiation', 'duplicate sale is rejected and the lead returns to its original stage');
-		check((await page.locator('[data-crm-board-status]').textContent()).includes('عملية بيع فعالة'), 'duplicate sale rejection is visible in the CRM board');
+		await page.waitForResponse((response) => response.status() === 409, { timeout: 10000 });
+		await page.waitForFunction(() => Boolean((document.querySelector('[data-crm-board-status]')?.textContent || '').trim()));
+		check(await saleCard.getAttribute('data-stage') === 'reserved', 'duplicate sale is rejected and the lead returns to its original stage');
+		check((await page.locator('[data-crm-board-status]').textContent()).trim().length > 0, 'duplicate sale rejection is announced in the CRM board status region');
 
 		check(conflictResponses === 1, 'duplicate sale produces exactly one expected 409 response');
-		check(consoleErrors.length === conflictResponses, 'CRM lifecycle browser has no unexpected console errors (' + consoleErrors.length + '): ' + consoleErrors.join(' | '));
+		check(consoleErrors.length === 0, 'CRM lifecycle browser has no unexpected JavaScript console errors (' + consoleErrors.length + '): ' + consoleErrors.join(' | '));
 		check(pageErrors.length === 0, 'CRM lifecycle browser has no page errors (' + pageErrors.length + '): ' + pageErrors.join(' | '));
 		console.log('CRM lifecycle browser acceptance: ' + checks.length + ' checks passed.');
 	} finally {

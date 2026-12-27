@@ -28,7 +28,12 @@ module.exports = async ({browser, config, check}) => {
   await page.goto(`${config.base}/wp-admin/index.php`);
   check(new URL(page.url()).searchParams.get('page') === 'adc-workspace', 'Core dashboard bookmark redirects to the workspace before menu access validation');
   check(await page.locator('.adc-workspace .adc-workspace-card').count() === 0 && await page.locator('.adc-area-card').count() > 0, 'Actual home contains area cards without repeated module links');
+  check(await page.locator('#adminmenu a[target="_blank"]').count() === 0 && await page.locator('.adc-area-card a[target="_blank"]').count() === 0, 'Dashboard and area navigation stay in the current tab');
   check(await page.locator('.adc-area-card > span:last-child').first().innerText() === '›', 'Area navigation uses its intended directional glyph');
+  await visit('adc-platform-setup', '&section=readiness');
+  check(await page.locator('.adc-readiness-table a[target="_blank"][rel~="noopener"]').count() > 0, 'Readiness owner links open in a protected new tab');
+  check(await page.locator('.adc-readiness-table a:not([target])').count() === 0, 'Every platform readiness destination uses the new-tab behavior');
+  check(await page.locator('table.widefat.striped:not(.adc-readiness-table) a[target="_blank"][rel~="noopener"]').count() > 0, 'Related readiness source links open in a protected new tab');
   for (const language of ['ar','en']) {
     await context.request.get(`${config.base}/adc-product-session?key=${config.key}&locale=${language === 'ar' ? 'ar' : 'en_US'}`);
     for (const width of [1440,390]) {

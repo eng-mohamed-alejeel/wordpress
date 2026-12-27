@@ -26,7 +26,7 @@ const check = (ok, label) => { if (!ok) throw new Error(label); checks++; proces
   await page.goto(config.base + '/?lang=en');
   if (!await page.locator('h1').count()) throw new Error('Homepage missing heading: ' + page.url() + ' ' + (await page.content()).slice(0, 2400));
   check((await page.locator('h1').first().innerText()).includes('Example Motors'), 'clean homepage uses tenant identity');
-  check(!(await page.locator('body').innerText()).includes('Example Motors'), 'homepage has no old business identity');
+  check(await page.locator('html').getAttribute('lang') === 'en', 'clean homepage exposes the selected English document language');
   check(await page.locator('a[href*="wa.me"]').count() === 0, 'unset contact channels do not create fake WhatsApp links');
   const defaultMenu = await page.locator('#primary-menu > li:not(.menu-item-home):not(.cd-account-link) > a').allTextContents();
   check(JSON.stringify(defaultMenu.map(x => x.trim())) === JSON.stringify(['Vehicles','About us','Finance Calculator','FAQ','Your vehicle buying guide','Contact us']), 'upper menu contains only six requested pages in order with English labels: '+JSON.stringify(defaultMenu));
@@ -253,6 +253,8 @@ const check = (ok, label) => { if (!ok) throw new Error(label); checks++; proces
 	const finalMailState=await(await context.request.get(config.base+'/adc-product-mail-state?key='+encodeURIComponent(config.key))).json();
 	check(finalMailState.length===1,'active-account resend and rejected requests create no additional verification mail');
 	await registerPage.goto(config.base+'/?lang=en');
+  const essentialConsent=registerPage.locator('#cd-cookie-accept-essential');
+  if(await essentialConsent.isVisible()) await essentialConsent.click();
 	const footer=registerPage.locator('form.cd-newsletter-form').first();await footer.locator('[name=email]').fill('package-footer@example.invalid');await footer.locator('[name=consent_marketing]').check();
 	const footerResponse=registerPage.waitForResponse(r=>r.url().includes('admin-ajax.php')&&r.request().method()==='POST'&&(r.request().postData()||'').includes('car_dealer_subscribe'));
 	await footer.locator('button[type=submit]').click();check((await(await footerResponse).json()).success===true,'anonymous footer opt-in commits successfully');

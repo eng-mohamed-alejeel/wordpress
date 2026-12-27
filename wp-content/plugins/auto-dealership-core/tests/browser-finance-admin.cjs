@@ -6,9 +6,11 @@ const path = require('node:path');
 const { spawn } = require('node:child_process');
 
 (async () => {
-    const origin = process.env.ADC_SITE_ORIGIN || 'http://localhost/wordpress';
-    assert.match(origin, /^http:\/\/(?:localhost|127\.0\.0\.1)(?::\d+)?\/wordpress\/?$/);
+    const packageConfig = process.env.ADC_PRODUCT_FINANCE_ONLY === '1' ? JSON.parse(fs.readFileSync(0, 'utf8')) : null;
+    const origin = packageConfig?.base || process.env.ADC_SITE_ORIGIN || 'http://localhost/wordpress';
+    assert.match(origin, /^http:\/\/(?:localhost|127\.0\.0\.1)(?::\d+)?(?:\/wordpress)?\/?$/);
     const root = origin.replace(/\/$/, '');
+    const financeUrl = packageConfig ? root + '/?pagename=finance&lang=en' : root + '/finance/?lang=en';
     const profileRoot = path.resolve(__dirname, '../../../../.tmp/browser-profiles');
     fs.mkdirSync(profileRoot, { recursive: true });
     const profile = fs.mkdtempSync(path.join(profileRoot, 'adc-finance-admin-'));
@@ -85,8 +87,13 @@ const { spawn } = require('node:child_process');
             await call('Page.navigate', { url: root + route });
             await wait("document.readyState === 'complete' && !!document.querySelector('#colophon')", route);
         };
-        const session=JSON.parse(fs.readFileSync(authFile,'utf8'));
-        for(const cookie of session.cookies) await call('Network.setCookie',{name:cookie.name,value:cookie.value,url:root+'/',path:'/wordpress/',httpOnly:true,sameSite:'Lax'});
+        if (packageConfig) {
+            await call('Page.navigate', { url: root + '/adc-product-session?key=' + encodeURIComponent(packageConfig.key) });
+            await wait('document.readyState === "complete"', 'Isolated test administrator session');
+        } else {
+            const session=JSON.parse(fs.readFileSync(authFile,'utf8'));
+            for(const cookie of session.cookies) await call('Network.setCookie',{name:cookie.name,value:cookie.value,url:root+'/',path:'/wordpress/',httpOnly:true,sameSite:'Lax'});
+        }
         async function admin(route){await call('Page.navigate',{url:root+'/wp-admin/admin.php?page=adc-finance-calculator'+route});await wait('!!document.querySelector(".adc-finance-admin") && document.readyState==="complete"','Admin page '+route);}
         await admin('');check(await evaluate('document.querySelectorAll(".adc-finance-admin tbody tr").length===11'),'Existing providers migrated into editor');
         await admin('&edit=alrajhi');check(await evaluate('document.querySelectorAll("[data-finance-program]").length===3'),'Three program editors');
@@ -107,7 +114,7 @@ const { spawn } = require('node:child_process');
         await wait('document.readyState==="complete" && !!document.querySelector(".notice-success")','Provider saved by admin POST');
         const editId=await evaluate('new URL(location.href).searchParams.get("edit")');check(editId.startsWith('provider_'),'Stable unique identifier assigned');
         check(await evaluate("document.querySelector('[data-finance-admin-form]').elements.namedItem('provider[name][1]').value==='Admin acceptance provider'"),'Added provider persisted');
-        await call('Page.navigate',{url:root+'/finance/?lang=en'});await wait('!!document.querySelector("[data-loan-calculator]") && document.readyState==="complete"','Public calculator');
+        await call('Page.navigate',{url:financeUrl});await wait('!!document.querySelector("[data-loan-calculator]") && document.readyState==="complete"','Public calculator');
         check(await evaluate('!!document.querySelector("option[value='+editId+']")'),'New provider available in public form');
         await evaluate(`(()=>{const f=document.querySelector('[data-loan-calculator]');f.elements.price.value='100000';f.elements.salary.value='10000';f.elements.provider.value='${editId}';f.elements.transfer.value='nst';f.requestSubmit();})()`);
         await wait('document.querySelectorAll("[data-loan-results] tbody tr").length===1','Configured result');
@@ -121,13 +128,13 @@ const { spawn } = require('node:child_process');
         await admin('&settings=1');
         await evaluate(`(()=>{const f=document.querySelector('[data-finance-admin-form]');f.querySelector('[name="settings[insurance_min]"]').value='1';f.querySelector('[name="settings[insurance_max]"]').value='6';f.querySelector('[name="settings[insurance_default]"]').value='2';f.querySelector('[name="settings[categories][A]"]').value='Toyota, Acceptance Brand';f.requestSubmit();})()`);
         await wait('document.readyState==="complete" && !!document.querySelector(".notice-success")','Settings save');
-        await call('Page.navigate',{url:root+'/finance/?lang=en'});await wait('!!document.querySelector("[name=insurance_rate]") && document.readyState==="complete"','Public settings');
+        await call('Page.navigate',{url:financeUrl});await wait('!!document.querySelector("[name=insurance_rate]") && document.readyState==="complete"','Public settings');
         check(await evaluate('document.querySelector("[name=insurance_rate]").min==="1" && document.querySelector("[name=insurance_rate]").max==="6" && document.querySelector("[name=insurance_rate]").value==="2"'),'Insurance settings reflected in public form');
         check(await evaluate('document.querySelector(".adc-finance-brands").innerText.includes("Acceptance Brand")'),'Category lists are managed');
         await admin('');
         await evaluate(`(()=>{const row=[...document.querySelectorAll('tbody tr')].find(r=>r.innerText.includes('Admin acceptance provider'));row.querySelector('[name=operation][value=toggle]').form.requestSubmit();})()`);
         await wait('!!document.querySelector(".notice-success") && document.readyState==="complete"','Disable save');
-        await call('Page.navigate',{url:root+'/finance/?lang=en'});await wait('!!document.querySelector("[data-loan-calculator]") && document.readyState==="complete"','Disabled public provider');
+        await call('Page.navigate',{url:financeUrl});await wait('!!document.querySelector("[data-loan-calculator]") && document.readyState==="complete"','Disabled public provider');
         check(await evaluate('!document.querySelector("option[value='+editId+']")'),'Disabled provider hidden from public');
         await admin('');await evaluate(`(()=>{const row=[...document.querySelectorAll('tbody tr')].find(r=>r.innerText.includes('Admin acceptance provider'));const form=row.querySelector('[name=operation][value=delete]').form;form.querySelector('[name=confirm_delete]').checked=true;form.requestSubmit();})()`);
         await wait('!!document.querySelector(".notice-success") && document.readyState==="complete"','Delete save');check(await evaluate('!document.querySelector(".adc-finance-admin").innerText.includes("Admin acceptance provider")'),'Deleted provider removed');

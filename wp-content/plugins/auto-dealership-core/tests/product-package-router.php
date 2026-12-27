@@ -21,7 +21,7 @@ if ( preg_match( '#\A/(?:wp-content|wp-includes|wp-admin)/.+\.(css|js|svg|png|jp
 	header( 'Content-Type: ' . $types[strtolower( $match[1] )] ); readfile( $asset ); exit;
 }
 define( 'ABSPATH', $root . '/' );
-if ( '1' === getenv( 'ADC_PRODUCT_ADMIN_ONLY' ) ) {
+if ( '1' === getenv( 'ADC_PRODUCT_ADMIN_ONLY' ) || '1' === getenv( 'ADC_PRODUCT_CRM_ONLY' ) || '1' === getenv( 'ADC_PRODUCT_FINANCE_ONLY' ) || '1' === getenv( 'ADC_PRODUCT_CATALOG_ONLY' ) ) {
 	define( 'CONCATENATE_SCRIPTS', false );
 	// Use installed core translations, while all plugin/theme code comes from the ZIPs.
 	define( 'WP_LANG_DIR', $root . '/wp-content/languages' );
@@ -39,6 +39,11 @@ require ABSPATH . 'wp-includes/plugin.php';
 add_filter( 'pre_wp_mail', '__return_false', PHP_INT_MAX );
 require ABSPATH . 'wp-settings.php';
 require __DIR__.'/password-recovery-package-fixture.php';
+if ( '1' === getenv( 'ADC_PRODUCT_CATALOG_ONLY' ) && in_array( $path, array( '/wp-admin/edit.php', '/wp-admin/edit-tags.php', '/wp-admin/post.php', '/wp-admin/post-new.php' ), true ) && 'GET' === ( $_SERVER['REQUEST_METHOD'] ?? 'GET' ) ) {
+	$legacy_target = \AutoDealership\Admin\CatalogPublishingPage::legacy_destination( basename( $path ), $_GET );
+	if ( ! $legacy_target ) { $legacy_target = \AutoDealership\Admin\OfferPublishingPage::legacy_destination( basename( $path ), $_GET ); }
+	if ( $legacy_target ) { wp_safe_redirect( $legacy_target ); exit; }
+}
 if('/wp-login.php'===$path){do_action('login_init');http_response_code(404);exit;}
 if ( '/adc-product-session' === $path ) {
 	if ( ! hash_equals( $config['token'], (string) ( $_GET['key'] ?? '' ) ) ) { http_response_code( 403 ); exit; }
@@ -105,7 +110,7 @@ if('/adc-product-confirmation-fixture'===$path) {
 	header('Content-Type: application/json');echo wp_json_encode(['blocked'=>\AutoDealership\Accounts\EmailVerification::blocked((int)$user->ID),'url'=>\AutoDealership\Accounts\EmailVerification::page_url('account','en').'#token='.$row['selector'].'.'.$method->invoke(null,$row)]);exit;
 }
 if ( '/wp-admin/admin-post.php' === $path ) { do_action( 'admin_post_' . sanitize_key( $_POST['action'] ?? '' ) ); exit; }
-if ( '1' === getenv( 'ADC_PRODUCT_ADMIN_ONLY' ) && in_array( $path, array( '/wp-admin/admin.php', '/wp-admin/options-general.php', '/wp-admin/index.php' ), true ) ) {
+if ( ( '1' === getenv( 'ADC_PRODUCT_ADMIN_ONLY' ) || '1' === getenv( 'ADC_PRODUCT_CRM_ONLY' ) || '1' === getenv( 'ADC_PRODUCT_FINANCE_ONLY' ) || '1' === getenv( 'ADC_PRODUCT_CATALOG_ONLY' ) ) && in_array( $path, array( '/wp-admin/admin.php', '/wp-admin/options-general.php', '/wp-admin/index.php', '/wp-admin/edit.php', '/wp-admin/edit-tags.php', '/wp-admin/post.php', '/wp-admin/post-new.php' ), true ) ) {
 	if ( ! is_user_logged_in() ) { http_response_code( 401 ); exit; }
 	// Use actual core menus, header, footer, scripts and plugin page hooks without wp-load.php.
 	// wp-load.php would load the source wp-config.php, which this isolated router must never do.

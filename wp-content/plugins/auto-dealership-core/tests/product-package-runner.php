@@ -25,10 +25,32 @@ if ( '--worker' === ( $argv[1] ?? '' ) ) {
 	$result = \AutoDealership\Core\ProductSetup::apply( array( 'profile'=>array( 'brand_ar'=>'معرض الاختبار', 'brand_en'=>'Example Motors', 'language'=>'ar', 'timezone'=>'Asia/Riyadh' ) ) );
 	if ( is_wp_error( $result ) ) { throw new RuntimeException( $result->get_error_message() ); }
 	$pages = \AutoDealership\Core\ProductSetup::create_pages(); if ( is_wp_error( $pages ) ) { throw new RuntimeException( $pages->get_error_message() ); }
-	$config['admin'] = $install['user_id']; file_put_contents( $argv[2], json_encode( $config ) );
 	global $wpdb;
 	foreach ( array( 'vehicles', 'onyx_stock', 'customers', 'leads' ) as $table ) { if ( (int) $wpdb->get_var( 'SELECT COUNT(*) FROM ' . \AutoDealership\Database\Schema::table( $table ) ) ) { throw new RuntimeException( 'Unexpected business data.' ); } }
 	if ( is_dir( WP_CONTENT_DIR . '/mu-plugins' ) || ! function_exists( 'adc_product_mail_config' ) || 'disabled' !== adc_product_mail_config()['mode'] ) { throw new RuntimeException( 'Packages must provide mail without MU or local credentials.' ); }
+	$config['admin'] = $install['user_id'];
+	if ( '1' === getenv( 'ADC_PRODUCT_CRM_ONLY' ) ) {
+		update_user_meta( $install['user_id'], 'locale', 'ar' );
+		require __DIR__ . '/crm-package-fixture.php';
+		$expiry = time() + 900;
+		$session_token = WP_Session_Tokens::get_instance( $install['user_id'] )->create( $expiry );
+		$config['crm_session'] = array(
+			array( 'name'=>AUTH_COOKIE, 'value'=>wp_generate_auth_cookie( $install['user_id'], $expiry, 'auth', $session_token ) ),
+			array( 'name'=>LOGGED_IN_COOKIE, 'value'=>wp_generate_auth_cookie( $install['user_id'], $expiry, 'logged_in', $session_token ) ),
+		);
+	}
+	if ( '1' === getenv( 'ADC_PRODUCT_FINANCE_ONLY' ) ) {
+		$finance_page = wp_insert_post( array(
+			'post_type' => 'page', 'post_status' => 'publish', 'post_title' => 'Synthetic finance browser fixture',
+			'post_name' => 'finance', 'post_content' => '[car_dealer_loan_calculator]',
+		) );
+		if ( is_wp_error( $finance_page ) || $finance_page < 1 ) { throw new RuntimeException( 'Could not create the synthetic finance calculator page.' ); }
+	}
+	if ( '1' === getenv( 'ADC_PRODUCT_CATALOG_ONLY' ) ) {
+		update_user_meta( $install['user_id'], 'locale', 'ar' );
+		require __DIR__ . '/catalog-package-fixture.php';
+	}
+	file_put_contents( $argv[2], json_encode( $config ) );
 	echo "PASS Package: clean installation and activation from ZIPs; mail disabled; no MU dependencies or demo business data.\n"; exit;
 }
 if ( '--isolated' !== ( $argv[1] ?? '' ) || empty( $argv[3] ) ) { fwrite( STDERR, "Usage: php product-package-runner.php --isolated PORT PACKAGE_DIRECTORY\n" ); exit( 1 ); }
@@ -69,8 +91,12 @@ try {
 	$server_ready = false;
 	for ( $i=0; $i<50; ++$i ) { $probe = @fsockopen( '127.0.0.1', $httpPort, $errno, $errstr, 0.1 ); if ( $probe ) { fclose( $probe ); $server_ready = true; break; } usleep( 100000 ); }
 	if ( ! $server_ready ) { throw new RuntimeException( 'Package HTTP server did not become ready: ' . file_get_contents( $directory . '/http.log' ) ); }
-	$browser = proc_open( array( 'node', __DIR__ . '/product-package-browser.cjs' ), array( 0=>array( 'pipe','r' ), 1=>STDOUT, 2=>STDERR ), $pipes, $root );
-	fwrite( $pipes[0], json_encode( array( 'root'=>$root, 'base'=>'http://127.0.0.1:' . $httpPort, 'key'=>$config['token'], 'php_version'=>PHP_VERSION ) ) ); fclose( $pipes[0] );
+	$config = json_decode( (string) file_get_contents( $configFile ), true, 512, JSON_THROW_ON_ERROR );
+	$base = 'http://127.0.0.1:' . $httpPort;
+	$browser_script = '1' === getenv( 'ADC_PRODUCT_CRM_ONLY' ) ? 'browser-crm-lifecycle.cjs' : ( '1' === getenv( 'ADC_PRODUCT_FINANCE_ONLY' ) ? 'browser-finance-admin.cjs' : ( '1' === getenv( 'ADC_PRODUCT_CATALOG_ONLY' ) ? 'browser-catalog-publishing.cjs' : 'product-package-browser.cjs' ) );
+	$browser = proc_open( array( 'node', __DIR__ . '/' . $browser_script ), array( 0=>array( 'pipe','r' ), 1=>STDOUT, 2=>STDERR ), $pipes, $root );
+	$browser_config = array_merge( $config, array( 'root'=>$root, 'base'=>$base, 'key'=>$config['token'], 'php_version'=>PHP_VERSION ) );
+	fwrite( $pipes[0], json_encode( $browser_config ) ); fclose( $pipes[0] );
 	if ( 0 !== proc_close( $browser ) ) {
 		echo file_get_contents( $directory . '/http.log' );
 		if ( is_file( $directory . '/apache-error.log' ) ) { echo file_get_contents( $directory . '/apache-error.log' ); }

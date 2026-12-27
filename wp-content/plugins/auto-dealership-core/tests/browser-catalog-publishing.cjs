@@ -6,8 +6,9 @@ const path = require('node:path');
 const { spawn } = require('node:child_process');
 
 (async () => {
-    const origin = process.env.ADC_SITE_ORIGIN || 'http://localhost/wordpress';
-    assert.match(origin, /^http:\/\/(?:localhost|127\.0\.0\.1)(?::\d+)?\/wordpress\/?$/);
+    const packageConfig = process.env.ADC_PRODUCT_CATALOG_ONLY === '1' ? JSON.parse(fs.readFileSync(0, 'utf8')) : null;
+    const origin = packageConfig?.base || process.env.ADC_SITE_ORIGIN || 'http://localhost/wordpress';
+    assert.match(origin, /^http:\/\/(?:localhost|127\.0\.0\.1)(?::\d+)?(?:\/wordpress)?\/?$/);
     const root = origin.replace(/\/$/, '');
     const profileRoot = path.resolve(__dirname, '../../../../.tmp/browser-profiles');
     fs.mkdirSync(profileRoot, { recursive: true });
@@ -86,8 +87,13 @@ const { spawn } = require('node:child_process');
             await call('Page.navigate', { url: root + route });
             await wait("document.readyState === 'complete' && !!document.querySelector('#colophon')", route);
         };
-        const session=JSON.parse(fs.readFileSync(authFile,'utf8'));
-        for(const cookie of session.cookies) await call('Network.setCookie',{name:cookie.name,value:cookie.value,url:root+'/',path:'/wordpress/',httpOnly:true,sameSite:'Lax'});
+        const session = packageConfig || JSON.parse(fs.readFileSync(authFile,'utf8'));
+        if (packageConfig) {
+            await call('Page.navigate', { url: root + '/adc-product-session?key=' + encodeURIComponent(packageConfig.key) });
+            await wait('document.readyState === "complete"', 'Isolated test administrator session');
+        } else {
+            for(const cookie of session.cookies) await call('Network.setCookie',{name:cookie.name,value:cookie.value,url:root+'/',path:'/wordpress/',httpOnly:true,sameSite:'Lax'});
+        }
 
 
         await call('Page.navigate',{url:root+'/wp-admin/admin.php?page=adc-car-publishing'});
