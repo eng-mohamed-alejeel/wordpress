@@ -1,5 +1,5 @@
 === Car Dealer ===
-Version: 1.75.0
+Version: 1.78.5
 Requires WordPress: 6.7 or newer
 Requires PHP: 8.0 or newer
 Author: Mohamed Alejeel

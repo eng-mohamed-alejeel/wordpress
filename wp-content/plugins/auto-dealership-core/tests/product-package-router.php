@@ -11,7 +11,8 @@ if ( 'apache2handler' === PHP_SAPI ) {
 	$_SERVER['SCRIPT_NAME'] = '/index.php';
 	$_SERVER['PHP_SELF'] = '/index.php';
 }
-$root = realpath( dirname( __DIR__, 4 ) );
+$root = realpath( getenv( 'ADC_PRODUCT_TEST_WP_ROOT' ) ?: dirname( __DIR__, 4 ) );
+if ( ! $root || ! is_file( $root . '/wp-settings.php' ) ) { http_response_code( 503 ); exit; }
 if ( preg_match( '#\A/(?:wp-content|wp-includes|wp-admin)/.+\.(css|js|svg|png|jpe?g|webp|woff2?|ttf|otf|ico)\z#i', $path, $match ) ) {
 	$base = str_starts_with( $path, '/wp-content/' ) ? $config['content'] : $root;
 	$relative = str_starts_with( $path, '/wp-content/' ) ? substr( $path, strlen( '/wp-content' ) ) : $path;

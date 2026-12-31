@@ -8,7 +8,9 @@ $root = dirname( __DIR__, 4 );
 if ( '--worker' === ( $argv[1] ?? '' ) ) {
 	$config = json_decode( (string) file_get_contents( $argv[2] ), true );
 	if ( ! preg_match( '/\Aadc_verify_[a-f0-9]{16}\z/', $config['database'] ?? '' ) ) { exit( 2 ); }
-	define( 'ABSPATH', $root . '/' );
+	$wp_root = realpath( $config['wordpress_root'] ?? $root );
+	if ( ! $wp_root || ! is_file( $wp_root . '/wp-settings.php' ) || ! is_file( $wp_root . '/wp-includes/version.php' ) ) { throw new RuntimeException( 'Invalid isolated WordPress core root.' ); }
+	define( 'ABSPATH', $wp_root . DIRECTORY_SEPARATOR );
 	define( 'DB_NAME', $config['database'] ); define( 'DB_HOST', '127.0.0.1:' . $config['port'] ); define( 'DB_USER', 'root' ); define( 'DB_PASSWORD', '' ); define( 'DB_CHARSET', 'utf8mb4' ); define( 'DB_COLLATE', '' );
 	define( 'WP_CONTENT_DIR', $config['content'] ); define( 'WP_CONTENT_URL', 'http://product.invalid/wp-content' ); define( 'WP_HOME', 'http://product.invalid' ); define( 'WP_SITEURL', WP_HOME );
 	define( 'WP_INSTALLING', true ); define( 'WP_ENVIRONMENT_TYPE', 'local' ); define( 'DISABLE_WP_CRON', true ); define( 'WP_HTTP_BLOCK_EXTERNAL', true ); define( 'WP_DEBUG', false );
@@ -56,6 +58,8 @@ if ( '--worker' === ( $argv[1] ?? '' ) ) {
 if ( '--isolated' !== ( $argv[1] ?? '' ) || empty( $argv[3] ) ) { fwrite( STDERR, "Usage: php product-package-runner.php --isolated PORT PACKAGE_DIRECTORY\n" ); exit( 1 ); }
 $port = (int) $argv[2]; $package = realpath( $argv[3] );
 if ( $port < 1024 || in_array( $port, array( 3306, 3307 ), true ) || ! $package ) { exit( 2 ); }
+$wp_root = realpath( getenv( 'ADC_PRODUCT_TEST_WP_ROOT' ) ?: $root );
+if ( ! $wp_root || ! is_file( $wp_root . '/wp-settings.php' ) || ! is_file( $wp_root . '/wp-includes/version.php' ) ) { throw new RuntimeException( 'Invalid isolated WordPress core root.' ); }
 mysqli_report( MYSQLI_REPORT_ERROR | MYSQLI_REPORT_STRICT );
 $db = new mysqli( '127.0.0.1', 'root', '', '', $port );
 foreach ( $db->query( 'SHOW DATABASES' )->fetch_all() as $row ) { if ( ! in_array( $row[0], array( 'information_schema', 'mysql', 'performance_schema', 'sys', 'test' ), true ) ) { throw new RuntimeException( 'Dedicated test server must be empty.' ); } }
@@ -76,14 +80,20 @@ try {
 		$target = $directory . '/content/' . ( $plugin ? 'plugins' : 'themes' ); if ( ! is_dir( $target ) ) { mkdir( $target, 0700 ); }
 		for ( $i=0; $i<$zip->numFiles; ++$i ) { $name = $zip->getNameIndex( $i ); if ( ! str_starts_with( $name, $prefix ) || str_contains( $name, '..' ) || str_contains( $name, '\\' ) ) { throw new RuntimeException( 'Unsafe archive entry.' ); } }
 		$zip->extractTo( $target ); $zip->close();
-		foreach ( $artifact['files'] as $item ) { if ( ! hash_equals( $item['sha256'], hash_file( 'sha256', $target . '/' . $item['path'] ) ) ) { throw new RuntimeException( 'Extracted file mismatch.' ); } }
+		foreach ( $artifact['files'] as $item ) {
+			$relative = (string) ( $item['path'] ?? '' );
+			if ( ! str_starts_with( $relative, $prefix ) ) { $relative = $prefix . $relative; }
+			if ( str_contains( $relative, '..' ) || str_contains( $relative, '\\' ) ) { throw new RuntimeException( 'Unsafe manifest file path.' ); }
+			$actual = hash_file( 'sha256', $target . '/' . $relative );
+			if ( ! is_string( $actual ) || ! hash_equals( (string) $item['sha256'], $actual ) ) { throw new RuntimeException( 'Extracted file mismatch: ' . $relative ); }
+		}
 	}
 	$db->query( "CREATE DATABASE `$database` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci" );
 	$configFile = $directory . '/configuration.json';
-	$config = array( 'database'=>$database, 'port'=>$port, 'content'=>$directory . '/content', 'token'=>bin2hex( random_bytes( 32 ) ) ); file_put_contents( $configFile, json_encode( $config ) ); chmod( $configFile, 0600 );
+	$config = array( 'database'=>$database, 'port'=>$port, 'content'=>$directory . '/content', 'wordpress_root'=>$wp_root, 'token'=>bin2hex( random_bytes( 32 ) ) ); file_put_contents( $configFile, json_encode( $config ) ); chmod( $configFile, 0600 );
 	$worker = proc_open( array( PHP_BINARY, __FILE__, '--worker', $configFile ), array( 0=>array( 'pipe','r' ), 1=>STDOUT, 2=>STDERR ), $pipes ); fclose( $pipes[0] ); if ( 0 !== proc_close( $worker ) ) { throw new RuntimeException( 'Package installation failed.' ); }
 	$socket = stream_socket_server( 'tcp://127.0.0.1:0' ); $address = stream_socket_get_name( $socket, false ); fclose( $socket ); $httpPort = (int) substr( $address, strrpos( $address, ':' ) + 1 );
-	$environment = getenv(); $environment['ADC_PRODUCT_TEST_CONFIG'] = $configFile;
+	$environment = getenv(); $environment['ADC_PRODUCT_TEST_CONFIG'] = $configFile; $environment['ADC_PRODUCT_TEST_WP_ROOT'] = $wp_root;
 	$server_command = getenv( 'ADC_PRODUCT_APACHE_ROOT' ) ? array( 'node', __DIR__ . '/isolated-apache.cjs', (string) $httpPort, $configFile, PHP_BINARY ) : array( PHP_BINARY, '-S', '127.0.0.1:' . $httpPort, __DIR__ . '/product-package-router.php' );
 	$server = proc_open( $server_command, array( 0=>array( 'pipe','r' ), 1=>array( 'file',$directory . '/http.log','a' ), 2=>array( 'file',$directory . '/http.log','a' ) ), $pipes, $root, $environment );
 	if ( ! is_resource( $server ) ) { throw new RuntimeException( 'Package HTTP server failed to start.' ); }

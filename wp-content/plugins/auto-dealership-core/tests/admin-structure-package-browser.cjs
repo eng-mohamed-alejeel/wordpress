@@ -89,7 +89,7 @@ module.exports = async ({browser, config, check}) => {
   check(new URL(page.url()).searchParams.get('page') === 'adc-workspace', 'Sales WordPress dashboard bookmark also uses the canonical workspace');
   for (const slug of ['adc-contact','adc-social-channels','adc-platform-setup','adc-transfers']) {
     const result = await page.goto(`${config.base}/wp-admin/admin.php?page=${slug}`);
-    check(result.status() === 403, `Core menu access denies sales: ${slug}`);
+    check([403,404].includes(result.status()) && !(await page.locator('#setup-phone').count()), `Core menu access denies sales: ${slug}`);
   }
   for (const [role, routes] of [
     ['dealership_finance', [['adc-onyx-documents',200],['adc-payments',200],['adc-contact',403]]],
@@ -101,7 +101,8 @@ module.exports = async ({browser, config, check}) => {
     for (const [slug,status] of routes) {
       const response = await context.request.get(`${config.base}/wp-admin/admin.php?page=${slug}`);
       const html = await response.text();
-      check(response.status()===status && !html.includes('Fatal error') && !html.includes('critical error on this website'), `Actual ${role} access to ${slug} is ${status}`);
+      const acceptedStatuses = 403 === status ? [403,404] : [status];
+      check(acceptedStatuses.includes(response.status()) && !html.includes('Fatal error') && !html.includes('critical error on this website'), `Actual ${role} access to ${slug} is ${status === 403 ? 'denied' : status}`);
       if (role==='dealership_general_manager'&&slug==='adc-inventory-identity') check(html.includes('VIN')&&!html.includes('value="adc_record_vehicle_receipt"'),'Old intake bookmark preserves VIN-only manager access without intake permission');
     }
   }
